@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Inkroll – Read manga & manhwa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9ecf1;--card:#fff;--ink:#1b2340;--mute:#5d6783;--acc:#3b4bff;--hot:#ff5a3c;--line:#cfd5e2;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161a2b;--card:#1f2540;--ink:#eef0fa;--mute:#98a2c4;--acc:#7f8bff;--hot:#ff7a5e;--line:#333b60;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161a2b;--card:#1f2540;--ink:#eef0fa;--mute:#98a2c4;--acc:#7f8bff;--hot:#ff7a5e;--line:#333b60;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Trebuchet MS","Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0;line-height:1.15}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:6px}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--ink);display:flex;gap:12px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+.logo{font:700 24px Georgia,serif;cursor:pointer}.logo b{color:var(--hot)}
+nav{display:flex;gap:6px}nav button{border:0;background:none;padding:6px 10px}nav button.on{background:var(--ink);color:var(--bg)}
+#q{flex:1;min-width:140px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+select{padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.c{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:4px;overflow:hidden;text-align:left;padding:0;display:block}
+.c img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--line)}
+.c div{padding:8px 10px}.c strong{display:block;font-size:14px;line-height:1.25}.c small{color:var(--mute)}
+.hero{display:grid;grid-template-columns:200px 1fr;gap:20px;margin:14px 0 18px}
+.hero img{width:100%;border:2px solid var(--ink);display:block}
+.hero p{max-width:60ch;color:var(--mute);white-space:pre-line}
+.chips span{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:1px 10px;margin:0 4px 4px 0;font-size:13px}
+.chs{display:grid;gap:6px}.ch{display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 14px;text-align:left;width:100%}
+.ch.read{opacity:.5}.ch em{font-style:normal;color:var(--mute);font-size:13px}
+#rd{position:fixed;inset:0;background:#0d0f18;z-index:20;display:none;flex-direction:column;color:#eef0fa}
+#rd.show{display:flex}
+.rt{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#161a2b;flex-wrap:wrap}
+.rt button{background:#242b4a;border-color:#333b60;color:#eef0fa;padding:6px 10px}.rt .t{flex:1;font-weight:700;min-width:120px}
+#pg{flex:1;overflow-y:auto;text-align:center}
+#pg img{display:block;margin:0 auto;max-width:100%;width:800px;min-height:300px}
+#pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden}
+#pg.paged img{max-height:100%;width:auto;object-fit:contain}
+#pg.fit img{width:100%}
+.msg{padding:40px 0;color:var(--mute);text-align:center}
+.more{display:block;margin:18px auto}
+@media(max-width:560px){.hero{grid-template-columns:1fr}.hero img{max-width:180px}}
+</style></head><body>
+<header>
+<div class="logo" id="home" tabindex="0">ink<b>roll</b></div>
+<nav><button id="nL" class="on">Browse</button><button id="nB">Saved</button><button id="nH">History</button></nav>
+<input id="q" type="search" placeholder="Search manga, manhwa, manhua">
+<button id="th">Theme</button>
+</header>
+<main id="app"></main>
+<div id="rd" role="dialog" aria-label="Reader">
+<div class="rt"><button id="x">Close</button><button id="pv">Prev</button><span class="t" id="rt"></span><button id="nx">Next</button><button id="md"></button><button id="wd">Fit width</button></div>
+<div id="pg" tabindex="0"></div></div>
+<script>
+const API="https://api.mangadex.org",COVER="https://uploads.mangadex.org/covers/";
+const $=q=>document.querySelector(q),app=$("#app");
+const RATING="contentRating[]=safe&contentRating[]=suggestive";
+let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll2")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("inkroll2",JSON.stringify(st))}catch(e){}};
+if(st.theme)document.documentElement.dataset.theme=st.theme;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error("MangaDex returned "+r.status);return r.json()};
+const title=m=>{const t=m.attributes.title;return t.en||Object.values(t)[0]||"Untitled"};
+const coverOf=(m,sz=256)=>{const c=(m.relationships||[]).find(r=>r.type=="cover_art");return c&&c.attributes?`${COVER}${m.id}/${c.attributes.fileName}.${sz}.jpg`:""};
+const card=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" src="${coverOf(m)}"><div><strong>${esc(title(m))}</strong><small>${esc((m.attributes.status||"")+" · "+(m.attributes.originalLanguage||"").toUpperCase())}</small></div></button>`;
+const savedCard=(id,x)=>`<button class="c" data-m="${id}"><img loading="lazy" alt="" src="${esc(x.cover)}"><div><strong>${esc(x.t)}</strong><small>${x.ch?"Ch "+esc(x.ch):"Saved"}</small></div></button>`;
+const loading=()=>{app.innerHTML='<div class="msg">Loading…</div>'};
+const fail=(e)=>{app.innerHTML=`<div class="msg">Couldn't reach MangaDex (${esc(e.message)}). Check your connection and try again.<br><br><button onclick="route()">Retry</button></div>`};
+const wire=()=>app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>location.hash="#/m/"+b.dataset.m);
+
+// ---- Browse ----
+let tags=null,filt={genre:"",sort:"followedCount",lang:""},browse={items:[],offset:0,total:0,q:""};
+async function loadTags(){if(tags)return;const r=await api("/manga/tag");tags=r.data.filter(t=>t.attributes.group=="genre").map(t=>[t.id,t.attributes.name.en]).sort((a,b)=>a[1].localeCompare(b[1]))}
+function listURL(off){const q=browse.q;let u=`/manga?limit=24&offset=${off}&includes[]=cover_art&${RATING}&availableTranslatedLanguage[]=en&hasAvailableChapters=true`;
+if(q)u+="&title="+encodeURIComponent(q);else u+=`&order[${filt.sort}]=desc`;
+if(filt.genre)u+="&includedTags[]="+filt.genre;if(filt.lang)u+="&originalLanguage[]="+filt.lang;return u}
+async function home(reset=true){
+if(reset){browse={items:[],offset:0,total:0,q:$("#q").value.trim()};loading();}
+try{await loadTags();const r=await api(listURL(browse.offset));browse.items.push(...r.data);browse.offset+=r.data.length;browse.total=r.total;
+const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${k==v?" selected":""}>${n}</option>`).join("");
+app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
+<select id="fg" aria-label="Genre">${opt([["","All genres"],...tags],filt.genre)}</select>
+<select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["ja","Manga (Japan)"],["ko","Manhwa (Korea)"],["zh","Manhua (China)"]],filt.lang)}</select>
+<select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["followedCount","Most followed"],["latestUploadedChapter","Latest updates"],["rating","Top rated"],["createdAt","Newest series"]],filt.sort)}</select></div>
+${browse.items.length?`<div class="grid">${browse.items.map(card).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
+${browse.offset<browse.total?'<button class="more" id="more">Load more</button>':""}`;
+$("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
+const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};wire()}catch(e){fail(e)}}
+
+// ---- Saved / history ----
+function shelf(kind){const o=kind=="fav"?st.fav:st.hist,ids=Object.keys(o);
+if(kind=="hist")ids.sort((a,b)=>o[b].at-o[a].at);
+app.innerHTML=`<h2>${kind=="fav"?"Saved":"Continue reading"}</h2><div style="height:12px"></div>`+(ids.length?`<div class="grid">${ids.map(id=>savedCard(id,{...(st.fav[id]||{}),...o[id]})).join("")}</div>`:`<div class="msg">${kind=="fav"?"Nothing saved yet. Open a series and tap Save.":"No history yet. Open a series and start a chapter."}</div>`);wire()}
+
+// ---- Series ----
+const feeds={};
+async function getFeed(id){if(feeds[id])return feeds[id];let all=[],off=0,tot=1;
+while(off<tot){const r=await api(`/manga/${id}/feed?limit=500&offset=${off}&translatedLanguage[]=en&order[volume]=desc&order[chapter]=desc&includeExternalUrl=0&${RATING}`);tot=r.total;off+=r.data.length;all.push(...r.data);if(!r.data.length)break}
+const seen=new Set(),out=[];for(const c of all){const a=c.attributes;if(!a.pages||a.externalUrl)continue;const k=a.chapter||"x"+c.id;if(seen.has(k))continue;seen.add(k);out.push({id:c.id,ch:a.chapter,vol:a.volume,t:a.title,pages:a.pages})}
+out.sort((a,b)=>(parseFloat(a.ch)||0)-(parseFloat(b.ch)||0));return feeds[id]=out}
+async function series(id){loading();try{
+const [mr,feed]=await Promise.all([api(`/manga/${id}?includes[]=cover_art&includes[]=author`),getFeed(id)]);const m=mr.data,a=m.attributes;
+const auth=m.relationships.filter(r=>r.type=="author").map(r=>r.attributes&&r.attributes.name).filter(Boolean).join(", ");
+const h=st.hist[id],fv=!!st.fav[id],read=h?h.done||[]:[];const desc=(a.description&&(a.description.en||Object.values(a.description)[0]))||"No description.";
+const cv=coverOf(m,512),first=feed[0],cont=h&&feed.find(c=>c.id==h.cid)||first;
+app.innerHTML=`<button id="bk">Back</button><div class="hero"><img alt="Cover" src="${cv}"><div><h1>${esc(title(m))}</h1><p style="margin:4px 0">${esc(auth)}${auth?" · ":""}${esc(a.status)} · ${esc(a.year||"")}</p><div class="chips">${a.tags.filter(t=>t.attributes.group=="genre").map(t=>`<span>${esc(t.attributes.name.en)}</span>`).join("")}</div><p>${esc(desc.split("\n---")[0].slice(0,900))}</p>
+${cont?`<button class="p" id="go">${h?"Continue Ch "+esc(cont.ch||"?"):"Start reading"}</button> `:""}<button id="sv" class="${fv?"on":""}">${fv?"Saved":"Save"}</button></div></div>
+<h3 style="margin-bottom:8px">${feed.length} English chapters</h3>${feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch${read.includes(c.id)?" read":""}" data-c="${c.id}">Chapter ${esc(c.ch||"?")}${c.t?" – "+esc(c.t):""}<em>${c.pages} pages</em></button>`).join("")}</div>`:'<div class="msg">No English chapters are hosted on MangaDex for this series (it may be licensed elsewhere).</div>'}`;
+window.scrollTo(0,0);const meta={t:title(m),cover:cv};
+$("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
+$("#sv").onclick=()=>{if(st.fav[id])delete st.fav[id];else st.fav[id]=meta;save();series(id)};
+const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+cont.id;
+app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+b.dataset.c);
+window._meta=meta}catch(e){fail(e)}}
+
+// ---- Reader ----
+let rdr=null,idx=0;
+async function reader(mid,cid){$("#rd").classList.add("show");$("#pg").innerHTML='<div class="msg">Loading pages…</div>';
+try{const [feed,srv,mr]=await Promise.all([getFeed(mid),api("/at-home/server/"+cid),api(`/manga/${mid}?includes[]=cover_art`)]);
+const i=feed.findIndex(c=>c.id==cid),c=feed[i]||{},ch=srv.chapter,files=st.saver?ch.dataSaver:ch.data,dir=st.saver?"data-saver":"data";
+rdr={mid,cid,feed,i};$("#rt").textContent=`${title(mr.data)} – Ch ${c.ch||"?"}`;
+$("#pg").innerHTML=files.map((f,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" src="${srv.baseUrl}/${dir}/${ch.hash}/${f}">`).join("");
+$("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();
+const h=st.hist[mid]||{done:[]};Object.assign(h,{t:title(mr.data),cover:coverOf(mr.data),ch:c.ch||"?",cid,at:Date.now()});h.done=[...new Set([...(h.done||[]),cid])];st.hist[mid]=h;save();
+$("#pv").disabled=i<=0;$("#nx").disabled=i<0||i>=feed.length-1}
+catch(e){$("#pg").innerHTML=`<div class="msg">Couldn't load this chapter (${esc(e.message)}).</div>`}}
+function modeUI(){const pg=$("#pg");pg.className=(st.mode=="paged"?"paged ":"")+(st.fit?"fit":"");$("#md").textContent="Mode: "+(st.mode=="paged"?"Pages":"Scroll");$("#wd").style.display=st.mode=="paged"?"none":"";$("#wd").textContent=st.fit?"Narrow":"Fit width";showP()}
+function showP(){const im=[...$("#pg").querySelectorAll("img")];if(st.mode!="paged"){im.forEach(i=>i.style.display="");return}idx=Math.max(0,Math.min(idx,im.length-1));im.forEach((i,k)=>i.style.display=k==idx?"":"none")}
+function chap(d){if(!rdr)return;const n=rdr.feed[rdr.i+d];if(n)location.hash=`#/r/${rdr.mid}/${n.id}`}
+function step(d){if(!rdr)return;if(st.mode=="paged"){const n=$("#pg").querySelectorAll("img").length;if(idx+d>=n)return chap(1);if(idx+d<0)return chap(-1);idx+=d;showP()}else{const p=$("#pg");p.scrollBy({top:d*p.clientHeight*.85,behavior:"smooth"})}}
+$("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
+$("#x").onclick=()=>location.hash="#/m/"+rdr.mid;
+$("#md").onclick=()=>{st.mode=st.mode=="paged"?"scroll":"paged";save();idx=0;modeUI()};
+$("#wd").onclick=()=>{st.fit=!st.fit;save();modeUI()};
+$("#pg").onclick=e=>{if(st.mode=="paged")step(e.clientX>innerWidth/2?1:-1)};
+addEventListener("keydown",e=>{if(!$("#rd").classList.contains("show"))return;if(e.key=="Escape")$("#x").click();if(e.key=="ArrowRight"||e.key=="d")step(1);if(e.key=="ArrowLeft"||e.key=="a")step(-1);if(e.key==" "&&st.mode=="paged"){e.preventDefault();step(1)}});
+
+// ---- Router & header ----
+function route(){const h=location.hash.slice(1)||"/",p=h.split("/");const rd=$("#rd");
+const setNav=k=>["L","B","H"].forEach(x=>$("#n"+x).classList.toggle("on",x==k));
+if(p[1]=="r"){reader(p[2],p[3]);return}
+rd.classList.remove("show");rdr=null;
+if(p[1]=="m"){series(p[2]);return}
+if(p[1]=="saved"){setNav("B");shelf("fav");return}
+if(p[1]=="history"){setNav("H");shelf("hist");return}
+setNav("L");home()}
+addEventListener("hashchange",route);
+$("#nL").onclick=()=>{$("#q").value="";location.hash=location.hash=="#/"?"":"#/";if(location.hash=="#/"||!location.hash)route()};
+$("#nB").onclick=()=>location.hash="#/saved";$("#nH").onclick=()=>location.hash="#/history";
+$("#home").onclick=()=>$("#nL").click();
+let tm;$("#q").oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(location.hash&&location.hash!="#/")location.hash="#/";else home()},400)};
+$("#th").onclick=()=>{const d=document.documentElement,dk=matchMedia("(prefers-color-scheme:dark)").matches,is=d.dataset.theme?d.dataset.theme=="dark":dk;st.theme=is?"light":"dark";d.dataset.theme=st.theme;save()};
+route();
+</script></body></html>
