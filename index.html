@@ -699,7 +699,7 @@ const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0}
 function updBase(f,h){
   const favProgress=safeFloat(f&&(f.ch??f.start??f.read));
   const histProgress=safeFloat(h&&h.ch);
-  return {progress:Math.max(favProgress,histProgress),since:isoMs(f&&(f.since||f.savedAt||f.addedAt))};
+  return {progress:Math.max(favProgress,histProgress)};
 }
 function updList(){
   return Object.entries(st.upd||{})
@@ -737,64 +737,40 @@ async function checkUpdates(force){
     st.mdal=(st.mdal&&typeof st.mdal==="object")?st.mdal:{};
     st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
     for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
-    const since=typeof st.chk==="string"?st.chk.slice(0,40):"",got=[];let stop=false,newest="";
-    for(let o=0;o<1500&&!stop;o+=100){
-      const r=await api(`/chapter?limit=100&offset=${o}&translatedLanguage[]=en&order[readableAt]=desc&${RATING}`);
-      const data=Array.isArray(r.data)?r.data:[];
-      if(!newest&&data[0]&&data[0].attributes)newest=safeText(data[0].attributes.readableAt,40);
-      for(const c of data){
-        const a=(c&&c.attributes)||{};const at=safeText(a.readableAt,40);
-        if(since&&at<=since){stop=true;break}
-        if(a.externalUrl||!a.pages||a.chapter==null)continue;
-        const mr=(c.relationships||[]).find(x=>x&&x.type==="manga");
-        const cid=safeId(c.id),mid=safeId(mr&&mr.id);
-        if(cid&&mid)got.push({id:cid,mid,ch:safeText(a.chapter,20),at});
+    const items=Object.entries(st.fav).filter(([a,f])=>{
+      const id=safeAl(a)||safeId(a);
+      return id&&f&&typeof f==="object"&&!/^(Dropped|Completed)$/.test(String(f.status||""));
+    });
+    const pickOne=async ([alKey,f])=>{
+      const a=safeAl(alKey)||safeId(alKey);if(!a)return;
+      let mdId=safeId((st.md||{})[a]||"");
+      if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
+      if(!mdId){
+        const title=safeText(f.t||"",120);
+        if(title)mdId=await mdOf(a,{title:{english:title,romaji:title,native:title},synonyms:[title]});
       }
-      if(data.length<100)break;
-    }
-    const unk=[...new Set(got.map(g=>g.mid).filter(m=>st.mdal[m]===undefined))];
-    for(let k=0;k<unk.length;k+=100){
-      const ids=unk.slice(k,k+100);
-      const r=await api(`/manga?limit=100&${ids.map(i=>"ids[]="+encodeURIComponent(i)).join("&")}&${RATING}`);
-      ids.forEach(i=>st.mdal[i]=0);
-      (Array.isArray(r.data)?r.data:[]).forEach(m=>{const id=safeId(m&&m.id);if(id)st.mdal[id]=safeNum(((m.attributes||{}).links||{}).al)});
-    }
-    const byMd=new Map();
-    for(const [alId,mdId] of Object.entries(st.md||{})){const a=safeAl(alId),m=safeId(mdId);if(a&&m)byMd.set(m,a)}
-    for(const [alId,f] of Object.entries(st.fav||{})){
-      const a=safeAl(alId)||safeId(alId);if(!a||!f||typeof f!=="object")continue;
-      const mdId=safeId((st.md||{})[a]||"");if(mdId)byMd.set(mdId,a);
-    }
-    const best=new Map();
-    for(const g of got){
-      const alId=byMd.get(g.mid)||st.mdal[g.mid];
-      const f=alId&&st.fav[alId];
-      if(!f||/^(Dropped|Completed)$/.test(String(f.status||"")))continue;
-      const n=safeFloat(g.ch);if(!n)continue;
-      const h=st.hist[alId],dk=chKey(g.ch);
-      if(h&&((Array.isArray(h.done)&&h.done.includes(g.id))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
-      const b=updBase(f,h),atMs=isoMs(g.at);
-      const isNew=b.progress>0?n>b.progress:(b.since>0?atMs>b.since:true);
-      if(!isNew)continue;
-      const old=best.get(alId);
-      if(!old||n>safeFloat(old.n)||(n===safeFloat(old.n)&&atMs>isoMs(old.at)))best.set(alId,g);
-    }
-    for(const [alId,g] of best){
-      const b=updBase(st.fav[alId],st.hist[alId]),n=safeFloat(g.n),atMs=isoMs(g.at);
-      const isNew=b.progress>0?n>b.progress:(b.since>0?atMs>b.since:true);
-      if(!isNew)continue;
-      const u=st.upd[alId];
-      if(!u||n>safeFloat(u.n)||(n===safeFloat(u.n)&&atMs>isoMs(u.at)))st.upd[alId]={cid:g.id,ch:g.ch,n,at:g.at};
-    }
-    for(const [alId,u] of Object.entries(st.upd)){
-      const f=st.fav[alId],h=st.hist[alId],n=safeFloat(u&&u.n),dk=chKey(u&&u.ch),b=updBase(f,h);
-      let valid=!!f&&!!u&&n>0&&!!safeId(u.cid);
-      if(valid&&b.progress>0)valid=n>b.progress;
-      else if(valid&&b.since>0)valid=isoMs(u.at)>b.since;
-      if(valid&&h&&((Array.isArray(h.done)&&h.done.includes(u.cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))valid=false;
-      if(!valid)delete st.upd[alId];
-    }
-    if(newest)st.chk=newest;st.chkAt=Date.now();save();clearFeeds();
+      if(!mdId){delete st.upd[a];return}
+      try{
+        const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
+        const list=Array.isArray(r.data)?r.data:[];
+        const h=st.hist[a],progress=updBase(f,h).progress;
+        let picked=null;
+        for(const c of list){
+          const at=(c&&c.attributes)||{},raw=at.chapter;
+          if(raw==null||at.externalUrl||!at.pages)continue;
+          const cid=safeId(c.id);if(!cid)continue;
+          const n=safeFloat(raw);if(!n)continue;
+          if(progress>0&&n<=progress)continue;
+          const dk=chKey(raw);
+          if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
+          picked={cid,ch:safeText(raw,20),n,at:safeText(at.readableAt,40)};break;
+        }
+        if(picked)st.upd[a]=picked;else delete st.upd[a];
+      }catch(e){}
+    };
+    for(let i=0;i<items.length;i+=6)await Promise.all(items.slice(i,i+6).map(pickOne));
+    for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
+    st.chkAt=Date.now();save();clearFeeds();
   }catch(e){console.error(e)}
   chkBusy=false;updRow();
 }
@@ -890,7 +866,7 @@ async function importList(file){
     const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>by[key==="al"?m.id:m.idMal]=m);
     for(const i of ch){const m=by[i[key]];if(!m)continue;const id=safeAl(m.id);if(!id)continue;
       st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(m.coverImage&&m.coverImage.large,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
-    done+=ch.length;save();await sleep(800)}};
+    done+=ch.length;st.chkAt=0;save();await sleep(800)}};
   try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${safeText(e.message,80)}). Imported ${added} so far. Try again to finish.`);return}
   sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
 // ---- Series ----
@@ -1037,7 +1013,7 @@ async function series(id){
     $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
     $("#sv").onclick=()=>{
       if(!canUseLibrary()){openAuth();return}
-      if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}else st.fav[id]=meta;
+      if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}else{st.fav[id]=meta;st.chkAt=0}
       save();const b=$("#sv"),on=!!st.fav[id];
       b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));b.innerHTML=(on?IC.bookmarkFill:IC.bookmark)+(on?"Saved":"Save");
     };
@@ -1246,7 +1222,7 @@ app.addEventListener("click",e=>{
   if(!canUseLibrary()){openAuth();return}
   const id=safeAl(b.dataset.fav)||safeId(b.dataset.fav);if(!id)return;
   if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}
-  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"",""),since:new Date().toISOString()}}
+  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"",""),since:new Date().toISOString()};st.chkAt=0}
   save();
   const on=!!st.fav[id],lab=on?"Remove from saved":"Save series";
   app.querySelectorAll("[data-fav]").forEach(el=>{
