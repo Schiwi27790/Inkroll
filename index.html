@@ -693,11 +693,24 @@ function hotHTML(){
   </section>`;
 }
 
-// ---- New-chapter updates for Saved series ----
+// ---- New-chapter updates for followed/saved series ----
 let chkBusy=false;
+const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
+function updBase(f,h){
+  const favProgress=safeFloat(f&&(f.ch??f.start??f.read));
+  const histProgress=safeFloat(h&&h.ch);
+  return {progress:Math.max(favProgress,histProgress),since:isoMs(f&&(f.since||f.savedAt||f.addedAt))};
+}
+function updList(){
+  return Object.entries(st.upd||{})
+    .map(([id,u])=>({id:safeAl(id)||safeId(id),u}))
+    .filter(x=>x.id&&x.u&&typeof x.u==="object"&&safeId(x.u.cid))
+    .filter(x=>st.fav[x.id])
+    .sort((a,b)=>isoMs(b.u.at)-isoMs(a.u.at));
+}
 function updRow(){
   const el=$("#upd");if(!el)return;
-  const l=Object.entries(st.upd||{}).map(([id,u])=>({id:safeAl(id),u})).filter(x=>x.id&&x.u&&typeof x.u==="object"&&safeId(x.u.cid)).sort((a,b)=>String(b.u.at||"").localeCompare(String(a.u.at||"")));
+  const l=updList();
   document.title=(l.length?"("+l.length+") ":"")+"ItzMangaLoL – Read manga & manhwa";
   const cards=l.map(({id,u})=>{
     const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
@@ -707,15 +720,17 @@ function updRow(){
   }).filter(Boolean);
   const favCount=Object.keys(st.fav).length;
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
-  el.innerHTML=`<div class="sechead"><h2 class="sec-title">New Chapters from Your List</h2>
-    <div class="sechd-r">${btn("uck",chkBusy?"Checking…":"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
-  </div>${cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your list.":"Save or import series to get new chapter alerts."}</p></div>`}`;
+  const signedOut=!canUseLibrary();
+  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
+    <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?"Checking…":"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
+  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}</p></div>`)}`;
   const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()};
+  const a=$("#updAuth");if(a)a.onclick=openAuth;
   bindRail(el);
 }
 async function checkUpdates(force){
-  if(chkBusy||!Object.keys(st.fav).length)return;
+  if(chkBusy||!canUseLibrary()||!Object.keys(st.fav).length)return;
   if(!force&&Date.now()-(st.chkAt||0)<9e5)return;
   chkBusy=true;updRow();
   try{
@@ -744,17 +759,40 @@ async function checkUpdates(force){
       ids.forEach(i=>st.mdal[i]=0);
       (Array.isArray(r.data)?r.data:[]).forEach(m=>{const id=safeId(m&&m.id);if(id)st.mdal[id]=safeNum(((m.attributes||{}).links||{}).al)});
     }
+    const byMd=new Map();
+    for(const [alId,mdId] of Object.entries(st.md||{})){const a=safeAl(alId),m=safeId(mdId);if(a&&m)byMd.set(m,a)}
+    for(const [alId,f] of Object.entries(st.fav||{})){
+      const a=safeAl(alId)||safeId(alId);if(!a||!f||typeof f!=="object")continue;
+      const mdId=safeId((st.md||{})[a]||"");if(mdId)byMd.set(mdId,a);
+    }
+    const best=new Map();
     for(const g of got){
-      const alId=st.mdal[g.mid],f=alId&&st.fav[alId];
+      const alId=byMd.get(g.mid)||st.mdal[g.mid];
+      const f=alId&&st.fav[alId];
       if(!f||/^(Dropped|Completed)$/.test(String(f.status||"")))continue;
-      const n=safeFloat(g.ch);if(!n||(safeFloat(f.ch)&&n<=safeFloat(f.ch)))continue;
+      const n=safeFloat(g.ch);if(!n)continue;
       const h=st.hist[alId],dk=chKey(g.ch);
       if(h&&((Array.isArray(h.done)&&h.done.includes(g.id))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
-      const u=st.upd[alId];if(!u||n>safeFloat(u.n))st.upd[alId]={cid:g.id,ch:g.ch,n,at:g.at};
+      const b=updBase(f,h),atMs=isoMs(g.at);
+      const isNew=b.progress>0?n>b.progress:(b.since>0?atMs>b.since:true);
+      if(!isNew)continue;
+      const old=best.get(alId);
+      if(!old||n>safeFloat(old.n)||(n===safeFloat(old.n)&&atMs>isoMs(old.at)))best.set(alId,g);
+    }
+    for(const [alId,g] of best){
+      const b=updBase(st.fav[alId],st.hist[alId]),n=safeFloat(g.n),atMs=isoMs(g.at);
+      const isNew=b.progress>0?n>b.progress:(b.since>0?atMs>b.since:true);
+      if(!isNew)continue;
+      const u=st.upd[alId];
+      if(!u||n>safeFloat(u.n)||(n===safeFloat(u.n)&&atMs>isoMs(u.at)))st.upd[alId]={cid:g.id,ch:g.ch,n,at:g.at};
     }
     for(const [alId,u] of Object.entries(st.upd)){
-      const f=st.fav[alId],h=st.hist[alId],n=safeFloat(u&&u.n),dk=chKey(u&&u.ch);
-      if(!f||!u||!safeId(u.cid)||(safeFloat(f.ch)&&n<=safeFloat(f.ch))||(h&&((Array.isArray(h.done)&&h.done.includes(u.cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk)))))delete st.upd[alId];
+      const f=st.fav[alId],h=st.hist[alId],n=safeFloat(u&&u.n),dk=chKey(u&&u.ch),b=updBase(f,h);
+      let valid=!!f&&!!u&&n>0&&!!safeId(u.cid);
+      if(valid&&b.progress>0)valid=n>b.progress;
+      else if(valid&&b.since>0)valid=isoMs(u.at)>b.since;
+      if(valid&&h&&((Array.isArray(h.done)&&h.done.includes(u.cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))valid=false;
+      if(!valid)delete st.upd[alId];
     }
     if(newest)st.chk=newest;st.chkAt=Date.now();save();clearFeeds();
   }catch(e){console.error(e)}
@@ -851,7 +889,7 @@ async function importList(file){
     let d;try{d=await al(qid(key),{ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(qid(key),{ids})}else throw e}
     const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>by[key==="al"?m.id:m.idMal]=m);
     for(const i of ch){const m=by[i[key]];if(!m)continue;const id=safeAl(m.id);if(!id)continue;
-      st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(m.coverImage&&m.coverImage.large,""),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
+      st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(m.coverImage&&m.coverImage.large,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
     done+=ch.length;save();await sleep(800)}};
   try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${safeText(e.message,80)}). Imported ${added} so far. Try again to finish.`);return}
   sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
@@ -995,7 +1033,7 @@ async function series(id){
         </div>
       </div>
     </div>`;
-    const meta={t:safeText(t,160),cover:cv};
+    const meta={t:safeText(t,160),cover:cv,since:new Date().toISOString()};
     $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
     $("#sv").onclick=()=>{
       if(!canUseLibrary()){openAuth();return}
@@ -1208,7 +1246,7 @@ app.addEventListener("click",e=>{
   if(!canUseLibrary()){openAuth();return}
   const id=safeAl(b.dataset.fav)||safeId(b.dataset.fav);if(!id)return;
   if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}
-  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"","")}}
+  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"",""),since:new Date().toISOString()}}
   save();
   const on=!!st.fav[id],lab=on?"Remove from saved":"Save series";
   app.querySelectorAll("[data-fav]").forEach(el=>{
