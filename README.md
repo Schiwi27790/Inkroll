@@ -1,7 +1,9 @@
-# Inkroll
+# EazyManga
 
-A short description of what Inkroll is.
+A web manga/manhwa/manhua reader.
 
 ## Features
-- Feature one
-- Feature two
+- Browse and search titles
+- Save series to your personal library
+- Continue reading history
+- Google sign-in

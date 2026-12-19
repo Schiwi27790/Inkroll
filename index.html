@@ -4,7 +4,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0b0e">
-<title>Inkroll – Read manga & manhwa</title>
+<title>EazyManga – Read manga & manhwa</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -329,9 +329,9 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
 <header id="top">
   <div class="hwrap">
     <div class="hrow">
-      <div class="brand" id="home" role="button" tabindex="0" aria-label="Inkroll home">
+      <div class="brand" id="home" role="button" tabindex="0" aria-label="EazyManga home">
         <span class="brand-tile" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></span>
-        <span class="brand-name">Inkroll</span>
+        <span class="brand-name">EazyManga</span>
       </div>
       <nav class="hnav" aria-label="Primary">
         <button id="sq" class="iconbtn" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></button>
@@ -391,18 +391,18 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
   </div>
 </div>
 <script>
-function showErr(m){var d=document.createElement("pre");d.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:99;margin:0;padding:10px;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto";d.textContent="Inkroll error: "+m;(document.body||document.documentElement).appendChild(d)}
+function showErr(m){var d=document.createElement("pre");d.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:99;margin:0;padding:10px;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto";d.textContent="EazyManga error: "+m;(document.body||document.documentElement).appendChild(d)}
 addEventListener("error",function(e){showErr(e.message+" (line "+e.lineno+")")});
 addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.reason.message||e.reason))});
 </script>
 <script>
 const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
-const GOOGLE_CLIENT_ID=(localStorage.getItem("inkroll_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID=(localStorage.getItem("eazymanga_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
 let gUser=null;
 const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
-const GUEST_KEY="inkroll3";
-const storeKeyFor=user=>(user&&user.sub)?`inkroll3_u_${safeText(user.sub,128)}`:GUEST_KEY;
+const GUEST_KEY="eazymanga3";
+const storeKeyFor=user=>(user&&user.sub)?`eazymanga3_u_${safeText(user.sub,128)}`:GUEST_KEY;
 let storeKey=GUEST_KEY;
 function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};}
 let st=defaultState();
@@ -427,7 +427,7 @@ function normalizeState(raw){
   }
   return base;
 }
-const PREFS_KEY="inkroll_prefs";
+const PREFS_KEY="eazymanga_prefs";
 function loadPrefs(){
   try{
     const raw=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");
@@ -530,7 +530,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right}){
   const b=safeText(badge||"",24);
   return `<article class="card">
     <a class="poster" href="${esc(href)}" aria-label="${esc(tt)}">
-      <span class="ph" aria-hidden="true">inkroll</span>
+      <span class="ph" aria-hidden="true">EazyManga</span>
       ${cv?`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
       ${b?`<span class="badge">${ch?IC.bookmarkSm:""}${esc(b)}</span>`:""}
     </a>
@@ -664,7 +664,7 @@ let chkBusy=false;
 function updRow(){
   const el=$("#upd");if(!el)return;
   const l=Object.entries(st.upd||{}).map(([id,u])=>({id:safeAl(id),u})).filter(x=>x.id&&x.u&&typeof x.u==="object"&&safeId(x.u.cid)).sort((a,b)=>String(b.u.at||"").localeCompare(String(a.u.at||"")));
-  document.title=(l.length?"("+l.length+") ":"")+"Inkroll – Read manga & manhwa";
+  document.title=(l.length?"("+l.length+") ":"")+"EazyManga – Read manga & manhwa";
   const cards=l.map(({id,u})=>{
     const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
@@ -787,7 +787,7 @@ function shelf(kind){
     const orb=isFav?IC.bookmarkBig:IC.clockBig;
     const h=filtered?"No series with that status":(isFav?"Your library is empty":"Nothing to continue");
     const p=filtered?"Try another filter to see the rest of your library.":(isFav?"Tap the bookmark on any cover, or import a list, to keep series here.":"Start reading a chapter and it will show up here.");
-    body=`<div class="empty"><div class="orb">${orb}</div><h3>${h}</h3><p>${p}</p>${filtered?"":'<a class="btn primary" href="#/">Explore Inkroll</a>'}</div>`;
+    body=`<div class="empty"><div class="orb">${orb}</div><h3>${h}</h3><p>${p}</p>${filtered?"":'<a class="btn primary" href="#/">Explore EazyManga</a>'}</div>`;
   }
   app.innerHTML=pagehead+bar+body;
   const libAuth=$("#libAuth"); if(libAuth) libAuth.onclick=openAuth;
@@ -928,13 +928,13 @@ async function series(id){
     const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Only ${feed.length} of ${totalCh} chapters are on MangaDex in English.${ext.length||officials.length?" Check the official links for the rest.":""}</p>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No English chapters on MangaDex</h3><p>${ext.length||officials.length?"This series isn't hosted in English on MangaDex. Use the official links to read it at the source.":"No English chapters were found on MangaDex for this series. It may be licensed elsewhere."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${safeNum(c.pages)} pages${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
-    document.title=safeText(t,80)+" – Inkroll";
+    document.title=safeText(t,80)+" – EazyManga";
     app.innerHTML=`<div class="series">
       <button class="rdback" id="bk" type="button" aria-label="Go back" title="Go back">${IC.arrowL}</button>
       <div class="hero">
         ${cv?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
         <div class="hero-in">
-          <div class="hero-cover"><span class="ph" aria-hidden="true">inkroll</span>${cv?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}</div>
+          <div class="hero-cover"><span class="ph" aria-hidden="true">EazyManga</span>${cv?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}</div>
           <div class="hero-info"><h1>${esc(safeText(t,160))}</h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${tagsHtml?`<div class="chips">${tagsHtml}</div>`:""}</div>
           <p class="hero-desc">${esc(safeText(desc,900))}</p>
           <div class="hero-actions">
@@ -1131,12 +1131,12 @@ function route(){
   rd.classList.remove("show");rd.classList.add("hid");rdr=null;
   if(p[1]==="m"){
     const mid=safeAl(p[2]);
-    if(mid){header.classList.remove("searching");view="series";document.title="Inkroll – Read manga & manhwa";series(mid);return}
+    if(mid){header.classList.remove("searching");view="series";document.title="EazyManga – Read manga & manhwa";series(mid);return}
     location.hash="#/";return;
   }
-  if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – Inkroll";window.scrollTo(0,0);shelf("fav");return}
-  if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – Inkroll";window.scrollTo(0,0);shelf("hist");return}
-  view="home";setNav("L");document.title="Inkroll – Read manga & manhwa";
+  if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – EazyManga";window.scrollTo(0,0);shelf("fav");return}
+  if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – EazyManga";window.scrollTo(0,0);shelf("hist");return}
+  view="home";setNav("L");document.title="EazyManga – Read manga & manhwa";
   if($("#q").value.trim())header.classList.add("searching");else header.classList.remove("searching");
   window.scrollTo(0,0);home();
 }
@@ -1193,7 +1193,7 @@ function decodeJwtPayload(token){
 }
 function loadUser(){
   try{
-    const raw=JSON.parse(localStorage.getItem("inkroll_user")||"null");
+    const raw=JSON.parse(localStorage.getItem("eazymanga_user")||"null");
     if(raw && typeof raw==="object" && raw.provider==="google" && safeText(raw.sub,128)){
       gUser={provider:"google",sub:safeText(raw.sub,128),name:safeText(raw.name,80),email:safeText(raw.email,120),picture:safeImg(raw.picture||"","")};
       return;
@@ -1201,7 +1201,7 @@ function loadUser(){
   }catch(e){}
   gUser=null;
 }
-function saveUser(){try{if(gUser)localStorage.setItem("inkroll_user",JSON.stringify(gUser)); else localStorage.removeItem("inkroll_user");}catch(e){}}
+function saveUser(){try{if(gUser)localStorage.setItem("eazymanga_user",JSON.stringify(gUser)); else localStorage.removeItem("eazymanga_user");}catch(e){}}
 function renderAuth(){
   const btn=$("#authBtn");
   if(!btn) return;
@@ -1234,7 +1234,7 @@ function setActiveUser(next){
   gUser=next||null;
   storeKey=storeKeyFor(gUser);
   saveUser();
-  // Each account has its own library. When logged out, library is empty.
+  // Each account has its own library. Logged-out users see an empty library.
   loadState();
   renderAuth();
   syncThemeBtn();
@@ -1253,7 +1253,7 @@ function initGoogleAuth(){
   const box=$("#googleSignIn");
   if(!box) return;
   if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_GOOGLE_CLIENT_ID")===0){
-    box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Set your Google OAuth Client ID to enable sign-in.<br><small>In code: <code>GOOGLE_CLIENT_ID</code>, or run <code>localStorage.setItem(\'inkroll_google_client_id\',\'YOUR_ID.apps.googleusercontent.com\')</code> then reload.</small></div>';
+    box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Set your Google OAuth Client ID to enable sign-in.<br><small>In code: <code>GOOGLE_CLIENT_ID</code>, or run <code>localStorage.setItem(\'eazymanga_google_client_id\',\'YOUR_ID.apps.googleusercontent.com\')</code> then reload.</small></div>';
     return;
   }
   if(!(window.google && google.accounts && google.accounts.id)){
