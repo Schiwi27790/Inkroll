@@ -466,6 +466,12 @@ const safeText=(v,max=300)=>String(v??"").slice(0,max);
 const safeInt=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","s4.anilist.co"]);
 const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co");
+function safeExternal(url){
+  try{
+    const u=new URL(String(url||""));
+    return u.protocol==="https:"?u.href:"";
+  }catch(e){return ""}
+}
 function safeImg(url,fallback=""){
   try{
     const u=new URL(url,location.href);
@@ -525,22 +531,23 @@ const agoMs=ts=>{const t=safeInt(ts);if(!t)return"";const m=Math.max(1,(Date.now
 const loading=()=>{app.innerHTML='<div class="msg"><span class="spinner"></span>Loading…</div>'};
 const fail=e=>{console.error(e);app.innerHTML=`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load right now</h3><p>Check your connection and try again.</p><button class="btn primary" id="retry" type="button">${IC.refresh}Retry</button></div>`;const b=$("#retry");if(b)b.onclick=()=>route()};
 const cardMeta={};
-function posterCard({href,id,t,cover,badge,ch,left,right}){
+function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
   const sid=safeId(id);if(!sid)return"";
   const tt=safeText(t,160)||"Untitled";const cv=safeImg(cover,"");
   cardMeta[sid]={t:safeText(tt,120),cover:cv};
   const isSaved=!!st.fav[sid];
   const lab=isSaved?"Remove from saved":"Save series";
   const b=safeText(badge||"",24);
+  const extAttrs=external?' target="_blank" rel="noopener noreferrer"':"";
   return `<article class="card">
-    <a class="poster" href="${esc(href)}" aria-label="${esc(tt)}">
+    <a class="poster" href="${esc(href)}"${extAttrs} aria-label="${esc(tt)}">
       <span class="ph" aria-hidden="true">ItzMangaLoL</span>
       ${cv?`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
       ${b?`<span class="badge">${ch?IC.bookmarkSm:""}${esc(b)}</span>`:""}
     </a>
     <button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>
     <div class="meta"><span>${esc(safeText(left||"",32))}</span><span>${esc(safeText(right||"",24))}</span></div>
-    <a class="ttl" href="${esc(href)}">${esc(tt)}</a>
+    <a class="ttl" href="${esc(href)}"${extAttrs}>${esc(tt)}</a>
   </article>`;
 }
 function savedCard(id,x,kind,resume=false){
@@ -682,7 +689,7 @@ function hotHTML(){
 }
 
 // ---- New-chapter updates for followed/saved series ----
-let chkBusy=false,chkDone=0,chkTotal=0;
+let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0};
 const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
 const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
 const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
@@ -706,14 +713,16 @@ function updRow(){
     const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
     const ch=safeText(u.ch??"",20);const cid=safeId(u.cid);
-    return posterCard({href:"#/r/"+id+"/"+cid,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:"New chapter",right:agoIso(u.at)});
+    const ext=safeExternal(u.url),href=ext||("#/r/"+id+"/"+cid);
+    return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?"Official link":"New chapter",right:agoIso(u.at),external:!!ext});
   }).filter(Boolean);
   const favCount=Object.keys(st.fav).length;
+  const info=updInfo.checked?` Checked ${updInfo.checked} series, matched ${updInfo.matched} on MangaDex, found ${updInfo.picked} unread.`: "";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
   const signedOut=!canUseLibrary();
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?chkLabel():"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
-  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}</p></div>`)}`;
+  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}${info}</p></div>`)}`;
   const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()};
   const a=$("#updAuth");if(a)a.onclick=openAuth;
@@ -731,33 +740,40 @@ async function checkUpdates(force){
       const id=safeAl(a)||safeId(a);
       return id&&f&&typeof f==="object"&&!/^(Dropped|Completed)$/.test(String(f.status||""));
     });
-    chkDone=0;chkTotal=items.length;updRow();
+    chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0};updRow();
     const deadline=Date.now()+90000;
     const pickOne=async ([alKey,f])=>{
       const a=safeAl(alKey)||safeId(alKey);if(!a)return;
       let mdId=safeId((st.md||{})[a]||"");
       if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
       if(!mdId){
-        const title=safeText(f.t||"",120);
-        if(title)mdId=await mdOf(a,{title:{english:title,romaji:title,native:title},synonyms:[title]},2);
+        let m=f;try{m=await alMedia(a)}catch(e){}
+        if(!m||!m.title){const title=safeText(f.t||"",120);m={title:{english:title,romaji:title,native:title},synonyms:[title],idMal:f.idMal}}
+        mdId=await mdOf(a,m,3);
       }
       if(!mdId){delete st.upd[a];return}
+      updInfo.matched++;
       try{
         const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
         const list=Array.isArray(r.data)?r.data:[];
         const h=st.hist[a],progress=updBase(f,h).progress;
-        let picked=null;
+        let picked=null,extPick=null;
         for(const c of list){
           const at=(c&&c.attributes)||{},raw=at.chapter;
-          if(raw==null||at.externalUrl||!at.pages)continue;
+          if(raw==null)continue;
+          const ext=safeExternal(at.externalUrl);
+          if(!ext&&!at.pages)continue;
           const cid=safeId(c.id);if(!cid)continue;
           const n=safeFloat(raw);if(!n)continue;
           if(progress>0&&n<=progress)continue;
           const dk=chKey(raw);
           if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
-          picked={cid,ch:safeText(raw,20),n,at:safeText(at.readableAt,40)};break;
+          const item={cid,ch:safeText(raw,20),n,at:safeText(at.readableAt,40),url:ext};
+          if(ext){if(!extPick)extPick=item;continue}
+          picked=item;break;
         }
-        if(picked)st.upd[a]=picked;else delete st.upd[a];
+        if(!picked)picked=extPick;
+        if(picked){st.upd[a]=picked;updInfo.picked++}else delete st.upd[a];
       }catch(e){}
     };
     for(let i=0;i<items.length;i+=8){
