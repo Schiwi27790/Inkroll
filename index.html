@@ -399,7 +399,7 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
-const SYNC_API=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"");
+const SYNC_API=(localStorage.getItem("itzmangalol_sync_api")||"https://itzmangalol-backend.jaysw020.workers.dev").trim().replace(/\/+$/,"");
 let gUser=null;
 let syncToken="";
 let syncTimer=null;
