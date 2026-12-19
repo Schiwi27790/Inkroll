@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com https://*.workers.dev; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0b0e">
@@ -399,7 +399,11 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
+const SYNC_API=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"");
 let gUser=null;
+let syncToken="";
+let syncTimer=null;
+let syncing=false;
 const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
 const GUEST_KEY="itzmangalol3";
 const storeKeyFor=user=>(user&&user.sub)?`itzmangalol3_u_${safeText(user.sub,128)}`:GUEST_KEY;
@@ -456,6 +460,7 @@ const save=()=>{
   savePrefs();
   if(!canUseLibrary()) return;
   try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeId=v=>/^[A-Za-z0-9-]{1,80}$/.test(String(v??""))?String(v):"";
@@ -1196,12 +1201,54 @@ function loadUser(){
     const raw=JSON.parse(localStorage.getItem("itzmangalol_user")||"null");
     if(raw && typeof raw==="object" && raw.provider==="google" && safeText(raw.sub,128)){
       gUser={provider:"google",sub:safeText(raw.sub,128),name:safeText(raw.name,80),email:safeText(raw.email,120),picture:safeImg(raw.picture||"","")};
+      syncToken=String(raw.syncToken||"");
       return;
     }
   }catch(e){}
-  gUser=null;
+  gUser=null; syncToken="";
 }
-function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify(gUser)); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
+function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
+function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2,updatedAt:Date.now()}}
+async function syncRequestPublic(path,opts={}){
+  if(!SYNC_API) throw new Error("Sync not configured");
+  const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.error)||("Sync failed "+r.status));
+  return j;
+}
+async function syncRequest(path,opts={}){
+  if(!SYNC_API||!syncToken) throw new Error("Sync not configured");
+  const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json","Authorization":"Bearer "+syncToken,...(opts.headers||{})},credentials:"omit",cache:"no-store"});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.error)||("Sync failed "+r.status));
+  return j;
+}
+async function pullCloudLibrary(){
+  if(!syncEnabled()||syncing) return;
+  syncing=true;
+  try{
+    const j=await syncRequest("/library",{method:"GET"});
+    const lib=j&&j.library;
+    if(lib&&typeof lib==="object"){
+      st=normalizeState({...lib,mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver});
+      save();
+      renderAuth(); syncThemeBtn(); route();
+    }
+  }catch(e){ console.warn("Cloud pull failed",e); }
+  syncing=false;
+}
+function scheduleCloudSave(){
+  if(!syncEnabled()||syncing) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(async()=>{
+    if(!syncEnabled()||syncing) return;
+    syncing=true;
+    try{ await syncRequest("/library",{method:"PUT",body:JSON.stringify({library:syncPayload()})}); }
+    catch(e){ console.warn("Cloud save failed",e); }
+    syncing=false;
+  },1200);
+}
 function renderAuth(){
   const btn=$("#authBtn");
   if(!btn) return;
@@ -1218,20 +1265,21 @@ function renderAuth(){
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
     if(nm) nm.textContent=safeText(gUser.name||"Google user",80);
     if(em) em.textContent=safeText(gUser.email||"",120);
-    if(note) note.textContent="You're signed in. Your saved list and reading history are stored in this account's personal library on this device.";
+    if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {
     const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent="Sign in"; btn.appendChild(span);
     btn.title="Login / Register"; btn.setAttribute("aria-label","Login or register");
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="block";
     if(inn) inn.style.display="none";
-    if(note) note.textContent="Sign in to use your own personal library. Saved series and reading history are kept separate for each account on this device.";
+    if(note) note.textContent="Sign in to use your own personal library. Saved series and reading history are kept separate for each account.";
   }
 }
 function openAuth(){const m=$("#authModal"); if(!m) return; m.classList.add("show"); m.setAttribute("aria-hidden","false"); initGoogleAuth(); renderAuth();}
 function closeAuth(){const m=$("#authModal"); if(!m) return; m.classList.remove("show"); m.setAttribute("aria-hidden","true");}
-function setActiveUser(next){
+function setActiveUser(next, token=""){
   gUser=next||null;
+  syncToken=token||"";
   storeKey=storeKeyFor(gUser);
   saveUser();
   // Each account has its own library. Logged-out users see an empty library.
@@ -1239,13 +1287,51 @@ function setActiveUser(next){
   renderAuth();
   syncThemeBtn();
   route();
+  if(syncEnabled()) pullCloudLibrary();
 }
-function handleGoogleCredential(resp){
-  const p=decodeJwtPayload(resp && resp.credential);
+function hasLibraryData(x){
+  const lib=x&&typeof x==="object"?x:{};
+  return Object.keys(lib.fav||{}).length>0 || Object.keys(lib.hist||{}).length>0;
+}
+async function handleGoogleCredential(resp){
+  const credential = resp && resp.credential;
+  const p=decodeJwtPayload(credential);
   if(!p || !p.sub){ console.error("Invalid Google credential"); return; }
   // Google handles both login and registration: a new Google user is effectively registered on first sign-in.
   const next={provider:"google",sub:safeText(String(p.sub),128),name:safeText(p.name||p.given_name||"Google user",80),email:safeText(p.email||"",120),picture:safeImg(p.picture||"","")};
-  setActiveUser(next);
+
+  if(SYNC_API){
+    try{
+      const j=await syncRequestPublic("/auth/google",{method:"POST",body:JSON.stringify({credential})});
+      const user=(j&&j.user)?j.user:next;
+      const token=safeText(j&&j.token||"",300);
+      const mergedUser={provider:"google",sub:safeText(user.sub||next.sub,128),name:safeText(user.name||next.name,80),email:safeText(user.email||next.email,120),picture:safeImg(user.picture||next.picture||"","")};
+      gUser=mergedUser; syncToken=token; storeKey=storeKeyFor(gUser); saveUser();
+      loadState(); // local copy for this account (may be empty)
+      const cloud=j&&j.library;
+      const cloudHas=hasLibraryData(cloud);
+      const localHas=hasLibraryData(st);
+      if(cloudHas || !localHas){
+        st=normalizeState({...(cloud||{}),mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver});
+      }
+      // if cloud is empty but local has data, keep local and push it below
+      save();
+      if(!cloudHas && localHas){
+        try{ await syncRequest("/library",{method:"PUT",body:JSON.stringify({library:syncPayload()})}); }catch(e){ console.warn("Initial library upload failed",e); }
+      }
+      renderAuth(); syncThemeBtn(); route();
+      closeAuth();
+      return;
+    }catch(e){
+      console.warn("Backend sign-in failed, falling back to local-only account",e);
+      setActiveUser(next,"");
+      const note=$("#authNote"); if(note) note.textContent="Signed in, but cloud sync is unavailable right now. Your library will stay on this device for now.";
+      closeAuth();
+      return;
+    }
+  }
+
+  setActiveUser(next,"");
   closeAuth();
 }
 let googleInited=false, googleInitPending=false;
@@ -1279,14 +1365,14 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
-const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=()=>{try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} setActiveUser(null); closeAuth();};
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; setActiveUser(null,""); closeAuth();};
 const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{if(e.target.id==="authModal") closeAuth();});
 addEventListener("keydown",e=>{if(e.key==="Escape") closeAuth();});
 loadUser();
 storeKey=storeKeyFor(gUser);
 loadState();
 renderAuth();
-window.addEventListener("load",()=>{ initGoogleAuth(); renderAuth(); });
+window.addEventListener("load",()=>{ initGoogleAuth(); renderAuth(); if(syncEnabled()) pullCloudLibrary(); });
 
 syncClear();syncThemeBtn();route();
 </script>
