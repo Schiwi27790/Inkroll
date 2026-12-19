@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Inkroll – Read manga & manhwa</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0d0e11;--card:#17181d;--ink:#eceef3;--mute:#8b90a0;--acc:#3b82f6;--line:#262833;--hot:#3b82f6;color-scheme:dark}
+:root[data-theme=light]{--bg:#f3f4f7;--card:#fff;--ink:#14151a;--mute:#6a6f80;--acc:#2563eb;--line:#dcdfe8;--hot:#2563eb;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{margin:0;line-height:1.2;font-weight:700}h2{font-size:20px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:999px}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:10px 16px}
+.logo{font:800 22px Inter,system-ui,sans-serif;cursor:pointer;letter-spacing:-.5px}.logo b{color:var(--acc)}
+nav{display:flex;gap:4px}nav button{border:0;background:none;padding:6px 12px;color:var(--mute);font-weight:600}nav button.on{background:var(--card);color:var(--ink)}
+#q{flex:1;min-width:150px;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+#th{padding:8px 12px}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}
+select{padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
+.c{position:relative;display:block;width:100%;padding:0;border:0;border-radius:8px;overflow:hidden;text-align:left;background:var(--card);aspect-ratio:3/4.3}
+.c img{width:100%;height:100%;object-fit:cover;display:block;background:var(--line);transition:transform .2s}
+.c:hover img{transform:scale(1.04)}
+.c div{position:absolute;inset:auto 0 0 0;padding:28px 8px 8px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff}
+.c strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.25}
+.c small{color:#b5bacb;font-size:11px}
+.hero{display:grid;grid-template-columns:200px 1fr;gap:20px;margin:14px 0 20px}
+.hero img{width:100%;border-radius:10px;display:block}
+.hero h1{font-size:26px}
+.hero p{max-width:62ch;color:var(--mute);white-space:pre-line}
+.chips span{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 11px;margin:0 4px 4px 0;font-size:12px}
+.chs{display:grid;gap:6px}
+.ch{display:flex;justify-content:space-between;gap:10px;border-radius:8px;text-align:left}
+.ch.read{opacity:.45}.ch em{font-style:normal;color:var(--mute);font-size:13px;white-space:nowrap}
+.msg{padding:40px 0;color:var(--mute);text-align:center}
+.more{display:block;margin:20px auto}
+@media(max-width:560px){.hero{grid-template-columns:1fr}.hero img{max-width:170px}}
+.uh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 10px}.uh span{display:flex;gap:6px}.uh button{padding:5px 12px;font-size:13px}
+.row{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scroll-snap-type:x proximity}
+.u{flex:0 0 138px;padding:0;border:0;background:none;text-align:left;border-radius:0;scroll-snap-align:start}
+.uc{position:relative;aspect-ratio:3/4.3;border-radius:8px;overflow:hidden;background:var(--card)}.uc img{width:100%;height:100%;object-fit:cover;display:block}
+.uc b{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.75);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+.u small{display:block;color:var(--mute);font-size:12px;margin-top:4px}.u strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25}
+#rd{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#eee}
+#rd.show{display:block}
+.rt{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:rgba(10,11,14,.94);backdrop-filter:blur(8px);transition:transform .25s}
+#rd.hid .rt{transform:translateY(-110%)}
+.rt button{background:#20222a;border-color:#30333f;color:#eee;padding:6px 12px}.rt .t{flex:1;font-weight:700;min-width:120px}
+#pg{position:absolute;inset:0;overflow-y:auto;text-align:center}
+#pg img{display:block;margin:0 auto;max-width:100%;width:800px;min-height:300px}
+#pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden}
+#pg.paged img{max-height:100%;width:auto;object-fit:contain}
+#pg.fit img{width:100%}
+#pg .msg{padding-top:100px}
+</style></head><body>
+<header>
+<div class="logo" id="home" tabindex="0">ink<b>roll</b></div>
+<nav><button id="nL" class="on">Browse</button><button id="nB">Saved</button><button id="nH">History</button></nav>
+<input id="q" type="search" placeholder="Search manga, manhwa, manhua">
+<button id="th">Theme</button>
+</header>
+<main id="app"></main>
+<div id="rd" role="dialog" aria-label="Reader">
+<div class="rt"><button id="x">Close</button><button id="pv">Prev</button><span class="t" id="rt"></span><button id="nx">Next</button><button id="md"></button><button id="wd">Fit width</button></div>
+<div id="pg" tabindex="0"></div></div>
+<script>
+function showErr(m){var d=document.createElement("pre");d.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:99;margin:0;padding:10px;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto";d.textContent="Inkroll error: "+m;(document.body||document.documentElement).appendChild(d)}
+addEventListener("error",function(e){showErr(e.message+" (line "+e.lineno+")")});
+addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.reason.message||e.reason))});
+</script>
+<script>
+const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
+const $=q=>document.querySelector(q),app=$("#app");
+const RATING="contentRating[]=safe&contentRating[]=suggestive";
+let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll3")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("inkroll3",JSON.stringify(st))}catch(e){}};
+if(st.theme)document.documentElement.dataset.theme=st.theme;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error("MangaDex returned "+r.status);return r.json()};
+const title=m=>{const t=m.attributes.title;return t.en||Object.values(t)[0]||"Untitled"};
+const coverOf=(m,sz=256)=>{const c=(m.relationships||[]).find(r=>r.type=="cover_art");return c&&c.attributes?`${COVER}${m.id}/${c.attributes.fileName}.${sz}.jpg`:""};
+const card=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" src="${coverOf(m)}"><div><strong>${esc(title(m))}</strong><small>${esc((m.attributes.status||"")+" · "+(m.attributes.originalLanguage||"").toUpperCase())}</small></div></button>`;
+const savedCard=(id,x)=>`<button class="c" data-m="${id}"><img loading="lazy" alt="" src="${esc(x.cover)}"><div><strong>${esc(x.t)}</strong><small>${esc([x.status,x.ch?"Ch "+x.ch:""].filter(Boolean).join(" · ")||"Saved")}</small></div></button>`;
+const loading=()=>{app.innerHTML='<div class="msg">Loading…</div>'};
+const fail=(e)=>{app.innerHTML=`<div class="msg">Couldn't load data (${esc(e.message)}). Check your connection and try again.<br><br><button onclick="route()">Retry</button></div>`};
+const wire=()=>app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>location.hash="#/m/"+b.dataset.m);
+
+// ---- Browse (AniList) ----
+const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
+const alt=m=>m.title.english||m.title.romaji,stat=x=>String(x||"").toLowerCase().replace(/_/g," "),info={};
+const al=async(q,v,n=0)=>{const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})});if(r.status>=500&&n<2){await new Promise(x=>setTimeout(x,1500*(n+1)));return al(q,v,n+1)}if(!r.ok)throw new Error("AniList returned "+r.status);const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data};
+const listQ=(q,g,c)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}){id title{romaji english}coverImage{large}status countryOfOrigin format}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id title{romaji english}coverImage{large extraLarge}description(asHtml:false)genres status startDate{year}staff(perPage:3){edges{node{name{full}}}}}}`;
+const alMedia=async id=>info[id]||(info[id]=(await al(MEDIA,{id:+id})).Media);
+const nrm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");
+async function mdOf(id,m){st.md=st.md||{};if(st.md[id])return st.md[id];
+for(const t of [m.title.romaji,m.title.english].filter(Boolean)){const r=await api(`/manga?limit=10&title=${encodeURIComponent(t)}&availableTranslatedLanguage[]=en&${RATING}`);
+const same=x=>[x.attributes.title,...(x.attributes.altTitles||[])].some(o=>Object.values(o).some(v=>nrm(v)==nrm(t)));
+const hit=r.data.find(x=>(x.attributes.links||{}).al==id)||r.data.find(same);if(hit){st.md[id]=hit.id;save();return hit.id}}return null}
+const alCard=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" src="${esc(m.coverImage.large)}"><div><strong>${esc(alt(m))}</strong><small>${esc(stat(m.status)+" · "+(m.countryOfOrigin||""))}</small></div></button>`;
+let filt={genre:"",sort:"POPULARITY_DESC",lang:""},browse={items:[],page:1,more:false,q:""};
+async function home(reset=true){
+if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim()};loading();}
+try{const v={p:browse.page,s:[browse.q?"SEARCH_MATCH":filt.sort]};if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;const d=await al(listQ(v.q,v.g,v.c),v);d.Page.media=d.Page.media.filter(m=>m.format!="NOVEL");
+browse.items.push(...d.Page.media);browse.more=d.Page.pageInfo.hasNextPage;browse.page++;
+const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${k==v?" selected":""}>${n}</option>`).join("");
+app.innerHTML=`${browse.q?"":'<div id="upd"></div>'}<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
+<select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select>
+<select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["JP","Manga (Japan)"],["KR","Manhwa (Korea)"],["CN","Manhua (China)"]],filt.lang)}</select>
+<select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select></div>
+${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
+${browse.more?'<button class="more" id="more">Load more</button>':""}`;
+$("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
+const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};if(!browse.q){updRow();checkUpdates()}wire()}catch(e){fail(e)}}
+
+// ---- New-chapter updates for Saved series ----
+const ago=iso=>{const m=Math.max(1,(Date.now()-new Date(iso))/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
+function updRow(){document.title=(Object.keys(st.upd||{}).length?"("+Object.keys(st.upd).length+") ":"")+"Inkroll - Read manga & manhwa";const el=$("#upd");if(!el)return;
+const l=Object.entries(st.upd||{}).sort((a,b)=>b[1].at.localeCompare(a[1].at));
+el.innerHTML=`<div class="uh"><h2>New chapters from your list</h2><span><button id="uck">${chkBusy?"Checking…":"Check"}</button>${l.length?'<button id="ucl">Clear</button>':""}</span></div>`+(l.length?`<div class="row">${l.map(([id,u])=>{const f=st.fav[id]||{};return`<button class="u" data-r="${id}/${u.cid}"><div class="uc"><img loading="lazy" alt="" src="${esc(f.cover||"")}"><b>Ch.${esc(u.ch)}</b></div><small>${esc(ago(u.at))}</small><strong>${esc(f.t||"Untitled")}</strong></button>`}).join("")}</div>`:`<div class="msg" style="padding:8px 0 16px">${Object.keys(st.fav).length?"No new chapters yet.":"Save or import series to see new chapters here."}</div>`);
+el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>location.hash="#/r/"+b.dataset.r);
+const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()}}
+let chkBusy=false;
+async function checkUpdates(force){if(chkBusy||!Object.keys(st.fav).length)return;if(!force&&Date.now()-(st.chkAt||0)<9e5)return;chkBusy=true;updRow();
+try{st.mdal=st.mdal||{};st.upd=st.upd||{};for(const[a,m]of Object.entries(st.md||{}))st.mdal[m]=+a;
+const since=st.chk||"",got=[];let stop=false,newest="";
+for(let o=0;o<500&&!stop;o+=100){const r=await api(`/chapter?limit=100&offset=${o}&translatedLanguage[]=en&order[readableAt]=desc&${RATING}`);
+if(!newest&&r.data[0])newest=r.data[0].attributes.readableAt;
+for(const c of r.data){const a=c.attributes;if(since&&a.readableAt<=since){stop=true;break}if(a.externalUrl||!a.pages||a.chapter==null)continue;const mr=c.relationships.find(x=>x.type=="manga");if(mr)got.push({id:c.id,mid:mr.id,ch:a.chapter,at:a.readableAt})}
+if(r.data.length<100)break}
+const unk=[...new Set(got.map(g=>g.mid).filter(m=>st.mdal[m]===undefined))];
+for(let k=0;k<unk.length;k+=100){const ids=unk.slice(k,k+100);const r=await api(`/manga?limit=100&${ids.map(i=>"ids[]="+i).join("&")}&${RATING}`);ids.forEach(i=>st.mdal[i]=0);r.data.forEach(m=>st.mdal[m.id]=+((m.attributes.links||{}).al)||0)}
+for(const g of got){const al=st.mdal[g.mid],f=al&&st.fav[al];if(!f||/^(Dropped|Completed)$/.test(f.status||""))continue;const n=parseFloat(g.ch);if(isNaN(n)||(f.ch&&n<=f.ch))continue;const h=st.hist[al];if(h&&(h.done||[]).includes(g.id))continue;const u=st.upd[al];if(!u||n>u.n)st.upd[al]={cid:g.id,ch:g.ch,n,at:g.at}}
+for(const[al,u]of Object.entries(st.upd)){const f=st.fav[al],h=st.hist[al];if(!f||(f.ch&&u.n<=f.ch)||(h&&(h.done||[]).includes(u.cid)))delete st.upd[al]}
+if(newest)st.chk=newest;st.chkAt=Date.now();save()}catch(e){}
+chkBusy=false;updRow()}
+
+// ---- Saved / history ----
+let sf="";
+function shelf(kind){const o=kind=="fav"?st.fav:st.hist;let ids=Object.keys(o);
+if(kind=="hist")ids.sort((a,b)=>o[b].at-o[a].at);
+const sts=[...new Set(Object.values(st.fav).map(x=>x.status).filter(Boolean))];
+if(kind=="fav"&&sf)ids=ids.filter(id=>o[id].status==sf);
+const bar=kind=="fav"?`<div class="bar"><button id="imp">Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>${sts.length?`<select id="sf" aria-label="Status"><option value="">All (${Object.keys(st.fav).length})</option>${sts.map(x=>`<option${x==sf?" selected":""}>${esc(x)}</option>`).join("")}</select>`:""}</div><div id="imsg" class="msg" style="padding:0 0 12px"></div>`:'<div style="height:12px"></div>';
+app.innerHTML=`<h2>${kind=="fav"?"Saved":"Continue reading"}</h2>${bar}`+(ids.length?`<div class="grid">${ids.map(id=>savedCard(id,{...(st.fav[id]||{}),...o[id]})).join("")}</div>`:`<div class="msg">${kind=="fav"?"Nothing saved yet. Open a series and tap Save, or import a list.":"No history yet. Open a series and start a chapter."}</div>`);wire();
+if(kind=="fav"){$("#imp").onclick=()=>$("#impf").click();$("#impf").onchange=e=>{const f=e.target.files[0];if(f)importList(f)};const x=$("#sf");if(x)x.onchange=e=>{sf=e.target.value;shelf("fav")}}}
+
+// ---- Import (.txt with AniList links, or MyAnimeList .xml) ----
+const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k=="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english}coverImage{large}}}}`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function importList(file){const say=t=>{const e=$("#imsg");if(e)e.textContent=t};
+let items=[];try{const txt=await file.text();
+if(/<myanimelist/i.test(txt.slice(0,600))){const d=new DOMParser().parseFromString(txt,"text/xml");items=[...d.querySelectorAll("manga")].map(e=>{const g=k=>(e.querySelector(k)||{}).textContent||"";return{mal:+g("manga_mangadb_id"),status:g("my_status").trim(),ch:parseFloat(g("my_read_chapters"))||0}})}
+else{let sec="",cur=null;for(const ln of txt.split(/\r?\n/)){if(ln.startsWith("###")){sec=ln.slice(3).trim();continue}if(ln.startsWith("#")){cur={status:sec};items.push(cur);continue}if(!cur)continue;let m=ln.match(/anilist\.co\/manga\/(\d+)/);if(m)cur.al=+m[1];m=ln.match(/myanimelist\.net\/manga\/(\d+)/);if(m)cur.mal=+m[1]}}}
+catch(e){say("Couldn't read that file.");return}
+items=items.filter(i=>i.al||i.mal);if(!items.length){say("No series found in that file.");return}
+const A=items.filter(i=>i.al),B=items.filter(i=>!i.al);let done=0,added=0;
+const run=async(list,key)=>{for(let k=0;k<list.length;k+=50){const ch=list.slice(k,k+50),ids=ch.map(i=>i[key]);
+say(`Importing… ${done}/${items.length}`);
+let d;try{d=await al(qid(key),{ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(qid(key),{ids})}else throw e}
+const by={};d.Page.media.forEach(m=>by[key=="al"?m.id:m.idMal]=m);
+for(const i of ch){const m=by[i[key]];if(!m)continue;const id=m.id;st.fav[id]={...(st.fav[id]||{}),t:alt(m),cover:m.coverImage.large,...(i.status?{status:i.status}:{}),...(i.ch?{ch:i.ch}:{})};added++}
+done+=ch.length;save();await sleep(800)}};
+try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${e.message}). Imported ${added} so far. Try again to finish.`);return}
+sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
+
+// ---- Series ----
+const feeds={};
+async function getFeed(id){if(feeds[id])return feeds[id];let all=[],off=0,tot=1;
+while(off<tot){const r=await api(`/manga/${id}/feed?limit=500&offset=${off}&translatedLanguage[]=en&order[volume]=desc&order[chapter]=desc&includeExternalUrl=0&${RATING}`);tot=r.total;off+=r.data.length;all.push(...r.data);if(!r.data.length)break}
+const seen=new Set(),out=[];for(const c of all){const a=c.attributes;if(!a.pages||a.externalUrl)continue;const k=a.chapter||"x"+c.id;if(seen.has(k))continue;seen.add(k);out.push({id:c.id,ch:a.chapter,vol:a.volume,t:a.title,pages:a.pages})}
+out.sort((a,b)=>(parseFloat(a.ch)||0)-(parseFloat(b.ch)||0));return feeds[id]=out}
+async function series(id){loading();try{
+const m=await alMedia(id),t=alt(m),md=await mdOf(id,m),feed=md?await getFeed(md):[];
+const auth=(m.staff.edges||[]).map(e=>e.node.name.full).join(", ");
+const h=st.hist[id],fv=!!st.fav[id],read=h?h.done||[]:[];const desc=(m.description||"No description.").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"");
+const cv=m.coverImage.extraLarge||m.coverImage.large,first=feed[0],cont=h&&feed.find(c=>c.id==h.cid)||first;
+app.innerHTML=`<button id="bk">Back</button><div class="hero"><img alt="Cover" src="${esc(cv)}"><div><h1>${esc(t)}</h1><p style="margin:4px 0">${esc(auth)}${auth?" · ":""}${esc(stat(m.status))} · ${esc(m.startDate&&m.startDate.year||"")}</p><div class="chips">${m.genres.map(g=>`<span>${esc(g)}</span>`).join("")}</div><p>${esc(desc.slice(0,900))}</p>
+${cont?`<button class="p" id="go">${h?"Continue Ch "+esc(cont.ch||"?"):"Start reading"}</button> `:""}<button id="sv" class="${fv?"on":""}">${fv?"Saved":"Save"}</button></div></div>
+<h3 style="margin-bottom:8px">${feed.length} English chapters</h3>${feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch${read.includes(c.id)?" read":""}" data-c="${c.id}">Chapter ${esc(c.ch||"?")}${c.t?" – "+esc(c.t):""}<em>${c.pages} pages</em></button>`).join("")}</div>`:'<div class="msg">No English chapters were found on MangaDex for this series (it may be licensed elsewhere).</div>'}`;
+window.scrollTo(0,0);const meta={t,cover:cv};
+$("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
+$("#sv").onclick=()=>{if(st.fav[id])delete st.fav[id];else st.fav[id]=meta;save();series(id)};
+const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+cont.id;
+app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+b.dataset.c)}catch(e){fail(e)}}
+
+// ---- Reader ----
+const rdEl=$("#rd");let ht;const hideBar=()=>{clearTimeout(ht);rdEl.classList.add("hid")};const poke=()=>{rdEl.classList.remove("hid");clearTimeout(ht);ht=setTimeout(hideBar,3000)};
+let rdr=null,idx=0;
+async function reader(mid,cid){$("#rd").classList.add("show");$("#pg").innerHTML='<div class="msg">Loading pages…</div>';
+try{const m=await alMedia(mid),md=await mdOf(mid,m);if(!md)throw new Error("series not on MangaDex");const [feed,srv]=await Promise.all([getFeed(md),api("/at-home/server/"+cid)]);
+const i=feed.findIndex(c=>c.id==cid),c=feed[i]||{},ch=srv.chapter,files=st.saver?ch.dataSaver:ch.data,dir=st.saver?"data-saver":"data";
+rdr={mid,cid,feed,i};$("#rt").textContent=`${alt(m)} – Ch ${c.ch||"?"}`;
+$("#pg").innerHTML=files.map((f,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" src="${srv.baseUrl}/${dir}/${ch.hash}/${f}">`).join("");
+$("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
+const h=st.hist[mid]||{done:[]};Object.assign(h,{t:alt(m),cover:m.coverImage.large,ch:c.ch||"?",cid,at:Date.now()});h.done=[...new Set([...(h.done||[]),cid])];st.hist[mid]=h;save();
+$("#pv").disabled=i<=0;$("#nx").disabled=i<0||i>=feed.length-1}
+catch(e){$("#pg").innerHTML=`<div class="msg">Couldn't load this chapter (${esc(e.message)}).</div>`}}
+function modeUI(){const pg=$("#pg");pg.className=(st.mode=="paged"?"paged ":"")+(st.fit?"fit":"");$("#md").textContent="Mode: "+(st.mode=="paged"?"Pages":"Scroll");$("#wd").style.display=st.mode=="paged"?"none":"";$("#wd").textContent=st.fit?"Narrow":"Fit width";showP()}
+function showP(){const im=[...$("#pg").querySelectorAll("img")];if(st.mode!="paged"){im.forEach(i=>i.style.display="");return}idx=Math.max(0,Math.min(idx,im.length-1));im.forEach((i,k)=>i.style.display=k==idx?"":"none")}
+function chap(d){if(!rdr)return;const n=rdr.feed[rdr.i+d];if(n)location.hash=`#/r/${rdr.mid}/${n.id}`}
+function step(d){if(!rdr)return;if(st.mode=="paged"){const n=$("#pg").querySelectorAll("img").length;if(idx+d>=n)return chap(1);if(idx+d<0)return chap(-1);idx+=d;showP()}else{const p=$("#pg");p.scrollBy({top:d*p.clientHeight*.85,behavior:"smooth"})}}
+$("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
+$("#x").onclick=()=>location.hash="#/m/"+rdr.mid;
+$("#md").onclick=()=>{st.mode=st.mode=="paged"?"scroll":"paged";save();idx=0;modeUI()};
+$("#wd").onclick=()=>{st.fit=!st.fit;save();modeUI()};
+$("#pg").onclick=e=>{const x=e.clientX/innerWidth;if(st.mode=="paged"&&(x<.33||x>.67)){step(x>.5?1:-1);return}rdEl.classList.contains("hid")?poke():hideBar()};
+rdEl.querySelector(".rt").addEventListener("click",poke);
+addEventListener("keydown",e=>{if(!$("#rd").classList.contains("show"))return;if(e.key=="Escape")$("#x").click();if(e.key=="ArrowRight"||e.key=="d")step(1);if(e.key=="ArrowLeft"||e.key=="a")step(-1);if(e.key==" "&&st.mode=="paged"){e.preventDefault();step(1)}});
+
+// ---- Router & header ----
+function route(){const h=location.hash.slice(1)||"/",p=h.split("/");const rd=$("#rd");
+const setNav=k=>["L","B","H"].forEach(x=>$("#n"+x).classList.toggle("on",x==k));
+if(p[1]=="r"){reader(p[2],p[3]);return}
+rd.classList.remove("show");rdr=null;
+if(p[1]=="m"){series(p[2]);return}
+if(p[1]=="saved"){setNav("B");shelf("fav");return}
+if(p[1]=="history"){setNav("H");shelf("hist");return}
+setNav("L");home()}
+addEventListener("hashchange",route);
+$("#nL").onclick=()=>{$("#q").value="";location.hash=location.hash=="#/"?"":"#/";if(location.hash=="#/"||!location.hash)route()};
+$("#nB").onclick=()=>location.hash="#/saved";$("#nH").onclick=()=>location.hash="#/history";
+$("#home").onclick=()=>$("#nL").click();
+let tm;$("#q").oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(location.hash&&location.hash!="#/")location.hash="#/";else home()},400)};
+$("#th").onclick=()=>{const d=document.documentElement,dk=matchMedia("(prefers-color-scheme:dark)").matches,is=(d.dataset.theme||"dark")=="dark";st.theme=is?"light":"dark";d.dataset.theme=st.theme;save()};
+route();
+</script></body></html>
