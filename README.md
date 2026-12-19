@@ -1,4 +1,4 @@
-# EazyManga
+# ItzMangaLoL
 
 A web manga/manhwa/manhua reader.
 
