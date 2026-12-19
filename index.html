@@ -70,7 +70,7 @@ let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false};
 try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll3")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("inkroll3",JSON.stringify(st))}catch(e){}};
 if(st.theme)document.documentElement.dataset.theme=st.theme;
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 const api=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error("MangaDex returned "+r.status);return r.json()};
 const title=m=>{const t=m.attributes.title;return t.en||Object.values(t)[0]||"Untitled"};
 const coverOf=(m,sz=256)=>{const c=(m.relationships||[]).find(r=>r.type=="cover_art");return c&&c.attributes?`${COVER}${m.id}/${c.attributes.fileName}.${sz}.jpg`:""};
@@ -84,7 +84,7 @@ const wire=()=>app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>locatio
 const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
 const alt=m=>m.title.english||m.title.romaji,stat=x=>String(x||"").toLowerCase().replace(/_/g," "),info={};
 const al=async(q,v)=>{const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})});if(!r.ok)throw new Error("AniList returned "+r.status);const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data};
-const LIST=`query($p:Int,$q:String,$s:[MediaSort],$g:String,$c:CountryCode){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,search:$q,sort:$s,genre:$g,countryOfOrigin:$c,format_not_in:[NOVEL],isAdult:false){id title{romaji english}coverImage{large}status countryOfOrigin}}}`;
+const listQ=(q,g,c)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}){id title{romaji english}coverImage{large}status countryOfOrigin format}}}`;
 const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id title{romaji english}coverImage{large extraLarge}description(asHtml:false)genres status startDate{year}staff(perPage:3){edges{node{name{full}}}}}}`;
 const alMedia=async id=>info[id]||(info[id]=(await al(MEDIA,{id:+id})).Media);
 const nrm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -96,7 +96,7 @@ const alCard=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" s
 let filt={genre:"",sort:"POPULARITY_DESC",lang:""},browse={items:[],page:1,more:false,q:""};
 async function home(reset=true){
 if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim()};loading();}
-try{const d=await al(LIST,{p:browse.page,q:browse.q||null,s:[browse.q?"SEARCH_MATCH":filt.sort],g:filt.genre||null,c:filt.lang||null});
+try{const v={p:browse.page,s:[browse.q?"SEARCH_MATCH":filt.sort]};if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;const d=await al(listQ(v.q,v.g,v.c),v);d.Page.media=d.Page.media.filter(m=>m.format!="NOVEL");
 browse.items.push(...d.Page.media);browse.more=d.Page.pageInfo.hasNextPage;browse.page++;
 const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${k==v?" selected":""}>${n}</option>`).join("");
 app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
@@ -104,7 +104,7 @@ app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2
 <select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["JP","Manga (Japan)"],["KR","Manhwa (Korea)"],["CN","Manhua (China)"]],filt.lang)}</select>
 <select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select></div>
 ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
-${browse.more?'<button class="more" id="more">Load more</button>':""}`;
+${browse.more?' <button class="more" id="more">Load more</button>':""}`;
 $("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
 const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};wire()}catch(e){fail(e)}}
 
