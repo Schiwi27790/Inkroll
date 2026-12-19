@@ -70,7 +70,7 @@ let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false};
 try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll3")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("inkroll3",JSON.stringify(st))}catch(e){}};
 if(st.theme)document.documentElement.dataset.theme=st.theme;
-const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error("MangaDex returned "+r.status);return r.json()};
 const title=m=>{const t=m.attributes.title;return t.en||Object.values(t)[0]||"Untitled"};
 const coverOf=(m,sz=256)=>{const c=(m.relationships||[]).find(r=>r.type=="cover_art");return c&&c.attributes?`${COVER}${m.id}/${c.attributes.fileName}.${sz}.jpg`:""};
@@ -83,7 +83,7 @@ const wire=()=>app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>locatio
 // ---- Browse (AniList) ----
 const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
 const alt=m=>m.title.english||m.title.romaji,stat=x=>String(x||"").toLowerCase().replace(/_/g," "),info={};
-const al=async(q,v)=>{const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})});if(!r.ok)throw new Error("AniList returned "+r.status);const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data};
+const al=async(q,v,n=0)=>{const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})});if(r.status>=500&&n<2){await new Promise(x=>setTimeout(x,1500*(n+1)));return al(q,v,n+1)}if(!r.ok)throw new Error("AniList returned "+r.status);const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data};
 const listQ=(q,g,c)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}){id title{romaji english}coverImage{large}status countryOfOrigin format}}}`;
 const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id title{romaji english}coverImage{large extraLarge}description(asHtml:false)genres status startDate{year}staff(perPage:3){edges{node{name{full}}}}}}`;
 const alMedia=async id=>info[id]||(info[id]=(await al(MEDIA,{id:+id})).Media);
@@ -104,7 +104,7 @@ app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2
 <select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["JP","Manga (Japan)"],["KR","Manhwa (Korea)"],["CN","Manhua (China)"]],filt.lang)}</select>
 <select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select></div>
 ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
-${browse.more?' <button class="more" id="more">Load more</button>':""}`;
+${browse.more?'<button class="more" id="more">Load more</button>':""}`;
 $("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
 const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};wire()}catch(e){fail(e)}}
 
@@ -119,7 +119,7 @@ app.innerHTML=`<h2>${kind=="fav"?"Saved":"Continue reading"}</h2>${bar}`+(ids.le
 if(kind=="fav"){$("#imp").onclick=()=>$("#impf").click();$("#impf").onchange=e=>{const f=e.target.files[0];if(f)importList(f)};const x=$("#sf");if(x)x.onchange=e=>{sf=e.target.value;shelf("fav")}}}
 
 // ---- Import (.txt with AniList links, or MyAnimeList .xml) ----
-const QID=`query($ids:[Int],$mal:[Int]){Page(perPage:50){media(type:MANGA,id_in:$ids,idMal_in:$mal){id idMal title{romaji english}coverImage{large}}}}`;
+const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k=="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english}coverImage{large}}}}`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function importList(file){const say=t=>{const e=$("#imsg");if(e)e.textContent=t};
 let items=[];try{const txt=await file.text();
@@ -130,7 +130,7 @@ items=items.filter(i=>i.al||i.mal);if(!items.length){say("No series found in tha
 const A=items.filter(i=>i.al),B=items.filter(i=>!i.al);let done=0,added=0;
 const run=async(list,key)=>{for(let k=0;k<list.length;k+=50){const ch=list.slice(k,k+50),ids=ch.map(i=>i[key]);
 say(`Importing… ${done}/${items.length}`);
-let d;try{d=await al(QID,key=="al"?{ids,mal:null}:{ids:null,mal:ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(QID,key=="al"?{ids,mal:null}:{ids:null,mal:ids})}else throw e}
+let d;try{d=await al(qid(key),{ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(qid(key),{ids})}else throw e}
 const by={};d.Page.media.forEach(m=>by[key=="al"?m.id:m.idMal]=m);
 for(const i of ch){const m=by[i[key]];if(!m)continue;const id=m.id;st.fav[id]={...(st.fav[id]||{}),t:alt(m),cover:m.coverImage.large,...(i.status?{status:i.status}:{}),...(i.ch?{ch:i.ch}:{})};added++}
 done+=ch.length;save();await sleep(800)}};
