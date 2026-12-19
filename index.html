@@ -40,6 +40,12 @@ select{padding:8px 12px;border:1px solid var(--line);border-radius:999px;backgro
 .msg{padding:40px 0;color:var(--mute);text-align:center}
 .more{display:block;margin:20px auto}
 @media(max-width:560px){.hero{grid-template-columns:1fr}.hero img{max-width:170px}}
+.uh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 10px}.uh span{display:flex;gap:6px}.uh button{padding:5px 12px;font-size:13px}
+.row{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scroll-snap-type:x proximity}
+.u{flex:0 0 138px;padding:0;border:0;background:none;text-align:left;border-radius:0;scroll-snap-align:start}
+.uc{position:relative;aspect-ratio:3/4.3;border-radius:8px;overflow:hidden;background:var(--card)}.uc img{width:100%;height:100%;object-fit:cover;display:block}
+.uc b{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.75);color:#fff;border-radius:6px;padding:2px 8px;font-size:12px}
+.u small{display:block;color:var(--mute);font-size:12px;margin-top:4px}.u strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25}
 #rd{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#eee}
 #rd.show{display:block}
 .rt{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:rgba(10,11,14,.94);backdrop-filter:blur(8px);transition:transform .25s}
@@ -99,14 +105,36 @@ if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim()};loading();}
 try{const v={p:browse.page,s:[browse.q?"SEARCH_MATCH":filt.sort]};if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;const d=await al(listQ(v.q,v.g,v.c),v);d.Page.media=d.Page.media.filter(m=>m.format!="NOVEL");
 browse.items.push(...d.Page.media);browse.more=d.Page.pageInfo.hasNextPage;browse.page++;
 const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${k==v?" selected":""}>${n}</option>`).join("");
-app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
+app.innerHTML=`${browse.q?"":'<div id="upd"></div>'}<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
 <select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select>
 <select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["JP","Manga (Japan)"],["KR","Manhwa (Korea)"],["CN","Manhua (China)"]],filt.lang)}</select>
 <select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select></div>
 ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
 ${browse.more?'<button class="more" id="more">Load more</button>':""}`;
 $("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
-const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};wire()}catch(e){fail(e)}}
+const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};if(!browse.q){updRow();checkUpdates()}wire()}catch(e){fail(e)}}
+
+// ---- New-chapter updates for Saved series ----
+const ago=iso=>{const m=Math.max(1,(Date.now()-new Date(iso))/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
+function updRow(){document.title=(Object.keys(st.upd||{}).length?"("+Object.keys(st.upd).length+") ":"")+"Inkroll - Read manga & manhwa";const el=$("#upd");if(!el)return;
+const l=Object.entries(st.upd||{}).sort((a,b)=>b[1].at.localeCompare(a[1].at));
+el.innerHTML=`<div class="uh"><h2>New chapters from your list</h2><span><button id="uck">${chkBusy?"Checking…":"Check"}</button>${l.length?'<button id="ucl">Clear</button>':""}</span></div>`+(l.length?`<div class="row">${l.map(([id,u])=>{const f=st.fav[id]||{};return`<button class="u" data-r="${id}/${u.cid}"><div class="uc"><img loading="lazy" alt="" src="${esc(f.cover||"")}"><b>Ch.${esc(u.ch)}</b></div><small>${esc(ago(u.at))}</small><strong>${esc(f.t||"Untitled")}</strong></button>`}).join("")}</div>`:`<div class="msg" style="padding:8px 0 16px">${Object.keys(st.fav).length?"No new chapters yet.":"Save or import series to see new chapters here."}</div>`);
+el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>location.hash="#/r/"+b.dataset.r);
+const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()}}
+let chkBusy=false;
+async function checkUpdates(force){if(chkBusy||!Object.keys(st.fav).length)return;if(!force&&Date.now()-(st.chkAt||0)<9e5)return;chkBusy=true;updRow();
+try{st.mdal=st.mdal||{};st.upd=st.upd||{};for(const[a,m]of Object.entries(st.md||{}))st.mdal[m]=+a;
+const since=st.chk||"",got=[];let stop=false,newest="";
+for(let o=0;o<500&&!stop;o+=100){const r=await api(`/chapter?limit=100&offset=${o}&translatedLanguage[]=en&order[readableAt]=desc&${RATING}`);
+if(!newest&&r.data[0])newest=r.data[0].attributes.readableAt;
+for(const c of r.data){const a=c.attributes;if(since&&a.readableAt<=since){stop=true;break}if(a.externalUrl||!a.pages||a.chapter==null)continue;const mr=c.relationships.find(x=>x.type=="manga");if(mr)got.push({id:c.id,mid:mr.id,ch:a.chapter,at:a.readableAt})}
+if(r.data.length<100)break}
+const unk=[...new Set(got.map(g=>g.mid).filter(m=>st.mdal[m]===undefined))];
+for(let k=0;k<unk.length;k+=100){const ids=unk.slice(k,k+100);const r=await api(`/manga?limit=100&${ids.map(i=>"ids[]="+i).join("&")}&${RATING}`);ids.forEach(i=>st.mdal[i]=0);r.data.forEach(m=>st.mdal[m.id]=+((m.attributes.links||{}).al)||0)}
+for(const g of got){const al=st.mdal[g.mid],f=al&&st.fav[al];if(!f||/^(Dropped|Completed)$/.test(f.status||""))continue;const n=parseFloat(g.ch);if(isNaN(n)||(f.ch&&n<=f.ch))continue;const h=st.hist[al];if(h&&(h.done||[]).includes(g.id))continue;const u=st.upd[al];if(!u||n>u.n)st.upd[al]={cid:g.id,ch:g.ch,n,at:g.at}}
+for(const[al,u]of Object.entries(st.upd)){const f=st.fav[al],h=st.hist[al];if(!f||(f.ch&&u.n<=f.ch)||(h&&(h.done||[]).includes(u.cid)))delete st.upd[al]}
+if(newest)st.chk=newest;st.chkAt=Date.now();save()}catch(e){}
+chkBusy=false;updRow()}
 
 // ---- Saved / history ----
 let sf="";
@@ -150,51 +178,4 @@ const h=st.hist[id],fv=!!st.fav[id],read=h?h.done||[]:[];const desc=(m.descripti
 const cv=m.coverImage.extraLarge||m.coverImage.large,first=feed[0],cont=h&&feed.find(c=>c.id==h.cid)||first;
 app.innerHTML=`<button id="bk">Back</button><div class="hero"><img alt="Cover" src="${esc(cv)}"><div><h1>${esc(t)}</h1><p style="margin:4px 0">${esc(auth)}${auth?" · ":""}${esc(stat(m.status))} · ${esc(m.startDate&&m.startDate.year||"")}</p><div class="chips">${m.genres.map(g=>`<span>${esc(g)}</span>`).join("")}</div><p>${esc(desc.slice(0,900))}</p>
 ${cont?`<button class="p" id="go">${h?"Continue Ch "+esc(cont.ch||"?"):"Start reading"}</button> `:""}<button id="sv" class="${fv?"on":""}">${fv?"Saved":"Save"}</button></div></div>
-<h3 style="margin-bottom:8px">${feed.length} English chapters</h3>${feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch${read.includes(c.id)?" read":""}" data-c="${c.id}">Chapter ${esc(c.ch||"?")}${c.t?" – "+esc(c.t):""}<em>${c.pages} pages</em></button>`).join("")}</div>`:'<div class="msg">No English chapters were found on MangaDex for this series (it may be licensed elsewhere).</div>'}`;
-window.scrollTo(0,0);const meta={t,cover:cv};
-$("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
-$("#sv").onclick=()=>{if(st.fav[id])delete st.fav[id];else st.fav[id]=meta;save();series(id)};
-const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+cont.id;
-app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+b.dataset.c)}catch(e){fail(e)}}
-
-// ---- Reader ----
-const rdEl=$("#rd");let ht;const hideBar=()=>{clearTimeout(ht);rdEl.classList.add("hid")};const poke=()=>{rdEl.classList.remove("hid");clearTimeout(ht);ht=setTimeout(hideBar,3000)};
-let rdr=null,idx=0;
-async function reader(mid,cid){$("#rd").classList.add("show");$("#pg").innerHTML='<div class="msg">Loading pages…</div>';
-try{const m=await alMedia(mid),md=await mdOf(mid,m);if(!md)throw new Error("series not on MangaDex");const [feed,srv]=await Promise.all([getFeed(md),api("/at-home/server/"+cid)]);
-const i=feed.findIndex(c=>c.id==cid),c=feed[i]||{},ch=srv.chapter,files=st.saver?ch.dataSaver:ch.data,dir=st.saver?"data-saver":"data";
-rdr={mid,cid,feed,i};$("#rt").textContent=`${alt(m)} – Ch ${c.ch||"?"}`;
-$("#pg").innerHTML=files.map((f,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" src="${srv.baseUrl}/${dir}/${ch.hash}/${f}">`).join("");
-$("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
-const h=st.hist[mid]||{done:[]};Object.assign(h,{t:alt(m),cover:m.coverImage.large,ch:c.ch||"?",cid,at:Date.now()});h.done=[...new Set([...(h.done||[]),cid])];st.hist[mid]=h;save();
-$("#pv").disabled=i<=0;$("#nx").disabled=i<0||i>=feed.length-1}
-catch(e){$("#pg").innerHTML=`<div class="msg">Couldn't load this chapter (${esc(e.message)}).</div>`}}
-function modeUI(){const pg=$("#pg");pg.className=(st.mode=="paged"?"paged ":"")+(st.fit?"fit":"");$("#md").textContent="Mode: "+(st.mode=="paged"?"Pages":"Scroll");$("#wd").style.display=st.mode=="paged"?"none":"";$("#wd").textContent=st.fit?"Narrow":"Fit width";showP()}
-function showP(){const im=[...$("#pg").querySelectorAll("img")];if(st.mode!="paged"){im.forEach(i=>i.style.display="");return}idx=Math.max(0,Math.min(idx,im.length-1));im.forEach((i,k)=>i.style.display=k==idx?"":"none")}
-function chap(d){if(!rdr)return;const n=rdr.feed[rdr.i+d];if(n)location.hash=`#/r/${rdr.mid}/${n.id}`}
-function step(d){if(!rdr)return;if(st.mode=="paged"){const n=$("#pg").querySelectorAll("img").length;if(idx+d>=n)return chap(1);if(idx+d<0)return chap(-1);idx+=d;showP()}else{const p=$("#pg");p.scrollBy({top:d*p.clientHeight*.85,behavior:"smooth"})}}
-$("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
-$("#x").onclick=()=>location.hash="#/m/"+rdr.mid;
-$("#md").onclick=()=>{st.mode=st.mode=="paged"?"scroll":"paged";save();idx=0;modeUI()};
-$("#wd").onclick=()=>{st.fit=!st.fit;save();modeUI()};
-$("#pg").onclick=e=>{const x=e.clientX/innerWidth;if(st.mode=="paged"&&(x<.33||x>.67)){step(x>.5?1:-1);return}rdEl.classList.contains("hid")?poke():hideBar()};
-rdEl.querySelector(".rt").addEventListener("click",poke);
-addEventListener("keydown",e=>{if(!$("#rd").classList.contains("show"))return;if(e.key=="Escape")$("#x").click();if(e.key=="ArrowRight"||e.key=="d")step(1);if(e.key=="ArrowLeft"||e.key=="a")step(-1);if(e.key==" "&&st.mode=="paged"){e.preventDefault();step(1)}});
-
-// ---- Router & header ----
-function route(){const h=location.hash.slice(1)||"/",p=h.split("/");const rd=$("#rd");
-const setNav=k=>["L","B","H"].forEach(x=>$("#n"+x).classList.toggle("on",x==k));
-if(p[1]=="r"){reader(p[2],p[3]);return}
-rd.classList.remove("show");rdr=null;
-if(p[1]=="m"){series(p[2]);return}
-if(p[1]=="saved"){setNav("B");shelf("fav");return}
-if(p[1]=="history"){setNav("H");shelf("hist");return}
-setNav("L");home()}
-addEventListener("hashchange",route);
-$("#nL").onclick=()=>{$("#q").value="";location.hash=location.hash=="#/"?"":"#/";if(location.hash=="#/"||!location.hash)route()};
-$("#nB").onclick=()=>location.hash="#/saved";$("#nH").onclick=()=>location.hash="#/history";
-$("#home").onclick=()=>$("#nL").click();
-let tm;$("#q").oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(location.hash&&location.hash!="#/")location.hash="#/";else home()},400)};
-$("#th").onclick=()=>{const d=document.documentElement,dk=matchMedia("(prefers-color-scheme:dark)").matches,is=(d.dataset.theme||"dark")=="dark";st.theme=is?"light":"dark";d.dataset.theme=st.theme;save()};
-route();
-</script></body></html>
+<h3 style="margin-bottom:
