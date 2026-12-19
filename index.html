@@ -406,6 +406,7 @@ const storeKeyFor=user=>(user&&user.sub)?`inkroll3_u_${safeText(user.sub,128)}`:
 let storeKey=GUEST_KEY;
 function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};}
 let st=defaultState();
+const canUseLibrary=()=>!!(gUser&&gUser.sub);
 function normalizeState(raw){
   const base=defaultState();
   if(raw&&typeof raw==="object"){
@@ -426,12 +427,36 @@ function normalizeState(raw){
   }
   return base;
 }
+const PREFS_KEY="inkroll_prefs";
+function loadPrefs(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");
+    if(raw&&typeof raw==="object"){
+      if(raw.mode==="paged"||raw.mode==="scroll") st.mode=raw.mode;
+      if(typeof raw.fit==="boolean") st.fit=raw.fit;
+      if(raw.theme==="light"||raw.theme==="dark") st.theme=raw.theme;
+      if(typeof raw.saver==="boolean") st.saver=raw.saver;
+    }
+  }catch(e){}
+}
+function savePrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify({mode:st.mode,fit:!!st.fit,theme:st.theme||"",saver:!!st.saver}))}catch(e){}}
 function loadState(){
-  try{ st=normalizeState(JSON.parse(localStorage.getItem(storeKey)||"{}")); }
-  catch(e){ st=defaultState(); }
+  st=defaultState();
+  loadPrefs();
+  if(canUseLibrary()){
+    try{ st=normalizeState(JSON.parse(localStorage.getItem(storeKey)||"{}")); }
+    catch(e){ st=defaultState(); loadPrefs(); }
+  } else {
+    // No login/register: library stays empty.
+    st.fav={}; st.hist={}; st.md={}; st.mdal={}; st.upd={}; st.chk=""; st.chkAt=0;
+  }
   if(st.theme==="light"||st.theme==="dark")document.documentElement.dataset.theme=st.theme;
 }
-const save=()=>{try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}};
+const save=()=>{
+  savePrefs();
+  if(!canUseLibrary()) return;
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeId=v=>/^[A-Za-z0-9-]{1,80}$/.test(String(v??""))?String(v):"";
 const safeAl=v=>/^\d{1,12}$/.test(String(v??""))?String(v):"";
@@ -749,22 +774,25 @@ function shelf(kind){
   if(!isFav)sf="";else if(sf&&!sts.includes(sf))sf="";
   if(isFav&&sf)ids=ids.filter(id=>o[id].status===sf);
   const total=Object.keys(st.fav).length;
-  const bar=isFav?`<div class="shelfbar"><button class="btn save" id="imp" type="button">${IC.upload}Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>${sts.length?`<div class="fld"><select id="sf" aria-label="Filter by status"><option value="">All (${total})</option>${sts.map(x=>`<option value="${esc(x)}"${x===sf?" selected":""}>${esc(x)}</option>`).join("")}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>`:""}</div><div id="imsg" class="imsg"></div>`:"";
+  const bar=(isFav&&canUseLibrary())?`<div class="shelfbar"><button class="btn save" id="imp" type="button">${IC.upload}Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>${sts.length?`<div class="fld"><select id="sf" aria-label="Filter by status"><option value="">All (${total})</option>${sts.map(x=>`<option value="${esc(x)}"${x===sf?" selected":""}>${esc(x)}</option>`).join("")}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>`:""}</div><div id="imsg" class="imsg"></div>`:"";
   const who = gUser ? `Signed in as ${esc(safeText(gUser.name||gUser.email||"your account",80))}.` : "Sign in to keep a personal library for your account.";
   const pagehead=`<div class="pagehead"><h2 class="page-title">${isFav?"Your Library":"Continue Reading"}</h2><p class="sec-sub">${isFav?who+" ":""}${ids.length?`${ids.length} ${ids.length===1?"series":"series"} ${isFav?"in your library":"in your history"}.`:(isFav?"Your saved series will appear here.":"Series you start reading will appear here.")}</p></div>`;
   let body;
-  if(ids.length){
+  if(!canUseLibrary()){
+    body=`<div class="empty"><div class="orb">${isFav?IC.bookmarkBig:IC.clockBig}</div><h3>Sign in to use your library</h3><p>${isFav?"Login or register to save series to your own personal library.":"Login or register to keep your reading history in your own personal library."}</p><button class="btn primary" id="libAuth" type="button">Login / Register</button></div>`;
+  }else if(ids.length){
     body=`<div class="grid">${ids.map(id=>isFav?savedCard(id,o[id],"fav"):savedCard(id,{...(st.fav[id]||{}),...o[id]},"hist")).join("")}</div>`;
   }else{
     const filtered=isFav&&sf;
     const orb=isFav?IC.bookmarkBig:IC.clockBig;
-    const h=filtered?"No series with that status":(isFav?"No saved comics yet":"Nothing to continue");
+    const h=filtered?"No series with that status":(isFav?"Your library is empty":"Nothing to continue");
     const p=filtered?"Try another filter to see the rest of your library.":(isFav?"Tap the bookmark on any cover, or import a list, to keep series here.":"Start reading a chapter and it will show up here.");
     body=`<div class="empty"><div class="orb">${orb}</div><h3>${h}</h3><p>${p}</p>${filtered?"":'<a class="btn primary" href="#/">Explore Inkroll</a>'}</div>`;
   }
   app.innerHTML=pagehead+bar+body;
+  const libAuth=$("#libAuth"); if(libAuth) libAuth.onclick=openAuth;
   if(isFav){
-    const imp=$("#imp"),impf=$("#impf");if(imp&&impf){imp.onclick=()=>impf.click();impf.onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f)importList(f)}}
+    const imp=$("#imp"),impf=$("#impf");if(imp&&impf){imp.onclick=()=>{if(!canUseLibrary()){openAuth();return} impf.click()};impf.onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f){ if(!canUseLibrary()){openAuth();return} importList(f)}}}
     const x=$("#sf");if(x)x.onchange=e=>{sf=e.target.value;shelf("fav")};
   }
 }
@@ -932,6 +960,7 @@ async function series(id){
     const meta={t:safeText(t,160),cover:cv};
     $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
     $("#sv").onclick=()=>{
+      if(!canUseLibrary()){openAuth();return}
       if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}else st.fav[id]=meta;
       save();const b=$("#sv"),on=!!st.fav[id];
       b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));b.innerHTML=(on?IC.bookmarkFill:IC.bookmark)+(on?"Saved":"Save");
@@ -1020,12 +1049,14 @@ async function reader(mid,cid){
     }
     $("#pg").innerHTML=pages.map((src,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(src)}">`).join("");
     $("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
-    const h=(st.hist[mid]&&typeof st.hist[mid]==="object")?st.hist[mid]:{};
-    const done=Array.isArray(h.done)?h.done.filter(x=>typeof x==="string"):[];
-    const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
-    const key=label&&label!=="?"?chKey(label):"";
-    Object.assign(h,{t:safeText(titleOf(m),120),cover:safeImg(m.coverImage&&m.coverImage.large,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
-    st.hist[mid]=h;save();
+    if(canUseLibrary()){
+      const h=(st.hist[mid]&&typeof st.hist[mid]==="object")?st.hist[mid]:{};
+      const done=Array.isArray(h.done)?h.done.filter(x=>typeof x==="string"):[];
+      const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
+      const key=label&&label!=="?"?chKey(label):"";
+      Object.assign(h,{t:safeText(titleOf(m),120),cover:safeImg(m.coverImage&&m.coverImage.large,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
+      st.hist[mid]=h;save();
+    }
     const hasPrev=realIdx>=0?realIdx>0:ins>0;
     const hasNext=realIdx>=0?realIdx<feed.length-1:ins<feed.length;
     $("#pv").disabled=!hasPrev;$("#nx").disabled=!hasNext;
@@ -1136,6 +1167,7 @@ document.addEventListener("error",e=>{const t=e.target;if(t&&t.tagName==="IMG"&&
 app.addEventListener("click",e=>{
   const b=e.target.closest?e.target.closest("[data-fav]"):null;if(!b||!app.contains(b))return;
   e.preventDefault();
+  if(!canUseLibrary()){openAuth();return}
   const id=safeAl(b.dataset.fav)||safeId(b.dataset.fav);if(!id)return;
   if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}
   else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"","")}}
@@ -1198,17 +1230,11 @@ function renderAuth(){
 }
 function openAuth(){const m=$("#authModal"); if(!m) return; m.classList.add("show"); m.setAttribute("aria-hidden","false"); initGoogleAuth(); renderAuth();}
 function closeAuth(){const m=$("#authModal"); if(!m) return; m.classList.remove("show"); m.setAttribute("aria-hidden","true");}
-function hasStoredState(key){ try{return !!localStorage.getItem(key)}catch(e){return false} }
-function snapshotState(){ return JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}); }
 function setActiveUser(next){
-  const prevSnap=snapshotState();
   gUser=next||null;
   storeKey=storeKeyFor(gUser);
   saveUser();
-  // First time this account is used on this device: seed with current library so nothing appears "lost".
-  if(gUser && !hasStoredState(storeKey)){
-    try{ localStorage.setItem(storeKey, prevSnap); }catch(e){}
-  }
+  // Each account has its own library. When logged out, library is empty.
   loadState();
   renderAuth();
   syncThemeBtn();
