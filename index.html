@@ -336,7 +336,7 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
       <nav class="hnav" aria-label="Primary">
         <button id="sq" class="iconbtn" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></button>
         <button id="nL" class="iconbtn on" type="button" aria-label="Browse" title="Browse" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></button>
-        <button id="nB" class="iconbtn" type="button" aria-label="Saved" title="Saved" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
+        <button id="nB" class="iconbtn" type="button" aria-label="Your Library" title="Your Library" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
         <button id="nH" class="iconbtn" type="button" aria-label="Reading history" title="Reading history" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg></button>
         <button id="th" class="iconbtn" type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
         <button id="authBtn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
@@ -358,7 +358,7 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
       <h3 id="authTitle">Login / Register</h3>
       <p>Sign in with Google. New users are registered automatically on first sign-in.</p>
       <div id="googleSignIn"></div>
-      <p class="muted">Google sign-in needs a Google OAuth Client ID for this site origin (<code>https://schiwi27790.github.io</code>). If the button doesn't load, set the client ID.</p>
+      <p class="muted" id="authNote">Your saved list and reading history are kept in a personal library on this device for this account.</p>
       <div class="row" style="margin-top:14px"><button id="authClose" class="btn ghost" type="button">Close</button></div>
     </div>
     <div id="authSignedIn" style="display:none">
@@ -401,28 +401,37 @@ const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("inkroll_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
 let gUser=null;
 const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
-let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};
-try{
-  const raw=JSON.parse(localStorage.getItem("inkroll3")||"{}");
+const GUEST_KEY="inkroll3";
+const storeKeyFor=user=>(user&&user.sub)?`inkroll3_u_${safeText(user.sub,128)}`:GUEST_KEY;
+let storeKey=GUEST_KEY;
+function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};}
+let st=defaultState();
+function normalizeState(raw){
+  const base=defaultState();
   if(raw&&typeof raw==="object"){
-    if(raw.fav&&typeof raw.fav==="object")st.fav=raw.fav;
-    if(raw.hist&&typeof raw.hist==="object")st.hist=raw.hist;
-    if(raw.mode==="paged"||raw.mode==="scroll")st.mode=raw.mode;
-    if(typeof raw.fit==="boolean")st.fit=raw.fit;
-    if(raw.theme==="light"||raw.theme==="dark")st.theme=raw.theme;
-    if(typeof raw.saver==="boolean")st.saver=raw.saver;
+    if(raw.fav&&typeof raw.fav==="object")base.fav=raw.fav;
+    if(raw.hist&&typeof raw.hist==="object")base.hist=raw.hist;
+    if(raw.mode==="paged"||raw.mode==="scroll")base.mode=raw.mode;
+    if(typeof raw.fit==="boolean")base.fit=raw.fit;
+    if(raw.theme==="light"||raw.theme==="dark")base.theme=raw.theme;
+    if(typeof raw.saver==="boolean")base.saver=raw.saver;
     /* v2 mappings only: older cached MangaDex IDs may have come from the loose title matcher */
     if(raw.mdv===2){
-      if(raw.md&&typeof raw.md==="object")st.md=raw.md;
-      if(raw.mdal&&typeof raw.mdal==="object")st.mdal=raw.mdal;
+      if(raw.md&&typeof raw.md==="object")base.md=raw.md;
+      if(raw.mdal&&typeof raw.mdal==="object")base.mdal=raw.mdal;
     }
-    if(raw.upd&&typeof raw.upd==="object")st.upd=raw.upd;
-    if(typeof raw.chk==="string")st.chk=raw.chk.slice(0,40);
-    if(Number.isFinite(raw.chkAt))st.chkAt=raw.chkAt;
+    if(raw.upd&&typeof raw.upd==="object")base.upd=raw.upd;
+    if(typeof raw.chk==="string")base.chk=raw.chk.slice(0,40);
+    if(Number.isFinite(raw.chkAt))base.chkAt=raw.chkAt;
   }
-}catch(e){}
-const save=()=>{try{localStorage.setItem("inkroll3",JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}};
-if(st.theme==="light"||st.theme==="dark")document.documentElement.dataset.theme=st.theme;
+  return base;
+}
+function loadState(){
+  try{ st=normalizeState(JSON.parse(localStorage.getItem(storeKey)||"{}")); }
+  catch(e){ st=defaultState(); }
+  if(st.theme==="light"||st.theme==="dark")document.documentElement.dataset.theme=st.theme;
+}
+const save=()=>{try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeId=v=>/^[A-Za-z0-9-]{1,80}$/.test(String(v??""))?String(v):"";
 const safeAl=v=>/^\d{1,12}$/.test(String(v??""))?String(v):"";
@@ -741,7 +750,8 @@ function shelf(kind){
   if(isFav&&sf)ids=ids.filter(id=>o[id].status===sf);
   const total=Object.keys(st.fav).length;
   const bar=isFav?`<div class="shelfbar"><button class="btn save" id="imp" type="button">${IC.upload}Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>${sts.length?`<div class="fld"><select id="sf" aria-label="Filter by status"><option value="">All (${total})</option>${sts.map(x=>`<option value="${esc(x)}"${x===sf?" selected":""}>${esc(x)}</option>`).join("")}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>`:""}</div><div id="imsg" class="imsg"></div>`:"";
-  const pagehead=`<div class="pagehead"><h2 class="page-title">${isFav?"Saved":"Continue Reading"}</h2>${ids.length?`<p class="sec-sub">${ids.length} ${ids.length===1?"series":"series"} ${isFav?"in your library":"in your history"}</p>`:""}</div>`;
+  const who = gUser ? `Signed in as ${esc(safeText(gUser.name||gUser.email||"your account",80))}.` : "Sign in to keep a personal library for your account.";
+  const pagehead=`<div class="pagehead"><h2 class="page-title">${isFav?"Your Library":"Continue Reading"}</h2><p class="sec-sub">${isFav?who+" ":""}${ids.length?`${ids.length} ${ids.length===1?"series":"series"} ${isFav?"in your library":"in your history"}.`:(isFav?"Your saved series will appear here.":"Series you start reading will appear here.")}</p></div>`;
   let body;
   if(ids.length){
     body=`<div class="grid">${ids.map(id=>isFav?savedCard(id,o[id],"fav"):savedCard(id,{...(st.fav[id]||{}),...o[id]},"hist")).join("")}</div>`;
@@ -1093,7 +1103,7 @@ function route(){
     if(mid){header.classList.remove("searching");view="series";document.title="Inkroll – Read manga & manhwa";series(mid);return}
     location.hash="#/";return;
   }
-  if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Saved – Inkroll";window.scrollTo(0,0);shelf("fav");return}
+  if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – Inkroll";window.scrollTo(0,0);shelf("fav");return}
   if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – Inkroll";window.scrollTo(0,0);shelf("hist");return}
   view="home";setNav("L");document.title="Inkroll – Read manga & manhwa";
   if($("#q").value.trim())header.classList.add("searching");else header.classList.remove("searching");
@@ -1164,6 +1174,7 @@ function renderAuth(){
   const btn=$("#authBtn");
   if(!btn) return;
   btn.innerHTML="";
+  const note=$("#authNote");
   if(gUser){
     if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
     const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent=safeText(gUser.name||gUser.email||"Account",24); btn.appendChild(span);
@@ -1175,22 +1186,41 @@ function renderAuth(){
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
     if(nm) nm.textContent=safeText(gUser.name||"Google user",80);
     if(em) em.textContent=safeText(gUser.email||"",120);
+    if(note) note.textContent="You're signed in. Your saved list and reading history are stored in this account's personal library on this device.";
   } else {
     const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent="Sign in"; btn.appendChild(span);
     btn.title="Login / Register"; btn.setAttribute("aria-label","Login or register");
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="block";
     if(inn) inn.style.display="none";
+    if(note) note.textContent="Sign in to use your own personal library. Saved series and reading history are kept separate for each account on this device.";
   }
 }
 function openAuth(){const m=$("#authModal"); if(!m) return; m.classList.add("show"); m.setAttribute("aria-hidden","false"); initGoogleAuth(); renderAuth();}
 function closeAuth(){const m=$("#authModal"); if(!m) return; m.classList.remove("show"); m.setAttribute("aria-hidden","true");}
+function hasStoredState(key){ try{return !!localStorage.getItem(key)}catch(e){return false} }
+function snapshotState(){ return JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}); }
+function setActiveUser(next){
+  const prevSnap=snapshotState();
+  gUser=next||null;
+  storeKey=storeKeyFor(gUser);
+  saveUser();
+  // First time this account is used on this device: seed with current library so nothing appears "lost".
+  if(gUser && !hasStoredState(storeKey)){
+    try{ localStorage.setItem(storeKey, prevSnap); }catch(e){}
+  }
+  loadState();
+  renderAuth();
+  syncThemeBtn();
+  route();
+}
 function handleGoogleCredential(resp){
   const p=decodeJwtPayload(resp && resp.credential);
   if(!p || !p.sub){ console.error("Invalid Google credential"); return; }
   // Google handles both login and registration: a new Google user is effectively registered on first sign-in.
-  gUser={provider:"google",sub:safeText(String(p.sub),128),name:safeText(p.name||p.given_name||"Google user",80),email:safeText(p.email||"",120),picture:safeImg(p.picture||"","")};
-  saveUser(); renderAuth(); closeAuth();
+  const next={provider:"google",sub:safeText(String(p.sub),128),name:safeText(p.name||p.given_name||"Google user",80),email:safeText(p.email||"",120),picture:safeImg(p.picture||"","")};
+  setActiveUser(next);
+  closeAuth();
 }
 let googleInited=false, googleInitPending=false;
 function initGoogleAuth(){
@@ -1223,10 +1253,13 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
-const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=()=>{gUser=null; saveUser(); try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} renderAuth(); closeAuth();};
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=()=>{try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} setActiveUser(null); closeAuth();};
 const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{if(e.target.id==="authModal") closeAuth();});
 addEventListener("keydown",e=>{if(e.key==="Escape") closeAuth();});
-loadUser(); renderAuth();
+loadUser();
+storeKey=storeKeyFor(gUser);
+loadState();
+renderAuth();
 window.addEventListener("load",()=>{ initGoogleAuth(); renderAuth(); });
 
 syncClear();syncThemeBtn();route();
