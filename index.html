@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0b0e">
 <title>Inkroll – Read manga & manhwa</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{
@@ -72,6 +73,22 @@ header.searching .searchbar{display:flex}
 .txtbtn:hover{background:var(--acc-tint)}
 .txtbtn.muted{color:var(--mute)}
 .txtbtn.muted:hover{background:var(--card);color:var(--ink)}
+#authBtn{width:auto;min-width:38px;max-width:150px;padding:0 10px;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:12px;font-weight:700}
+#authBtn:hover{border-color:var(--line2);background:var(--card2)}
+#authBtn .av{width:22px;height:22px;border-radius:50%;object-fit:cover;display:block;background:var(--card2);flex-shrink:0}
+#authBtn .al{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.58);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.modal.show{display:flex}
+.panel{width:min(100%,420px);background:color-mix(in srgb,var(--card) 96%,#000);border:1px solid var(--line2);border-radius:20px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.45)}
+.panel h3{font-size:22px;margin-bottom:6px}
+.panel p{color:var(--mute);margin:0 0 14px;line-height:1.55}
+.panel .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.panel .muted{font-size:12px;color:var(--mute);margin-top:12px;line-height:1.5}
+#googleSignIn{min-height:44px}
+.userbox{display:flex;gap:12px;align-items:center;margin:10px 0 16px}
+.userbox img{width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--card2)}
+.userbox strong{display:block}
+.userbox small{color:var(--mute);word-break:break-word}
 @media(min-width:600px){
   .hwrap{padding:12px 20px}
   .hrow{gap:10px;min-height:44px}
@@ -180,6 +197,8 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
 .btn.save{background:var(--card2);border-color:var(--line2);color:var(--ink)}
 .btn.save:hover{border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
 .btn.save.on{background:var(--acc-tint);border-color:color-mix(in srgb,var(--acc) 55%,transparent);color:var(--acc-soft)}
+.btn.ghost{background:transparent;border-color:var(--line2);color:var(--ink)}
+.btn.ghost:hover{background:var(--card2)}
 
 /* ---------- Msg / loader / skeleton ---------- */
 .msg{padding:44px 12px;color:var(--mute);text-align:center;font-size:14px}
@@ -320,6 +339,7 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
         <button id="nB" class="iconbtn" type="button" aria-label="Saved" title="Saved" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
         <button id="nH" class="iconbtn" type="button" aria-label="Reading history" title="Reading history" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg></button>
         <button id="th" class="iconbtn" type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button id="authBtn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
       </nav>
     </div>
     <div class="searchbar">
@@ -332,6 +352,28 @@ main{max-width:1200px;margin:0 auto;padding:10px 14px 72px}
     </div>
   </div>
 </header>
+<div id="authModal" class="modal" aria-hidden="true">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div id="authSignedOut">
+      <h3 id="authTitle">Login / Register</h3>
+      <p>Sign in with Google. New users are registered automatically on first sign-in.</p>
+      <div id="googleSignIn"></div>
+      <p class="muted">Google sign-in needs a Google OAuth Client ID for this site origin (<code>https://schiwi27790.github.io</code>). If the button doesn't load, set the client ID.</p>
+      <div class="row" style="margin-top:14px"><button id="authClose" class="btn ghost" type="button">Close</button></div>
+    </div>
+    <div id="authSignedIn" style="display:none">
+      <h3>Account</h3>
+      <div class="userbox">
+        <img id="authAvatar" alt="" referrerpolicy="no-referrer">
+        <div><strong id="authName"></strong><small id="authEmail"></small></div>
+      </div>
+      <div class="row">
+        <button id="authLogout" class="btn primary" type="button">Log out</button>
+        <button id="authClose2" class="btn ghost" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
 <main id="app"></main>
 <div id="rd" role="dialog" aria-modal="true" aria-label="Reader">
   <div class="rt">
@@ -356,6 +398,8 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 <script>
 const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
+const GOOGLE_CLIENT_ID=(localStorage.getItem("inkroll_google_client_id")||"").trim() || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+let gUser=null;
 const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
 let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};
 try{
@@ -1094,6 +1138,97 @@ app.addEventListener("click",e=>{
   if(view==="fav"){shelf("fav");return}
   if(view==="home"&&!browse.q){updRow()}
 });
+// ---- Google auth (login/register) ----
+function decodeJwtPayload(token){
+  try{
+    const part=String(token||"").split(".")[1]; if(!part) return null;
+    const b64=part.replace(/-/g,"+").replace(/_/g,"/");
+    const pad=b64 + "=".repeat((4-(b64.length%4))%4);
+    const json=decodeURIComponent(atob(pad).split("").map(c=>"%" + ("00"+c.charCodeAt(0).toString(16)).slice(-2)).join(""));
+    const p=JSON.parse(json);
+    return (p && typeof p==="object") ? p : null;
+  }catch(e){return null}
+}
+function loadUser(){
+  try{
+    const raw=JSON.parse(localStorage.getItem("inkroll_user")||"null");
+    if(raw && typeof raw==="object" && raw.provider==="google" && safeText(raw.sub,128)){
+      gUser={provider:"google",sub:safeText(raw.sub,128),name:safeText(raw.name,80),email:safeText(raw.email,120),picture:safeImg(raw.picture||"","")};
+      return;
+    }
+  }catch(e){}
+  gUser=null;
+}
+function saveUser(){try{if(gUser)localStorage.setItem("inkroll_user",JSON.stringify(gUser)); else localStorage.removeItem("inkroll_user");}catch(e){}}
+function renderAuth(){
+  const btn=$("#authBtn");
+  if(!btn) return;
+  btn.innerHTML="";
+  if(gUser){
+    if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
+    const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent=safeText(gUser.name||gUser.email||"Account",24); btn.appendChild(span);
+    btn.title="Account"; btn.setAttribute("aria-label","Account");
+    const out=$("#authSignedOut"), inn=$("#authSignedIn");
+    if(out) out.style.display="none";
+    if(inn) inn.style.display="block";
+    const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
+    if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
+    if(nm) nm.textContent=safeText(gUser.name||"Google user",80);
+    if(em) em.textContent=safeText(gUser.email||"",120);
+  } else {
+    const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent="Sign in"; btn.appendChild(span);
+    btn.title="Login / Register"; btn.setAttribute("aria-label","Login or register");
+    const out=$("#authSignedOut"), inn=$("#authSignedIn");
+    if(out) out.style.display="block";
+    if(inn) inn.style.display="none";
+  }
+}
+function openAuth(){const m=$("#authModal"); if(!m) return; m.classList.add("show"); m.setAttribute("aria-hidden","false"); initGoogleAuth(); renderAuth();}
+function closeAuth(){const m=$("#authModal"); if(!m) return; m.classList.remove("show"); m.setAttribute("aria-hidden","true");}
+function handleGoogleCredential(resp){
+  const p=decodeJwtPayload(resp && resp.credential);
+  if(!p || !p.sub){ console.error("Invalid Google credential"); return; }
+  // Google handles both login and registration: a new Google user is effectively registered on first sign-in.
+  gUser={provider:"google",sub:safeText(String(p.sub),128),name:safeText(p.name||p.given_name||"Google user",80),email:safeText(p.email||"",120),picture:safeImg(p.picture||"","")};
+  saveUser(); renderAuth(); closeAuth();
+}
+let googleInited=false, googleInitPending=false;
+function initGoogleAuth(){
+  const box=$("#googleSignIn");
+  if(!box) return;
+  if(!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.indexOf("YOUR_GOOGLE_CLIENT_ID")===0){
+    box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Set your Google OAuth Client ID to enable sign-in.<br><small>In code: <code>GOOGLE_CLIENT_ID</code>, or run <code>localStorage.setItem(\'inkroll_google_client_id\',\'YOUR_ID.apps.googleusercontent.com\')</code> then reload.</small></div>';
+    return;
+  }
+  if(!(window.google && google.accounts && google.accounts.id)){
+    box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Google sign-in is loading… If this stays, check connection or script blockers.</div>';
+    if(!googleInitPending){
+      googleInitPending=true;
+      let tries=0;
+      const t=setInterval(()=>{tries++; if(window.google&&google.accounts&&google.accounts.id){clearInterval(t); googleInitPending=false; initGoogleAuth();} else if(tries>40){clearInterval(t); googleInitPending=false;} },250);
+    }
+    return;
+  }
+  if(googleInited) return;
+  try{
+    google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:handleGoogleCredential,auto_select:false,cancel_on_tap_outside:true,ux_mode:"popup"});
+    box.innerHTML="";
+    google.accounts.id.renderButton(box,{theme:"outline",size:"large",type:"standard",shape:"pill",text:"continue_with",logo_alignment:"left",width:320});
+    googleInited=true;
+  }catch(e){
+    console.error(e);
+    box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Could not initialize Google sign-in. Check the OAuth Client ID and authorized JavaScript origin.</div>';
+  }
+}
+const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
+const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
+const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=()=>{gUser=null; saveUser(); try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} renderAuth(); closeAuth();};
+const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{if(e.target.id==="authModal") closeAuth();});
+addEventListener("keydown",e=>{if(e.key==="Escape") closeAuth();});
+loadUser(); renderAuth();
+window.addEventListener("load",()=>{ initGoogleAuth(); renderAuth(); });
+
 syncClear();syncThemeBtn();route();
 </script>
 </body></html>
