@@ -486,9 +486,12 @@ function safePageURL(baseUrl,dir,hash,file){
 const api=async p=>{
   const url=(typeof p==="string"&&p.startsWith("/"))?(API+p):null;
   if(!url)throw new Error("Bad request");
-  const r=await fetch(url,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
-  if(!r.ok)throw new Error("MangaDex returned "+r.status);
-  return r.json();
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const r=await fetch(url,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
+    if(!r.ok)throw new Error("MangaDex returned "+r.status);
+    return await r.json();
+  }finally{clearTimeout(tm)}
 };
 const ic=(p,w=20)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={
@@ -622,7 +625,7 @@ function mdTitles(m){
   }
   return out;
 }
-async function mdOf(id,m){
+async function mdOf(id,m,maxTitles=6){
   st.md=st.md||{};
   const cached=safeId(st.md[id]);if(cached)return cached;
   const missKey=String(id);
@@ -633,7 +636,7 @@ async function mdOf(id,m){
   const conflict=x=>{const al=mdLink(x,"al"),mal=mdLink(x,"mal");return (al&&al!==wantAl)||(wantMal&&mal&&mal!==wantMal)};
   const same=x=>{const at=(x&&x.attributes)||{};const ts=[at.title||{},...(Array.isArray(at.altTitles)?at.altTitles:[])].flatMap(o=>o&&typeof o==="object"?Object.values(o):[]);return ts.some(v=>typeof v==="string"&&keys.has(nrmT(v)))};
   const found=hid=>{st.md[id]=hid;delete mdMiss[missKey];save();return hid};
-  for(const t of titles.slice(0,6)){
+  for(const t of titles.slice(0,Math.max(1,Math.min(6,maxTitles)))){
     try{
       const r=await api(`/manga?limit=100&title=${encodeURIComponent(t)}`);ok++;
       for(const x of (Array.isArray(r.data)?r.data:[])){const xid=safeId(x&&x.id);if(xid&&!cands.has(xid))cands.set(xid,x)}
@@ -679,7 +682,9 @@ function hotHTML(){
 }
 
 // ---- New-chapter updates for followed/saved series ----
-let chkBusy=false;
+let chkBusy=false,chkDone=0,chkTotal=0;
+const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
+const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
 const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
 function updBase(f,h){
   const favProgress=safeFloat(f&&(f.ch??f.start??f.read));
@@ -707,7 +712,7 @@ function updRow(){
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
   const signedOut=!canUseLibrary();
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
-    <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?"Checking…":"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
+    <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?chkLabel():"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}</p></div>`)}`;
   const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()};
@@ -726,13 +731,15 @@ async function checkUpdates(force){
       const id=safeAl(a)||safeId(a);
       return id&&f&&typeof f==="object"&&!/^(Dropped|Completed)$/.test(String(f.status||""));
     });
+    chkDone=0;chkTotal=items.length;updRow();
+    const deadline=Date.now()+90000;
     const pickOne=async ([alKey,f])=>{
       const a=safeAl(alKey)||safeId(alKey);if(!a)return;
       let mdId=safeId((st.md||{})[a]||"");
       if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
       if(!mdId){
         const title=safeText(f.t||"",120);
-        if(title)mdId=await mdOf(a,{title:{english:title,romaji:title,native:title},synonyms:[title]});
+        if(title)mdId=await mdOf(a,{title:{english:title,romaji:title,native:title},synonyms:[title]},2);
       }
       if(!mdId){delete st.upd[a];return}
       try{
@@ -753,11 +760,14 @@ async function checkUpdates(force){
         if(picked)st.upd[a]=picked;else delete st.upd[a];
       }catch(e){}
     };
-    for(let i=0;i<items.length;i+=6)await Promise.all(items.slice(i,i+6).map(pickOne));
+    for(let i=0;i<items.length;i+=8){
+      if(Date.now()>deadline)break;
+      await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));
+    }
     for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
     st.chkAt=Date.now();save();clearFeeds();
   }catch(e){console.error(e)}
-  chkBusy=false;updRow();
+  chkBusy=false;chkDone=0;chkTotal=0;updRow();
 }
 
 // ---- Home ----
