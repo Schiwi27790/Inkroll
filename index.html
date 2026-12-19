@@ -67,42 +67,75 @@ const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bre
 const $=q=>document.querySelector(q),app=$("#app");
 const RATING="contentRating[]=safe&contentRating[]=suggestive";
 let st={fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false};
-try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll2")||"{}"))}catch(e){}
-const save=()=>{try{localStorage.setItem("inkroll2",JSON.stringify(st))}catch(e){}};
+try{Object.assign(st,JSON.parse(localStorage.getItem("inkroll3")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("inkroll3",JSON.stringify(st))}catch(e){}};
 if(st.theme)document.documentElement.dataset.theme=st.theme;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api=async p=>{const r=await fetch(API+p);if(!r.ok)throw new Error("MangaDex returned "+r.status);return r.json()};
 const title=m=>{const t=m.attributes.title;return t.en||Object.values(t)[0]||"Untitled"};
 const coverOf=(m,sz=256)=>{const c=(m.relationships||[]).find(r=>r.type=="cover_art");return c&&c.attributes?`${COVER}${m.id}/${c.attributes.fileName}.${sz}.jpg`:""};
 const card=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" src="${coverOf(m)}"><div><strong>${esc(title(m))}</strong><small>${esc((m.attributes.status||"")+" · "+(m.attributes.originalLanguage||"").toUpperCase())}</small></div></button>`;
-const savedCard=(id,x)=>`<button class="c" data-m="${id}"><img loading="lazy" alt="" src="${esc(x.cover)}"><div><strong>${esc(x.t)}</strong><small>${x.ch?"Ch "+esc(x.ch):"Saved"}</small></div></button>`;
+const savedCard=(id,x)=>`<button class="c" data-m="${id}"><img loading="lazy" alt="" src="${esc(x.cover)}"><div><strong>${esc(x.t)}</strong><small>${esc([x.status,x.ch?"Ch "+x.ch:""].filter(Boolean).join(" · ")||"Saved")}</small></div></button>`;
 const loading=()=>{app.innerHTML='<div class="msg">Loading…</div>'};
-const fail=(e)=>{app.innerHTML=`<div class="msg">Couldn't reach MangaDex (${esc(e.message)}). Check your connection and try again.<br><br><button onclick="route()">Retry</button></div>`};
+const fail=(e)=>{app.innerHTML=`<div class="msg">Couldn't load data (${esc(e.message)}). Check your connection and try again.<br><br><button onclick="route()">Retry</button></div>`};
 const wire=()=>app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>location.hash="#/m/"+b.dataset.m);
 
-// ---- Browse ----
-let tags=null,filt={genre:"",sort:"followedCount",lang:""},browse={items:[],offset:0,total:0,q:""};
-async function loadTags(){if(tags)return;const r=await api("/manga/tag");tags=r.data.filter(t=>t.attributes.group=="genre").map(t=>[t.id,t.attributes.name.en]).sort((a,b)=>a[1].localeCompare(b[1]))}
-function listURL(off){const q=browse.q;let u=`/manga?limit=24&offset=${off}&includes[]=cover_art&${RATING}&availableTranslatedLanguage[]=en&hasAvailableChapters=true`;
-if(q)u+="&title="+encodeURIComponent(q);else u+=`&order[${filt.sort}]=desc`;
-if(filt.genre)u+="&includedTags[]="+filt.genre;if(filt.lang)u+="&originalLanguage[]="+filt.lang;return u}
+// ---- Browse (AniList) ----
+const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
+const alt=m=>m.title.english||m.title.romaji,stat=x=>String(x||"").toLowerCase().replace(/_/g," "),info={};
+const al=async(q,v)=>{const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})});if(!r.ok)throw new Error("AniList returned "+r.status);const j=await r.json();if(j.errors)throw new Error(j.errors[0].message);return j.data};
+const LIST=`query($p:Int,$q:String,$s:[MediaSort],$g:String,$c:CountryCode){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,search:$q,sort:$s,genre:$g,countryOfOrigin:$c,format_not_in:[NOVEL],isAdult:false){id title{romaji english}coverImage{large}status countryOfOrigin}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id title{romaji english}coverImage{large extraLarge}description(asHtml:false)genres status startDate{year}staff(perPage:3){edges{node{name{full}}}}}}`;
+const alMedia=async id=>info[id]||(info[id]=(await al(MEDIA,{id:+id})).Media);
+const nrm=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");
+async function mdOf(id,m){st.md=st.md||{};if(st.md[id])return st.md[id];
+for(const t of [m.title.romaji,m.title.english].filter(Boolean)){const r=await api(`/manga?limit=10&title=${encodeURIComponent(t)}&availableTranslatedLanguage[]=en&${RATING}`);
+const same=x=>[x.attributes.title,...(x.attributes.altTitles||[])].some(o=>Object.values(o).some(v=>nrm(v)==nrm(t)));
+const hit=r.data.find(x=>(x.attributes.links||{}).al==id)||r.data.find(same);if(hit){st.md[id]=hit.id;save();return hit.id}}return null}
+const alCard=m=>`<button class="c" data-m="${m.id}"><img loading="lazy" alt="" src="${esc(m.coverImage.large)}"><div><strong>${esc(alt(m))}</strong><small>${esc(stat(m.status)+" · "+(m.countryOfOrigin||""))}</small></div></button>`;
+let filt={genre:"",sort:"POPULARITY_DESC",lang:""},browse={items:[],page:1,more:false,q:""};
 async function home(reset=true){
-if(reset){browse={items:[],offset:0,total:0,q:$("#q").value.trim()};loading();}
-try{await loadTags();const r=await api(listURL(browse.offset));browse.items.push(...r.data);browse.offset+=r.data.length;browse.total=r.total;
+if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim()};loading();}
+try{const d=await al(LIST,{p:browse.page,q:browse.q||null,s:[browse.q?"SEARCH_MATCH":filt.sort],g:filt.genre||null,c:filt.lang||null});
+browse.items.push(...d.Page.media);browse.more=d.Page.pageInfo.hasNextPage;browse.page++;
 const opt=(a,v)=>a.map(([k,n])=>`<option value="${k}"${k==v?" selected":""}>${n}</option>`).join("");
 app.innerHTML=`<h2>${browse.q?`Results for “${esc(browse.q)}”`:"Browse"}</h2><div class="bar">
-<select id="fg" aria-label="Genre">${opt([["","All genres"],...tags],filt.genre)}</select>
-<select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["ja","Manga (Japan)"],["ko","Manhwa (Korea)"],["zh","Manhua (China)"]],filt.lang)}</select>
-<select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["followedCount","Most followed"],["latestUploadedChapter","Latest updates"],["rating","Top rated"],["createdAt","Newest series"]],filt.sort)}</select></div>
-${browse.items.length?`<div class="grid">${browse.items.map(card).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
-${browse.offset<browse.total?'<button class="more" id="more">Load more</button>':""}`;
+<select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select>
+<select id="fl" aria-label="Origin">${opt([["","Manga, manhwa & manhua"],["JP","Manga (Japan)"],["KR","Manhwa (Korea)"],["CN","Manhua (China)"]],filt.lang)}</select>
+<select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select></div>
+${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:'<div class="msg">No series match. Try another search or filter.</div>'}
+${browse.more?'<button class="more" id="more">Load more</button>':""}`;
 $("#fg").onchange=e=>{filt.genre=e.target.value;home()};$("#fl").onchange=e=>{filt.lang=e.target.value;home()};$("#fs").onchange=e=>{filt.sort=e.target.value;home()};
 const mo=$("#more");if(mo)mo.onclick=()=>{mo.textContent="Loading…";home(false)};wire()}catch(e){fail(e)}}
 
 // ---- Saved / history ----
-function shelf(kind){const o=kind=="fav"?st.fav:st.hist,ids=Object.keys(o);
+let sf="";
+function shelf(kind){const o=kind=="fav"?st.fav:st.hist;let ids=Object.keys(o);
 if(kind=="hist")ids.sort((a,b)=>o[b].at-o[a].at);
-app.innerHTML=`<h2>${kind=="fav"?"Saved":"Continue reading"}</h2><div style="height:12px"></div>`+(ids.length?`<div class="grid">${ids.map(id=>savedCard(id,{...(st.fav[id]||{}),...o[id]})).join("")}</div>`:`<div class="msg">${kind=="fav"?"Nothing saved yet. Open a series and tap Save.":"No history yet. Open a series and start a chapter."}</div>`);wire()}
+const sts=[...new Set(Object.values(st.fav).map(x=>x.status).filter(Boolean))];
+if(kind=="fav"&&sf)ids=ids.filter(id=>o[id].status==sf);
+const bar=kind=="fav"?`<div class="bar"><button id="imp">Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>${sts.length?`<select id="sf" aria-label="Status"><option value="">All (${Object.keys(st.fav).length})</option>${sts.map(x=>`<option${x==sf?" selected":""}>${esc(x)}</option>`).join("")}</select>`:""}</div><div id="imsg" class="msg" style="padding:0 0 12px"></div>`:'<div style="height:12px"></div>';
+app.innerHTML=`<h2>${kind=="fav"?"Saved":"Continue reading"}</h2>${bar}`+(ids.length?`<div class="grid">${ids.map(id=>savedCard(id,{...(st.fav[id]||{}),...o[id]})).join("")}</div>`:`<div class="msg">${kind=="fav"?"Nothing saved yet. Open a series and tap Save, or import a list.":"No history yet. Open a series and start a chapter."}</div>`);wire();
+if(kind=="fav"){$("#imp").onclick=()=>$("#impf").click();$("#impf").onchange=e=>{const f=e.target.files[0];if(f)importList(f)};const x=$("#sf");if(x)x.onchange=e=>{sf=e.target.value;shelf("fav")}}}
+
+// ---- Import (.txt with AniList links, or MyAnimeList .xml) ----
+const QID=`query($ids:[Int],$mal:[Int]){Page(perPage:50){media(type:MANGA,id_in:$ids,idMal_in:$mal){id idMal title{romaji english}coverImage{large}}}}`;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function importList(file){const say=t=>{const e=$("#imsg");if(e)e.textContent=t};
+let items=[];try{const txt=await file.text();
+if(/<myanimelist/i.test(txt.slice(0,600))){const d=new DOMParser().parseFromString(txt,"text/xml");items=[...d.querySelectorAll("manga")].map(e=>{const g=k=>(e.querySelector(k)||{}).textContent||"";return{mal:+g("manga_mangadb_id"),status:g("my_status").trim(),ch:parseFloat(g("my_read_chapters"))||0}})}
+else{let sec="",cur=null;for(const ln of txt.split(/\r?\n/)){if(ln.startsWith("###")){sec=ln.slice(3).trim();continue}if(ln.startsWith("#")){cur={status:sec};items.push(cur);continue}if(!cur)continue;let m=ln.match(/anilist\.co\/manga\/(\d+)/);if(m)cur.al=+m[1];m=ln.match(/myanimelist\.net\/manga\/(\d+)/);if(m)cur.mal=+m[1]}}}
+catch(e){say("Couldn't read that file.");return}
+items=items.filter(i=>i.al||i.mal);if(!items.length){say("No series found in that file.");return}
+const A=items.filter(i=>i.al),B=items.filter(i=>!i.al);let done=0,added=0;
+const run=async(list,key)=>{for(let k=0;k<list.length;k+=50){const ch=list.slice(k,k+50),ids=ch.map(i=>i[key]);
+say(`Importing… ${done}/${items.length}`);
+let d;try{d=await al(QID,key=="al"?{ids,mal:null}:{ids:null,mal:ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(QID,key=="al"?{ids,mal:null}:{ids:null,mal:ids})}else throw e}
+const by={};d.Page.media.forEach(m=>by[key=="al"?m.id:m.idMal]=m);
+for(const i of ch){const m=by[i[key]];if(!m)continue;const id=m.id;st.fav[id]={...(st.fav[id]||{}),t:alt(m),cover:m.coverImage.large,...(i.status?{status:i.status}:{}),...(i.ch?{ch:i.ch}:{})};added++}
+done+=ch.length;save();await sleep(800)}};
+try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${e.message}). Imported ${added} so far. Try again to finish.`);return}
+sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
 
 // ---- Series ----
 const feeds={};
@@ -111,30 +144,29 @@ while(off<tot){const r=await api(`/manga/${id}/feed?limit=500&offset=${off}&tran
 const seen=new Set(),out=[];for(const c of all){const a=c.attributes;if(!a.pages||a.externalUrl)continue;const k=a.chapter||"x"+c.id;if(seen.has(k))continue;seen.add(k);out.push({id:c.id,ch:a.chapter,vol:a.volume,t:a.title,pages:a.pages})}
 out.sort((a,b)=>(parseFloat(a.ch)||0)-(parseFloat(b.ch)||0));return feeds[id]=out}
 async function series(id){loading();try{
-const [mr,feed]=await Promise.all([api(`/manga/${id}?includes[]=cover_art&includes[]=author`),getFeed(id)]);const m=mr.data,a=m.attributes;
-const auth=m.relationships.filter(r=>r.type=="author").map(r=>r.attributes&&r.attributes.name).filter(Boolean).join(", ");
-const h=st.hist[id],fv=!!st.fav[id],read=h?h.done||[]:[];const desc=(a.description&&(a.description.en||Object.values(a.description)[0]))||"No description.";
-const cv=coverOf(m,512),first=feed[0],cont=h&&feed.find(c=>c.id==h.cid)||first;
-app.innerHTML=`<button id="bk">Back</button><div class="hero"><img alt="Cover" src="${cv}"><div><h1>${esc(title(m))}</h1><p style="margin:4px 0">${esc(auth)}${auth?" · ":""}${esc(a.status)} · ${esc(a.year||"")}</p><div class="chips">${a.tags.filter(t=>t.attributes.group=="genre").map(t=>`<span>${esc(t.attributes.name.en)}</span>`).join("")}</div><p>${esc(desc.split("\n---")[0].slice(0,900))}</p>
+const m=await alMedia(id),t=alt(m),md=await mdOf(id,m),feed=md?await getFeed(md):[];
+const auth=(m.staff.edges||[]).map(e=>e.node.name.full).join(", ");
+const h=st.hist[id],fv=!!st.fav[id],read=h?h.done||[]:[];const desc=(m.description||"No description.").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"");
+const cv=m.coverImage.extraLarge||m.coverImage.large,first=feed[0],cont=h&&feed.find(c=>c.id==h.cid)||first;
+app.innerHTML=`<button id="bk">Back</button><div class="hero"><img alt="Cover" src="${esc(cv)}"><div><h1>${esc(t)}</h1><p style="margin:4px 0">${esc(auth)}${auth?" · ":""}${esc(stat(m.status))} · ${esc(m.startDate&&m.startDate.year||"")}</p><div class="chips">${m.genres.map(g=>`<span>${esc(g)}</span>`).join("")}</div><p>${esc(desc.slice(0,900))}</p>
 ${cont?`<button class="p" id="go">${h?"Continue Ch "+esc(cont.ch||"?"):"Start reading"}</button> `:""}<button id="sv" class="${fv?"on":""}">${fv?"Saved":"Save"}</button></div></div>
-<h3 style="margin-bottom:8px">${feed.length} English chapters</h3>${feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch${read.includes(c.id)?" read":""}" data-c="${c.id}">Chapter ${esc(c.ch||"?")}${c.t?" – "+esc(c.t):""}<em>${c.pages} pages</em></button>`).join("")}</div>`:'<div class="msg">No English chapters are hosted on MangaDex for this series (it may be licensed elsewhere).</div>'}`;
-window.scrollTo(0,0);const meta={t:title(m),cover:cv};
+<h3 style="margin-bottom:8px">${feed.length} English chapters</h3>${feed.length?`<div class="chs">${[...feed].reverse().map(c=>`<button class="ch${read.includes(c.id)?" read":""}" data-c="${c.id}">Chapter ${esc(c.ch||"?")}${c.t?" – "+esc(c.t):""}<em>${c.pages} pages</em></button>`).join("")}</div>`:'<div class="msg">No English chapters were found on MangaDex for this series (it may be licensed elsewhere).</div>'}`;
+window.scrollTo(0,0);const meta={t,cover:cv};
 $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
 $("#sv").onclick=()=>{if(st.fav[id])delete st.fav[id];else st.fav[id]=meta;save();series(id)};
 const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+cont.id;
-app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+b.dataset.c);
-window._meta=meta}catch(e){fail(e)}}
+app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+b.dataset.c)}catch(e){fail(e)}}
 
 // ---- Reader ----
 const rdEl=$("#rd");let ht;const hideBar=()=>{clearTimeout(ht);rdEl.classList.add("hid")};const poke=()=>{rdEl.classList.remove("hid");clearTimeout(ht);ht=setTimeout(hideBar,3000)};
 let rdr=null,idx=0;
 async function reader(mid,cid){$("#rd").classList.add("show");$("#pg").innerHTML='<div class="msg">Loading pages…</div>';
-try{const [feed,srv,mr]=await Promise.all([getFeed(mid),api("/at-home/server/"+cid),api(`/manga/${mid}?includes[]=cover_art`)]);
+try{const m=await alMedia(mid),md=await mdOf(mid,m);if(!md)throw new Error("series not on MangaDex");const [feed,srv]=await Promise.all([getFeed(md),api("/at-home/server/"+cid)]);
 const i=feed.findIndex(c=>c.id==cid),c=feed[i]||{},ch=srv.chapter,files=st.saver?ch.dataSaver:ch.data,dir=st.saver?"data-saver":"data";
-rdr={mid,cid,feed,i};$("#rt").textContent=`${title(mr.data)} – Ch ${c.ch||"?"}`;
+rdr={mid,cid,feed,i};$("#rt").textContent=`${alt(m)} – Ch ${c.ch||"?"}`;
 $("#pg").innerHTML=files.map((f,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" src="${srv.baseUrl}/${dir}/${ch.hash}/${f}">`).join("");
 $("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
-const h=st.hist[mid]||{done:[]};Object.assign(h,{t:title(mr.data),cover:coverOf(mr.data),ch:c.ch||"?",cid,at:Date.now()});h.done=[...new Set([...(h.done||[]),cid])];st.hist[mid]=h;save();
+const h=st.hist[mid]||{done:[]};Object.assign(h,{t:alt(m),cover:m.coverImage.large,ch:c.ch||"?",cid,at:Date.now()});h.done=[...new Set([...(h.done||[]),cid])];st.hist[mid]=h;save();
 $("#pv").disabled=i<=0;$("#nx").disabled=i<0||i>=feed.length-1}
 catch(e){$("#pg").innerHTML=`<div class="msg">Couldn't load this chapter (${esc(e.message)}).</div>`}}
 function modeUI(){const pg=$("#pg");pg.className=(st.mode=="paged"?"paged ":"")+(st.fit?"fit":"");$("#md").textContent="Mode: "+(st.mode=="paged"?"Pages":"Scroll");$("#wd").style.display=st.mode=="paged"?"none":"";$("#wd").textContent=st.fit?"Narrow":"Fit width";showP()}
