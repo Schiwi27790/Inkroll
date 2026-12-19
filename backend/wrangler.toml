@@ -5,7 +5,7 @@ compatibility_date = "2026-03-01"
 # Set this to your real Google OAuth Web client ID (same one used by the frontend).
 [vars]
 GOOGLE_CLIENT_ID = "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com"
-ALLOWED_ORIGINS = "https://schiwi27790.github.io"
+ALLOWED_ORIGINS = "https://schiwi27790.github.io,https://itzmangalol.qzz.io"
 
 # Create a D1 database, then paste its id/name here:
 #   npx wrangler d1 create itzmangalol-db

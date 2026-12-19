@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://schiwi27790.github.io/ItzMangaLoL/sitemap.xml
+Sitemap: https://itzmangalol.qzz.io/sitemap.xml

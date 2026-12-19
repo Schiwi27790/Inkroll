@@ -17,7 +17,7 @@ function corsHeaders(env, request) {
     .map((s) => s.trim())
     .filter(Boolean);
   // Default: allow the GitHub Pages origin used by this project.
-  const defaults = ["https://schiwi27790.github.io"];
+  const defaults = ["https://schiwi27790.github.io","https://itzmangalol.qzz.io"];
   const list = allowed.length ? allowed : defaults;
   const allowOrigin = list.includes(origin) ? origin : list[0];
   return {

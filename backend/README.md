@@ -28,7 +28,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 
 4. Confirm vars in `wrangler.toml`:
    - `GOOGLE_CLIENT_ID` = your Google Web OAuth client ID
-   - `ALLOWED_ORIGINS` = `https://schiwi27790.github.io` (or your site origin)
+   - `ALLOWED_ORIGINS` = `https://schiwi27790.github.io,https://itzmangalol.qzz.io` (or your site origins)
 
 5. Deploy:
    ```bash
