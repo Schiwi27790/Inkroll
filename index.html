@@ -157,6 +157,13 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:14px 14p
 /* ---------- Empty states ---------- */
 .upd-empty{display:flex;align-items:center;gap:12px;padding:14px 15px;border:2px dashed var(--line2);border-radius:0;background:var(--paper);color:var(--mute);font-size:13.5px;flex-wrap:wrap}
 .upd-empty p{min-width:180px;flex:1}
+.upd-msg{flex:1;min-width:200px}
+.upddiag{margin-top:10px;border-top:1px dashed var(--line2);padding-top:9px}
+.upddiag summary{cursor:pointer;color:var(--acc);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.upddiag ul{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:5px;max-height:220px;overflow:auto}
+.upddiag li{display:flex;justify-content:space-between;gap:12px;padding-bottom:5px;border-bottom:1px solid var(--line);font-size:11.5px}
+.upddiag li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:700}
+.upddiag li em{font-style:normal;flex-shrink:0;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;font-size:10px;font-weight:800}
 .orb{display:inline-grid;place-items:center;width:58px;height:58px;border:2px solid var(--ink);border-radius:0;background:var(--acc);color:#fff;flex-shrink:0;transform:rotate(-3deg);box-shadow:4px 4px 0 var(--line2)}
 .orb svg{width:26px;height:26px}
 .orb.sm{width:40px;height:40px;box-shadow:3px 3px 0 var(--line2)}
@@ -689,7 +696,7 @@ function hotHTML(){
 }
 
 // ---- New-chapter updates for followed/saved series ----
-let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0};
+let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0},updDiag=[];
 const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
 const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
 const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
@@ -718,11 +725,12 @@ function updRow(){
   }).filter(Boolean);
   const favCount=Object.keys(st.fav).length;
   const info=updInfo.checked?` Checked ${updInfo.checked} series, matched ${updInfo.matched} on MangaDex, found ${updInfo.picked} unread.`: "";
+  const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
   const signedOut=!canUseLibrary();
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?chkLabel():"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
-  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}${info}</p></div>`)}`;
+  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}${info}</p>${diag}</div></div>`)}`;
   const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow()};
   const a=$("#updAuth");if(a)a.onclick=openAuth;
@@ -738,9 +746,9 @@ async function checkUpdates(force){
     for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
     const items=Object.entries(st.fav).filter(([a,f])=>{
       const id=safeAl(a)||safeId(a);
-      return id&&f&&typeof f==="object"&&!/^(Dropped|Completed)$/.test(String(f.status||""));
+      return id&&f&&typeof f==="object";
     });
-    chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0};updRow();
+    chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0};updDiag=[];updRow();
     const deadline=Date.now()+90000;
     const pickOne=async ([alKey,f])=>{
       const a=safeAl(alKey)||safeId(alKey);if(!a)return;
@@ -751,7 +759,7 @@ async function checkUpdates(force){
         if(!m||!m.title){const title=safeText(f.t||"",120);m={title:{english:title,romaji:title,native:title},synonyms:[title],idMal:f.idMal}}
         mdId=await mdOf(a,m,3);
       }
-      if(!mdId){delete st.upd[a];return}
+      if(!mdId){delete st.upd[a];updDiag.push({t:f.t,s:"No MangaDex match"});return}
       updInfo.matched++;
       try{
         const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
@@ -773,8 +781,9 @@ async function checkUpdates(force){
           picked=item;break;
         }
         if(!picked)picked=extPick;
-        if(picked){st.upd[a]=picked;updInfo.picked++}else delete st.upd[a];
-      }catch(e){}
+        if(picked){st.upd[a]=picked;updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked.ch+(picked.url?" (external)":"")})}
+        else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
+      }catch(e){delete st.upd[a];updDiag.push({t:f.t,s:"MangaDex request failed"})}
     };
     for(let i=0;i<items.length;i+=8){
       if(Date.now()>deadline)break;
