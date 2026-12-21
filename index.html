@@ -649,7 +649,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <h4>Discover</h4>
       <div class="set-row">
         <div><strong>Random manga</strong><small>Pick a random series to read.</small></div>
-        <button class="btn ghost" id="setRand" type="button" style="width:100%">${IC.dice} Random</button>
+        <button class="btn ghost" id="setRand" type="button" style="width:100%">Random</button>
       </div>
       <h4>Reader</h4>
       <div class="set-row">
@@ -2773,6 +2773,7 @@ function renderSettings(){
   if(chk)chk.disabled=!signedIn||!favCount||chkBusy;
   const dn=$("#setDataNote");
   if(dn)dn.textContent=signedIn?"Clearing history or library affects your account and syncs to your other devices.":"Sign in to import, export, or clear library data.";
+  const randBtn=$("#setRand");if(randBtn)randBtn.innerHTML=IC.dice+" Random";
 }
 const setBtn=$("#setBtn");if(setBtn)setBtn.onclick=openSettings;
 const setClose=$("#setClose");if(setClose)setClose.onclick=closeSettings;
