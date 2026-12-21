@@ -131,6 +131,8 @@ function normalizeLibrary(input) {
     hist: src.hist && typeof src.hist === "object" ? src.hist : {},
     md: src.md && typeof src.md === "object" ? src.md : {},
     mdal: src.mdal && typeof src.mdal === "object" ? src.mdal : {},
+    cz: src.cz && typeof src.cz === "object" ? src.cz : {},
+    src: src.src && typeof src.src === "object" ? src.src : {},
     upd: src.upd && typeof src.upd === "object" ? src.upd : {},
     chk: typeof src.chk === "string" ? src.chk.slice(0, 60) : "",
     chkAt: Number.isFinite(Number(src.chkAt)) ? Number(src.chkAt) : 0,
@@ -292,6 +294,25 @@ async function mdLatestChapters(env, mdId) {
   return out;
 }
 
+async function czLatestChapters(env, czId) {
+  const url = mdApiBase(env) + "/cz/titles/" + encodeURIComponent(czId) + "/chapters?cv=" + now();
+  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("Comizy returned " + r.status);
+  const j = await r.json().catch(() => null);
+  const list = j && j.data && Array.isArray(j.data.chapters) ? j.data.chapters : [];
+  const out = [];
+  for (const c of list) {
+    const cid = safeIdStr(c && c.id);
+    if (!cid) continue;
+    const name = String((c && c.name) || "");
+    const m = name.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!m) continue; // skip notices/specials (no numeric chapter to track)
+    out.push({ cid, ch: m[1].slice(0, 20), at: String((c && c.updated_at) || "").slice(0, 40), url: "" });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 async function getLatestCache(env, alId) {
   const row = await env.DB.prepare(
     "SELECT md_id, latest, checked_at FROM series_latest WHERE al_id = ?"
@@ -301,26 +322,28 @@ async function getLatestCache(env, alId) {
   if (!row) return null;
   let latest = [];
   try { latest = JSON.parse(row.latest || "[]"); } catch { latest = []; }
-  return { mdId: safeIdStr(row.md_id), latest, checkedAt: Number(row.checked_at || 0) };
+  return { srcId: safeIdStr(row.md_id), latest, checkedAt: Number(row.checked_at || 0) };
 }
 
-async function putLatestCache(env, alId, mdId, latest) {
+async function putLatestCache(env, alId, srcId, latest) {
   await env.DB.prepare(
     `INSERT INTO series_latest (al_id, md_id, latest, checked_at)
      VALUES (?, ?, ?, ?)
      ON CONFLICT(al_id) DO UPDATE SET md_id=excluded.md_id, latest=excluded.latest, checked_at=excluded.checked_at`
   )
-    .bind(String(alId), safeIdStr(mdId), JSON.stringify(latest), now())
+    .bind(String(alId), safeIdStr(srcId), JSON.stringify(latest), now())
     .run();
 }
 
-async function updateSeries(env, alId, mdId, force) {
+// Stores the active source's series id in the existing md_id column so both
+// MangaDex UUIDs and Comizy ids fit without a schema migration.
+async function updateSeries(env, alId, src, srcId, force) {
   const cached = await getLatestCache(env, alId);
-  if (!force && cached && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
+  if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = await mdLatestChapters(env, mdId);
-  await putLatestCache(env, alId, mdId, latest);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId) : await mdLatestChapters(env, srcId);
+  await putLatestCache(env, alId, srcId, latest);
   return { cached: false, latest };
 }
 
@@ -338,11 +361,19 @@ async function handleUpdatesPost(request, env) {
     const batch = items.slice(i, i + UPD_CONCURRENCY);
     await Promise.all(batch.map(async (it) => {
       const alId = safeAlNum(it && it.al);
-      const mdId = safeIdStr(it && it.md);
-      if (!alId || !mdId) { failed++; return; }
+      let src = it && it.src === "cz" ? "cz" : "md";
+      let srcId = src === "cz" ? safeIdStr(it && it.cz) : safeIdStr(it && it.md);
+      if (!srcId) {
+        const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
+        if (alt) {
+          src = src === "cz" ? "md" : "cz";
+          srcId = alt;
+        }
+      }
+      if (!alId || !srcId) { failed++; return; }
       checked++;
       try {
-        const r = await updateSeries(env, alId, mdId, force);
+        const r = await updateSeries(env, alId, src, srcId, force);
         matched++;
         if (r.latest.length) updates[String(alId)] = r.latest;
       } catch {
@@ -402,6 +433,8 @@ async function refreshCron(env) {
     const fav = lib && lib.fav && typeof lib.fav === "object" ? lib.fav : {};
     const md = lib && lib.md && typeof lib.md === "object" ? lib.md : {};
     const mdal = lib && lib.mdal && typeof lib.mdal === "object" ? lib.mdal : {};
+    const cz = lib && lib.cz && typeof lib.cz === "object" ? lib.cz : {};
+    const srcMap = lib && lib.src && typeof lib.src === "object" ? lib.src : {};
     const reverse = {};
     for (const [m, a] of Object.entries(mdal)) {
       const mdId = safeIdStr(m), alId = safeAlNum(a);
@@ -411,14 +444,21 @@ async function refreshCron(env) {
     for (const [al, _f] of Object.entries(fav)) {
       const alId = safeAlNum(al);
       if (!alId || done + jobs.length >= 250) continue;
+      let src = srcMap[al] === "cz" ? "cz" : "md";
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
-      if (!mdId) continue;
-      jobs.push([alId, mdId]);
+      const czId = safeIdStr(cz[al]);
+      let srcId = src === "cz" ? czId : mdId;
+      if (!srcId) {
+        if (src === "cz") { src = "md"; srcId = mdId; }
+        else if (czId) { src = "cz"; srcId = czId; }
+      }
+      if (!srcId) continue;
+      jobs.push([alId, src, srcId]);
     }
     for (let i = 0; i < jobs.length; i += UPD_CONCURRENCY) {
       const batch = jobs.slice(i, i + UPD_CONCURRENCY);
-      await Promise.all(batch.map(async ([alId, mdId]) => {
-        try { await updateSeries(env, alId, mdId, true); done++; } catch { done++; }
+      await Promise.all(batch.map(async ([alId, src, srcId]) => {
+        try { await updateSeries(env, alId, src, srcId, true); done++; } catch { done++; }
       }));
     }
   }

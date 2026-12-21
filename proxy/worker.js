@@ -1,4 +1,4 @@
-// Chapter API + image proxy for ItzMangaLoL (MangaDex primary, Atsumaru fallback).
+// Chapter API + image proxy for ItzMangaLoL (MangaDex primary, Comizy fallback).
 // Allows browser requests from the app's origins (custom domain, Cloudflare Worker,
 // and GitHub Pages) and keeps the Worker-hosted backend working via server-to-server
 // calls (no Origin).
@@ -10,22 +10,52 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const USER_AGENT = "ItzMangaLoL/1.0";
 const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
-// Atsumaru API paths the app and backend are allowed to reach through /atsu/*.
-const ATSU_API_BASE = "https://atsu.moe/api";
-const ATSU_API_PATHS = new Set([
-  "/atsu/search/manga",
-  "/atsu/search/popular",
-  "/atsu/manga/page",
-  "/atsu/manga/info",
-  "/atsu/manga/allChapters",
-  "/atsu/read/chapter",
-]);
-const ATSU_CDN_HOST = "cdn.atsu.moe";
+const CZ_API_BASE = "https://api.comizy.io";
+const CZ_WEB_BASE = "https://comizy.io";
+const CZ_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
+const CZ_ID_RE = /^[A-Za-z0-9]{1,24}$/;
+const CZ_CHAPTER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
 function corsHeaders(origin) {
   const h = new Headers({ Vary: "Origin" });
   if (origin && ALLOWED_ORIGINS.has(origin)) h.set("Access-Control-Allow-Origin", origin);
   return h;
+}
+
+function isCzImageHost(host) {
+  return host.endsWith(".cmzcdna.site") || host.endsWith(".cmzcdnb.site");
+}
+
+function czImageUrl(raw) {
+  try {
+    const x = new URL(String(raw || ""));
+    if (x.protocol !== "https:" || !isCzImageHost(x.hostname)) return "";
+    return x.href;
+  } catch (e) {
+    return "";
+  }
+}
+
+function jsonResponse(data, status, cors, extra) {
+  const h = cors;
+  h.set("Content-Type", "application/json; charset=utf-8");
+  h.set("Cache-Control", "no-store");
+  if (extra) for (const [k, v] of Object.entries(extra)) h.set(k, v);
+  return new Response(JSON.stringify(data), { status, headers: h });
+}
+
+function extractNextData(html) {
+  const marker = 'id="__NEXT_DATA__"';
+  const i = html.indexOf(marker);
+  if (i < 0) return null;
+  const start = html.indexOf(">", i);
+  const end = html.indexOf("</script>", start);
+  if (start < 0 || end < 0) return null;
+  try {
+    return JSON.parse(html.slice(start + 1, end));
+  } catch (e) {
+    return null;
+  }
 }
 
 export default {
@@ -48,8 +78,8 @@ export default {
     }
 
     const UA = { "User-Agent": USER_AGENT };
-    const image = async (url) => {
-      const r = await fetch(url, { headers: UA });
+    const image = async (url, headers) => {
+      const r = await fetch(url, { headers: headers || UA });
       const h = corsHeaders(origin);
       h.set("Content-Type", r.headers.get("Content-Type") || "image/jpeg");
       h.set("Cache-Control", "public, max-age=86400");
@@ -68,80 +98,111 @@ export default {
         return new Response("bad url", { status: 400, headers: cors });
       }
       const imgHost = t.hostname;
-      const allowedImg = imgHost.endsWith(".mangadex.network") ||
-        imgHost.endsWith(".mangadex.org") ||
-        imgHost === ATSU_CDN_HOST;
-      if (t.protocol !== "https:" || !allowedImg) {
+      const mdHost = imgHost.endsWith(".mangadex.network") || imgHost.endsWith(".mangadex.org");
+      const czHost = isCzImageHost(imgHost) || imgHost === "rx.comizy.io";
+      if (t.protocol !== "https:" || (!mdHost && !czHost)) {
         return new Response("bad host", { status: 400, headers: cors });
       }
-      return image(t.href);
-    }
-    if (u.pathname === "/__probe") {
-      // Temporary egress diagnostics endpoint (removed before final release).
-      const probeHosts = new Set([
-        "atsu.moe", "cdn.atsu.moe", "api.comick.dev", "weebcentral.com",
-        "hot.planeptune.us", "temp.compsci88.com", "asurascans.com",
-        "cdn.asurascans.com", "www.mangakakalot.gg", "mangakakalot.gg",
-        "mangafire.to", "api.mangadex.org", "graphql.anilist.co",
-        "comizy.io", "api.comizy.io", "rx.comizy.io",
-        "bx.cmzcdna.site", "bx.cmzcdnb.site",
-      ]);
-      let t;
-      try { t = new URL(u.searchParams.get("u") || ""); } catch (e) { return new Response("bad url", { status: 400, headers: cors }); }
-      if (t.protocol !== "https:" || !probeHosts.has(t.hostname)) return new Response("bad host", { status: 400, headers: cors });
-      try {
-        const probeHeaders = {
+      if (czHost) {
+        return image(t.href, {
           "User-Agent": BROWSER_UA,
-          "Accept": u.searchParams.get("accept") || "text/html,application/json,text/plain,*/*",
-        };
-        const ref = u.searchParams.get("ref");
-        if (ref) probeHeaders["Referer"] = ref;
-        const r = await fetch(t.href, { headers: probeHeaders });
-        const h = corsHeaders(origin);
-        h.set("Content-Type", r.headers.get("Content-Type") || "application/octet-stream");
-        h.set("X-Probe-Status", String(r.status));
-        h.set("X-Probe-Final", r.url.slice(0, 500));
-        h.set("X-Probe-Server", r.headers.get("Server") || "");
-        h.set("X-Probe-CF-Mitigated", r.headers.get("cf-mitigated") || "");
-        h.set("X-Probe-CORP", r.headers.get("cross-origin-resource-policy") || "");
-        const max = Number(u.searchParams.get("max") || 0);
-        if (max > 0) {
-          const text = await r.text();
-          return new Response(req.method === "HEAD" ? null : text.slice(0, max), { status: 200, headers: h });
-        }
-        return new Response(req.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
-      } catch (e) {
-        return new Response("probe fetch failed: " + String(e && e.message || e), { status: 502, headers: cors });
-      }
-    }
-    if (u.pathname.startsWith("/atsu/")) {
-      if (!ATSU_API_PATHS.has(u.pathname)) {
-        return new Response(JSON.stringify({ error: "not found" }), {
-          status: 404,
-          headers: { ...Object.fromEntries(cors), "Content-Type": "application/json; charset=utf-8" },
+          "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+          "Referer": "https://comizy.io/",
         });
       }
-      const target = ATSU_API_BASE + u.pathname.slice("/atsu".length) + u.search;
-      let res;
+      return image(t.href, UA);
+    }
+
+    // ---- Comizy (fallback chapter source) ----
+    if (u.pathname === "/cz/pages") {
+      const m = u.searchParams.get("m") || "";
+      const c = u.searchParams.get("c") || "";
+      if (!CZ_SLUG_RE.test(m) || !CZ_SLUG_RE.test(c) || m.includes("..") || c.includes("..")) {
+        return jsonResponse({ ok: false, error: "bad chapter" }, 400, cors);
+      }
       try {
-        res = await fetch(target, {
+        const res = await fetch(`${CZ_WEB_BASE}/${m}/${c}`, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": "https://comizy.io/",
+          },
+        });
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: "Comizy chapter returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        }
+        const html = await res.text();
+        const nd = extractNextData(html);
+        const ic = nd && nd.props && nd.props.pageProps && nd.props.pageProps.initialChapter;
+        if (!ic || typeof ic !== "object") {
+          return jsonResponse({ ok: false, error: "No pages found for this chapter" }, 502, cors);
+        }
+        const rawList = Array.isArray(ic.images) && ic.images.length
+          ? ic.images
+          : (Array.isArray(ic.pages) ? ic.pages.map((p) => p && p.url) : []);
+        const pages = [];
+        for (const raw of rawList) {
+          const url = czImageUrl(raw);
+          if (url) pages.push(url);
+        }
+        if (!pages.length) {
+          return jsonResponse({ ok: false, error: "No pages found for this chapter" }, 502, cors);
+        }
+        return jsonResponse({
+          ok: true,
+          id: String(ic.id || "").slice(0, 64),
+          name: String(ic.name || "").slice(0, 160),
+          number: Number.isFinite(Number(ic.number)) ? Number(ic.number) : null,
+          updatedAt: String(ic.updated_at || "").slice(0, 40),
+          pages,
+        }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comizy unreachable" }, 502, cors);
+      }
+    }
+
+    if (u.pathname.startsWith("/cz/")) {
+      // Allow only the specific read-only API endpoints the app needs.
+      let target = "";
+      const searchM = u.pathname.match(/^\/cz\/titles\/search\/?$/);
+      const slugM = u.pathname.match(/^\/cz\/titles\/by-slug\/([^/]+)\/?$/);
+      const chaptersM = u.pathname.match(/^\/cz\/titles\/([^/]+)\/chapters\/?$/);
+      if (searchM) {
+        const sp = new URLSearchParams();
+        const q = u.searchParams.get("q");
+        if (q != null) sp.set("q", q.slice(0, 160));
+        const limit = Number(u.searchParams.get("limit"));
+        if (Number.isFinite(limit) && limit > 0) sp.set("limit", String(Math.min(30, Math.trunc(limit))));
+        const page = Number(u.searchParams.get("page"));
+        if (Number.isFinite(page) && page > 0) sp.set("page", String(Math.min(50, Math.trunc(page))));
+        target = `${CZ_API_BASE}/titles/search?${sp.toString()}`;
+      } else if (slugM && CZ_SLUG_RE.test(slugM[1]) && !slugM[1].includes("..")) {
+        target = `${CZ_API_BASE}/titles/by-slug/${encodeURIComponent(slugM[1])}?include=details`;
+      } else if (chaptersM && CZ_ID_RE.test(chaptersM[1])) {
+        const cv = (u.searchParams.get("cv") || "").replace(/\D/g, "").slice(0, 20);
+        target = `${CZ_API_BASE}/titles/${encodeURIComponent(chaptersM[1])}/chapters${cv ? "?cv=" + cv : ""}`;
+      } else {
+        return jsonResponse({ error: "not found" }, 404, cors);
+      }
+      try {
+        const res = await fetch(target, {
           headers: {
             "User-Agent": BROWSER_UA,
             "Accept": "application/json, text/plain, */*",
-            "Referer": "https://atsu.moe/",
+            "Origin": "https://comizy.io",
+            "Referer": "https://comizy.io/",
           },
         });
-      } catch (e) {
         const h = corsHeaders(origin);
-        h.set("Content-Type", "application/json; charset=utf-8");
-        return new Response(JSON.stringify({ error: "Atsumaru unreachable" }), { status: 502, headers: h });
+        h.set("Content-Type", res.headers.get("Content-Type") || "application/json; charset=utf-8");
+        h.set("Cache-Control", "no-store");
+        return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
+      } catch (e) {
+        return jsonResponse({ error: "Comizy unreachable" }, 502, cors);
       }
-      const h = corsHeaders(origin);
-      h.set("Content-Type", res.headers.get("Content-Type") || "application/json; charset=utf-8");
-      h.set("Cache-Control", "public, max-age=60");
-      return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
     }
 
+    // ---- MangaDex API passthrough ----
     const res = await fetch("https://api.mangadex.org" + u.pathname + u.search, { headers: UA });
     const h = new Headers(res.headers);
     h.delete("access-control-allow-origin");

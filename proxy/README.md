@@ -1,17 +1,40 @@
-# MangaDex proxy Worker (`cool-bread-66ad`)
+# ItzMangaLoL Proxy Worker
 
-Tiny Cloudflare Worker that proxies MangaDex API and image requests for ItzMangaLoL.
+Read-only HTTP proxy for the chapter sources used by the site.
 
-- API origin: `https://cool-bread-66ad.jaysw020.workers.dev`
-- Allows CORS for the app origins:
-  - `https://itzmangalol.online` and `https://www.itzmangalol.online`
-  - `https://itzmangalol.jaysw020.workers.dev`
-  - `https://schiwi27790.github.io`
-- Routes:
-  - `/covers/...` → `https://uploads.mangadex.org/covers/...`
-  - `/img?u=...` → MangaDex image CDN URLs only
-  - anything else → `https://api.mangadex.org/...`
+Deployed as `cool-bread-66ad` on Cloudflare Workers.
 
-It is deployed automatically on pushes touching `proxy/**` via
-`.github/workflows/deploy-proxy.yml` (uses the `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` GitHub secrets).
+## Routes
+
+### MangaDex
+
+- `GET /manga/...`, `/chapter/...`, `/at-home/server/...` — passthrough to `https://api.mangadex.org`
+- `GET /covers/<path>` — MangaDex cover images (`uploads.mangadex.org`)
+
+### Comizy (fallback source)
+
+- `GET /cz/titles/search?q=&limit=&page=` — title search
+- `GET /cz/titles/by-slug/<slug>?include=details` — title details
+- `GET /cz/titles/<id>/chapters?cv=<ms>` — chapter list
+- `GET /cz/pages?m=<mangaSlug>&c=<chapterSlug>` — fetches the Comizy reader page and returns parsed page image URLs from `__NEXT_DATA__` (`initialChapter.pages` / `initialChapter.images`)
+
+Only the endpoints above are allowed. Slugs, ids and chapter names are validated with strict regexes before being forwarded.
+
+### Images
+
+- `GET /img?u=<encoded-url>` — proxies chapter/page images.
+  - MangaDex hosts: `*.mangadex.network`, `*.mangadex.org`
+  - Comizy page hosts: `*.cmzcdna.site`, `*.cmzcdnb.site`
+  - Comizy covers: `rx.comizy.io`
+  - Comizy image requests send a browser User-Agent and `Referer: https://comizy.io/` (required, otherwise 403).
+
+## CORS
+
+Only these origins are allowed:
+
+- `https://itzmangalol.online`
+- `https://www.itzmangalol.online`
+- `https://itzmangalol.jaysw020.workers.dev`
+- `https://schiwi27790.github.io`
+
+Server-to-server calls from the backend Worker (no `Origin` header) also work; they receive no CORS headers.
