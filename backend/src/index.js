@@ -555,6 +555,91 @@ async function handleAdminUpdateRequest(request, env) {
   return json({ ok: true, id, status });
 }
 
+// ---- Comments ----
+const MAX_COMMENT_BODY = 2000;
+const DEFAULT_COMMENT_LIMIT = 50;
+
+function safeAlNumStr(v) {
+  const n = Number(String(v ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? String(Math.trunc(n)) : "";
+}
+
+function safeBody(v) {
+  return String(v ?? "").trim().slice(0, MAX_COMMENT_BODY);
+}
+
+async function handleGetComments(request, env) {
+  const url = new URL(request.url);
+  const alId = safeAlNumStr(url.searchParams.get("alId"));
+  const chapterId = safeText(url.searchParams.get("chapterId"), 64);
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || DEFAULT_COMMENT_LIMIT), 1), 100);
+  const before = safeText(url.searchParams.get("before"), 64);
+  if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
+
+  let query = `SELECT id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at FROM comments WHERE al_id = ?`;
+  const params = [alId];
+  if (chapterId) {
+    query += ` AND chapter_id = ?`;
+    params.push(chapterId);
+  }
+  if (before) {
+    query += ` AND created_at < ?`;
+    params.push(before);
+  }
+  query += ` ORDER BY created_at DESC LIMIT ?`;
+  params.push(limit);
+
+  const rows = await env.DB.prepare(query).bind(...params).all();
+  const comments = (rows && rows.results ? rows.results : []).map(r => ({
+    id: safeText(r.id),
+    alId: safeText(r.al_id),
+    chapterId: safeText(r.chapter_id || ""),
+    user: {
+      sub: safeText(r.sub),
+      name: safeText(r.name, 120),
+      picture: safeText(r.picture || "", 500),
+    },
+    body: safeText(r.body, MAX_COMMENT_BODY),
+    createdAt: Number(r.created_at || 0),
+    updatedAt: Number(r.updated_at || 0),
+  }));
+  return json({ ok: true, comments, count: comments.length });
+}
+
+async function handlePostComment(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+
+  const body = await readJson(request);
+  const alId = safeAlNumStr(body && body.alId);
+  const chapterId = safeText(body && body.chapterId, 64);
+  const commentBody = safeBody(body && body.body);
+  if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
+  if (!commentBody) return json({ ok: false, error: "Comment is empty" }, 400);
+
+  const id = makeToken();
+  const t = now();
+  await env.DB.prepare(
+    `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t)
+    .run();
+
+  return json({
+    ok: true,
+    comment: {
+      id,
+      alId,
+      chapterId,
+      user: session.user,
+      body: commentBody,
+      createdAt: t,
+      updatedAt: t,
+    },
+  }, 201);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -579,6 +664,10 @@ export default {
         res = await handleUpdatesPost(request, env);
       } else if (request.method === "POST" && url.pathname === "/requests") {
         res = await handlePostRequest(request, env);
+      } else if (request.method === "GET" && url.pathname === "/comments") {
+        res = await handleGetComments(request, env);
+      } else if (request.method === "POST" && url.pathname === "/comments") {
+        res = await handlePostComment(request, env);
       } else if (request.method === "GET" && url.pathname === "/admin/requests") {
         res = await handleAdminGetRequests(request, env);
       } else if (request.method === "POST" && url.pathname === "/admin/requests") {

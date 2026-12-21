@@ -49,3 +49,22 @@ CREATE TABLE IF NOT EXISTS requests (
 );
 
 CREATE INDEX IF NOT EXISTS idx_requests_created ON requests(created_at DESC);
+
+-- Comments on series/manga pages and individual chapters.
+-- Keyed by AniList ID (al_id) and optional chapter ID (chapter_id), owned by a user (sub).
+CREATE TABLE IF NOT EXISTS comments (
+  id TEXT PRIMARY KEY,
+  al_id TEXT NOT NULL,
+  chapter_id TEXT NOT NULL DEFAULT '',
+  sub TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  picture TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_al_id ON comments(al_id);
+CREATE INDEX IF NOT EXISTS idx_comments_al_created ON comments(al_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_comments_chapter ON comments(al_id, chapter_id, created_at DESC);
