@@ -720,7 +720,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   <p class="req-lead">Manga not showing here? Not added yet? Send the details and we'll add it.</p>
   <div class="req-form">
     <label class="req-field"><span>Name</span><input id="reqName" type="text" maxlength="120" placeholder="Series / manga name" autocomplete="off"></label>
-    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" maxlength="60" placeholder="How many chapters / latest chapter" autocomplete="off"></label>
+    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" inputmode="numeric" maxlength="60" placeholder="Total chapters (numbers only)" autocomplete="off"></label>
     <label class="req-field"><span>Link or notes (optional)</span><textarea id="reqNotes" rows="3" maxlength="400" placeholder="A link, or anything else that helps"></textarea></label>
   </div>
   <div class="row req-actions">
@@ -2982,6 +2982,7 @@ function closeRequest(){
 const reqFab=$("#reqFab");if(reqFab)reqFab.onclick=openRequest;
 const reqCloseBtn=$("#reqClose");if(reqCloseBtn)reqCloseBtn.onclick=closeRequest;
 const reqCancelBtn=$("#reqCancel");if(reqCancelBtn)reqCancelBtn.onclick=closeRequest;
+const reqChaptersInput=$("#reqChapters");if(reqChaptersInput)reqChaptersInput.addEventListener("input",()=>{reqChaptersInput.value=reqChaptersInput.value.replace(/\D+/g,"").slice(0,60)});
 if(requestModal)requestModal.addEventListener("click",e=>{
   if(e.target!==requestModal)return;
   const r=requestModal.getBoundingClientRect();
@@ -2992,7 +2993,7 @@ async function sendRequest(){
   const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
   const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
   if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
-  const chapters=((chEl&&chEl.value)||"").trim().slice(0,60);
+  const chapters=((chEl&&chEl.value)||"").replace(/\D+/g,"").slice(0,60);
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
   try{
     await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});
