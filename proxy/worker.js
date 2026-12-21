@@ -76,6 +76,39 @@ export default {
       }
       return image(t.href);
     }
+    if (u.pathname === "/__probe") {
+      // Temporary egress diagnostics endpoint (removed before final release).
+      const probeHosts = new Set([
+        "atsu.moe", "cdn.atsu.moe", "api.comick.dev", "weebcentral.com",
+        "hot.planeptune.us", "temp.compsci88.com", "asurascans.com",
+        "cdn.asurascans.com", "www.mangakakalot.gg", "mangakakalot.gg",
+        "mangafire.to", "api.mangadex.org", "graphql.anilist.co",
+      ]);
+      let t;
+      try { t = new URL(u.searchParams.get("u") || ""); } catch (e) { return new Response("bad url", { status: 400, headers: cors }); }
+      if (t.protocol !== "https:" || !probeHosts.has(t.hostname)) return new Response("bad host", { status: 400, headers: cors });
+      try {
+        const r = await fetch(t.href, { headers: {
+          "User-Agent": BROWSER_UA,
+          "Accept": u.searchParams.get("accept") || "text/html,application/json,text/plain,*/*",
+        } });
+        const h = corsHeaders(origin);
+        h.set("Content-Type", r.headers.get("Content-Type") || "application/octet-stream");
+        h.set("X-Probe-Status", String(r.status));
+        h.set("X-Probe-Final", r.url.slice(0, 500));
+        h.set("X-Probe-Server", r.headers.get("Server") || "");
+        h.set("X-Probe-CF-Mitigated", r.headers.get("cf-mitigated") || "");
+        h.set("X-Probe-CORP", r.headers.get("cross-origin-resource-policy") || "");
+        const max = Number(u.searchParams.get("max") || 0);
+        if (max > 0) {
+          const text = await r.text();
+          return new Response(req.method === "HEAD" ? null : text.slice(0, max), { status: 200, headers: h });
+        }
+        return new Response(req.method === "HEAD" ? null : r.body, { status: r.status, headers: h });
+      } catch (e) {
+        return new Response("probe fetch failed: " + String(e && e.message || e), { status: 502, headers: cors });
+      }
+    }
     if (u.pathname.startsWith("/atsu/")) {
       if (!ATSU_API_PATHS.has(u.pathname)) {
         return new Response(JSON.stringify({ error: "not found" }), {
