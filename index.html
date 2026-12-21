@@ -2994,10 +2994,10 @@ async function sendRequest(){
   if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
   const chapters=((chEl&&chEl.value)||"").trim().slice(0,60);
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
-  closeRequest();
-  if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
   try{
     await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});
+    closeRequest();
+    if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
     toast("Request sent — thanks!");
   }catch(e){toast("Couldn't send the request right now. Please try again.");}
 }
