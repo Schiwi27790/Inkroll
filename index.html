@@ -734,9 +734,11 @@ async function mdOf(id,m,maxTitles=6){
 const alCard=m=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
-  const yr=safeNum(m.startDate&&m.startDate.year);
   const badge=m.format==="ONE_SHOT"?"One-shot":origin;
-  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch:"",left:status,right:yr?String(yr):""});
+  const u=st.upd&&st.upd[id];
+  const right=u?(agoIso(u.at)||""):"";
+  const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
+  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
 };
 let filt={genre:"",sort:"POPULARITY_DESC",lang:"",status:""},browse={items:[],page:1,more:false,q:""};
 let hot={items:[]};
@@ -1227,8 +1229,8 @@ async function series(id){
     const desc=(m.description||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").trim()||"No description.";
     const cv=safeImg(m.coverImage&&(m.coverImage.extraLarge||m.coverImage.large),"");
     const first=feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=(h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)))||first;
-    const authTxt=safeText(auth,120),statusTxt=safeText(cap(stat(m.status)),30),yearTxt=safeText(m.startDate&&m.startDate.year,10),originTxt=safeText(langName(m.countryOfOrigin),20);
-    const metaLine=[originTxt,authTxt,statusTxt,yearTxt].filter(Boolean).map(esc).join(" · ");
+    const authTxt=safeText(auth,120),statusTxt=safeText(cap(stat(m.status)),30),originTxt=safeText(langName(m.countryOfOrigin),20);
+    const metaLine=[originTxt,authTxt,statusTxt].filter(Boolean).map(esc).join(" · ");
     const tagsHtml=(Array.isArray(m.genres)?m.genres:[]).map(g=>`<span>${esc(safeText(g,40))}</span>`).join("");
     const officials=officialLinks(m),totalCh=safeNum(m.chapters);
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
@@ -1253,7 +1255,7 @@ async function series(id){
       const rid=safeAl(r.id);if(!rid||recSeen.has(String(rid)))continue;
       recSeen.add(String(rid));recs.push(r);
     }
-    const relCard=(n,badge,lbl)=>posterCard({href:"#/m/"+safeAl(n.id),id:safeAl(n.id),t:titleOf(n),cover:n.coverImage&&n.coverImage.large,badge,ch:"",left:lbl,right:n.startDate&&n.startDate.year?String(safeNum(n.startDate.year)):""});
+    const relCard=(n,badge,lbl)=>{const rid=safeAl(n.id),u=st.upd&&st.upd[rid];return posterCard({href:"#/m/"+rid,id:rid,t:titleOf(n),cover:n.coverImage&&n.coverImage.large,badge,ch:u&&u.ch?("Ch. "+safeText(u.ch,20)):"",left:lbl,right:u?(agoIso(u.at)||""):""})};
     const relHtml=rels.length?secRail("Related Series","Sequels, side stories and spin-offs anchored to this title.",rels.slice(0,14).map(n=>relCard(n,n.rel,langName(n.countryOfOrigin))).join("")):"";
     const recHtml=recs.length?secRail("If You Liked This","Reader recommendations from AniList.",recs.slice(0,10).map(n=>alCard(n)).join("")):"";
     document.title=safeText(t,80)+" – ItzMangaLoL";
