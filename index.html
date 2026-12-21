@@ -144,6 +144,8 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .req-field input:focus,.req-field textarea:focus{border-color:color-mix(in srgb,var(--acc) 50%,var(--line2));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 12%,transparent)}
 .req-field input::placeholder,.req-field textarea::placeholder{color:var(--mute2)}
 .req-field textarea{resize:vertical;min-height:76px}
+.req-field.err input,.req-field.err textarea{border-color:#e5484d;box-shadow:0 0 0 4px rgba(229,72,77,.14)}
+.req-field.err > span{color:#e5484d}
 .req-actions{margin-top:4px}
 .req-note{margin:14px 0 0}
 @media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
@@ -2973,6 +2975,7 @@ const requestModal=$("#requestModal");
 function openRequest(){
   if(!requestModal||requestModal.open)return;
   if(typeof requestModal.showModal==="function")requestModal.showModal();else requestModal.setAttribute("open","");
+  requestModal.querySelectorAll(".req-field.err").forEach(el=>el.classList.remove("err"));
   const n=$("#reqName");if(n)setTimeout(()=>{try{n.focus()}catch(e){}},60);
 }
 function closeRequest(){
@@ -2982,7 +2985,7 @@ function closeRequest(){
 const reqFab=$("#reqFab");if(reqFab)reqFab.onclick=openRequest;
 const reqCloseBtn=$("#reqClose");if(reqCloseBtn)reqCloseBtn.onclick=closeRequest;
 const reqCancelBtn=$("#reqCancel");if(reqCancelBtn)reqCancelBtn.onclick=closeRequest;
-const reqChaptersInput=$("#reqChapters");if(reqChaptersInput)reqChaptersInput.addEventListener("input",()=>{reqChaptersInput.value=reqChaptersInput.value.replace(/\D+/g,"").slice(0,60)});
+const reqChaptersInput=$("#reqChapters");if(reqChaptersInput)reqChaptersInput.addEventListener("input",()=>{const f=reqChaptersInput.closest(".req-field");if(f&&/^\d*$/.test(reqChaptersInput.value.trim()))f.classList.remove("err")});
 if(requestModal)requestModal.addEventListener("click",e=>{
   if(e.target!==requestModal)return;
   const r=requestModal.getBoundingClientRect();
@@ -2993,7 +2996,14 @@ async function sendRequest(){
   const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
   const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
   if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
-  const chapters=((chEl&&chEl.value)||"").replace(/\D+/g,"").slice(0,60);
+  const chRaw=((chEl&&chEl.value)||"").trim().slice(0,60);
+  if(chRaw&&!/^\d+$/.test(chRaw)){
+    toast("Chapters must be numbers only — e.g. 150");
+    const f=chEl&&chEl.closest(".req-field");if(f)f.classList.add("err");
+    if(chEl){chEl.focus();if(chEl.select)chEl.select()}
+    return;
+  }
+  const chapters=chRaw;
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
   try{
     await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});
