@@ -1358,6 +1358,14 @@ function czProxyImg(u){
     return API+"/img?u="+encodeURIComponent(x.href);
   }catch(e){return ""}
 }
+function czCoverImg(u){
+  try{
+    const x=new URL(String(u||""));
+    if(x.protocol!=="https:")return "";
+    if(x.hostname==="rx.comizy.io"||/\.(?:cmzcdna|cmzcdnb)\.site$/i.test(x.hostname))return API+"/img?u="+encodeURIComponent(x.href);
+    return "";
+  }catch(e){return ""}
+}
 async function czPageList(ch){
   const m=safeText(ch&&ch.mangaSlug,120),c=safeText(ch&&ch.slug,160);
   if(!m||!c)throw new Error("Missing chapter info");
@@ -1381,6 +1389,16 @@ const alCard=m=>{
   const badge=ch||(m.format==="ONE_SHOT"?"One-shot":origin);
   const right=u?(agoIso(u.at)||""):"";
   return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
+};
+const CZ_SLUGOK=v=>/^[a-z0-9][a-z0-9-]{0,119}$/i.test(String(v||""));
+const czCard=x=>{
+  if(!x||typeof x!=="object")return "";
+  const slug=safeText(String(x.slug||""),120);
+  const key=CZ_SLUGOK(slug)?slug:safeId(x.id);
+  if(!key)return "";
+  const cc=safeNum(x.stats&&x.stats.chapters_count);
+  const badge=cc?cc+" ch":(cap(stat(x.status))||"Comizy");
+  return posterCard({href:"#/m/"+key,id:key,t:x.name,cover:czCoverImg(x.cover),badge,left:"Comizy",right:""});
 };
 let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0};
 const BROWSE_VIEWS={
@@ -1756,7 +1774,7 @@ async function home(reset=true){
     await hotP;await recP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===filt.lang?" on":""}" data-lang="${k}" aria-pressed="${k===filt.lang}">${n}</button>`).join("");
-    const histIds=Object.keys(st.hist).map(id=>safeAl(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
+    const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
     const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
     const sub=browse.q?"Search results":(sortSub[filt.sort]||sortSub.LATEST);
@@ -1796,7 +1814,25 @@ async function home(reset=true){
     const xr=$("#exploreRetry");if(xr)xr.onclick=()=>home();
     if(!browse.q){updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
+    if(browse.q)czSearchSection(browse.q);
   }catch(e){fail(e)}
+}
+async function czSearchSection(q){
+  const query=safeText(String(q||"").trim(),120);
+  if(!query)return;
+  const sec=document.createElement("section");
+  sec.className="section";sec.id="czsec";sec.hidden=true;
+  sec.innerHTML=`<div class="sechead"><div><h2 class="sec-title">More on Comizy</h2><p class="sec-sub">Series read from Comizy that aren't on AniList</p></div></div><div class="grid" id="czgrid"></div>`;
+  const exp=app.querySelector("[data-explore]");
+  if(exp&&exp.parentNode)exp.parentNode.insertBefore(sec,exp.nextSibling);else app.appendChild(sec);
+  try{
+    const items=await czSearch(query);
+    if(!sec.isConnected||browse.q!==query)return;
+    const cards=(Array.isArray(items)?items:[]).map(czCard).filter(Boolean);
+    if(!cards.length)return;
+    sec.hidden=false;
+    const g=sec.querySelector("#czgrid");if(g)g.innerHTML=cards.join("");
+  }catch(e){}
 }
 
 // ---- Saved / history ----
@@ -1814,7 +1850,7 @@ function exportLibrary(){
 }
 function shelf(kind){
   const isFav=kind==="fav",o=(isFav?st.fav:st.hist)||{};
-  let ids=Object.keys(o).map(id=>isFav?(safeAl(id)||safeId(id)):safeAl(id)).filter((id,i,a)=>id&&a.indexOf(id)===i);
+  let ids=Object.keys(o).map(id=>safeAl(id)||safeId(id)).filter((id,i,a)=>id&&a.indexOf(id)===i);
   if(!isFav)ids=ids.filter(id=>o[id]&&typeof o[id]==="object").sort((a,b)=>safeInt(o[b].at)-safeInt(o[a].at));
   else{
     ids=ids.filter(id=>o[id]&&typeof o[id]==="object");
@@ -1831,7 +1867,7 @@ function shelf(kind){
   const sortOpts=[["recent","Recently added"],["title","Title A–Z"],["reading","Recently read"],["status","By status"]].map(([k,n])=>`<option value="${k}"${k===sSort?" selected":""}>${n}</option>`).join("");
   const bar=(isFav&&canUseLibrary())?`<div class="shelfbar"><button class="btn save" id="imp" type="button">${IC.upload}Import list</button><input id="impf" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden><button class="btn save" id="exp" type="button">${IC.download}Export</button>${sts.length?`<div class="fld"><select id="sf" aria-label="Filter by status"><option value="">All (${total})</option>${sts.map(x=>`<option value="${esc(x)}"${x===sf?" selected":""}>${esc(x)}</option>`).join("")}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>`:""}${total?`<div class="fld"><select id="ss" aria-label="Sort library">${sortOpts}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>`:""}</div><div id="imsg" class="imsg"></div>`:"";
   const who = gUser ? `Signed in as ${esc(safeText(gUser.name||gUser.email||"your account",80))}.` : "Sign in to keep a personal library for your account.";
-  const histEntries=Object.entries(st.hist||{}).filter(([id,h])=>safeAl(id)&&h&&typeof h==="object");
+  const histEntries=Object.entries(st.hist||{}).filter(([id,h])=>(safeAl(id)||safeId(id))&&h&&typeof h==="object");
   const readCount=histEntries.reduce((a,e)=>a+(Array.isArray(e[1].doneCh)?e[1].doneCh.length:0),0);
   const doneFav=Object.values(st.fav||{}).filter(x=>x&&/^completed$/i.test(String(x.status||""))).length;
   const statsBar=canUseLibrary()?`<div class="hero-stats libstats"><div><b>${total}</b><span>Saved</span></div><div><b>${doneFav}</b><span>Completed</span></div><div><b>${histEntries.length}</b><span>Started</span></div><div><b>${readCount}</b><span>Chapters read</span></div></div>`:"";
@@ -2172,6 +2208,67 @@ async function series(id){
   }catch(e){fail(e)}
 }
 
+// ---- Comizy-only series (not on AniList / MangaDex) ----
+async function czSeries(slug){
+  const sl=safeText(String(slug||"").replace(/^\/+|\/+$/g,""),120);
+  if(!CZ_SLUGOK(sl)){location.hash="#/";return}
+  view="series";loading();window.scrollTo(0,0);
+  try{
+    const t=await czDetail(sl);
+    const czId=safeId(t&&t.id);
+    if(!czId)throw new Error("Series not found on Comizy");
+    const title=safeText(t.name||sl,160);
+    const cover=czCoverImg(t.cover);
+    const feed=await getCzFeed(czId).catch(()=>[]);
+    const alts=(Array.isArray(t.alt_names)?t.alt_names:[]).map(a=>typeof a==="string"?a:((a&&a.name)||"")).filter(Boolean).slice(0,6);
+    const cc=safeNum(t.stats&&t.stats.chapters_count)||feed.length;
+    const status=cap(stat(t.status));
+    const desc=safeText(String(t.description||t.summary||""),900).replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+    const h=(st.hist[sl]&&typeof st.hist[sl]==="object")?st.hist[sl]:null;
+    const fv=!!st.fav[sl];
+    const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
+    const isRead=c=>read.has(c.id);
+    const first=feed[0];
+    const cont=(h&&h.cid&&feed.find(c=>c.id===h.cid))||first;
+    document.title=safeText(title,80)+" – ItzMangaLoL";
+    const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c);const when=c.at?("Updated "+agoIso(c.at)):"";return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
+    const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>Comizy has no readable chapters for this series yet.</p></div>`;
+    const czUrl="https://comizy.io/"+sl;
+    const metaLine=[status,cc?cc+" chapters":""].filter(Boolean).map(esc).join(" · ");
+    app.innerHTML=`<div class="series">
+      <button class="rdback" id="bk" type="button" aria-label="Go back" title="Go back">${IC.arrowL}</button>
+      <div class="hero">
+        ${cover?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}
+        <div class="hero-in">
+          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
+          <div class="hero-info"><h1>${esc(title)}</h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${alts.length?`<div class="chips">${alts.map(a=>`<span>${esc(safeText(a,40))}</span>`).join("")}</div>`:""}</div>
+          ${desc?`<p class="hero-desc">${esc(desc)}</p>`:""}
+          <div class="hero-actions">
+            ${cont?`<button class="btn primary" id="go" type="button">${IC.play}${h?"Continue Ch. "+esc(chLabel(cont)):"Start reading"}</button>`:""}
+            <button class="btn save${fv?" on":""}" id="sv" type="button" aria-pressed="${fv}">${fv?IC.bookmarkFill:IC.bookmark}${fv?"Saved":"Save"}</button>
+            <a class="btn ghost" href="${esc(czUrl)}" target="_blank" rel="noopener noreferrer">Comizy ${IC.extSm}</a>
+          </div>
+        </div>
+      </div>
+      <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} Comizy</span></div>
+      <p class="srcnote"><span class="srcbadge">Comizy</span><span>Reading from Comizy. This series is not listed on AniList or MangaDex.</span></p>
+      ${chsHtml}${emptyCh}
+    </div>`;
+    $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
+    const go=$("#go");if(go&&cont)go.onclick=()=>location.hash="#/r/"+sl+"/"+safeId(cont.id);
+    const sv=$("#sv");
+    if(sv)sv.onclick=()=>{
+      if(!canUseLibrary()){openAuth();return}
+      if(st.fav[sl]){delete st.fav[sl];if(st.upd)delete st.upd[sl]}
+      else{st.fav[sl]={t:title,cover,since:new Date().toISOString(),status:stat(t.status),ch:feed.length?chLabel(feed[0]):""};st.chkAt=0}
+      save();const b=$("#sv"),on=!!st.fav[sl];
+      b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));b.innerHTML=(on?IC.bookmarkFill:IC.bookmark)+(on?"Saved":"Save");
+      toast(on?"Saved to your library":"Removed from your library");
+    };
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+sl+"/"+safeId(b.dataset.c));
+  }catch(e){fail(e)}
+}
+
 // ---- Reader ----
 const rdEl=$("#rd");let ht;
 const openReader=()=>{
@@ -2311,6 +2408,54 @@ async function reader(mid,cid){
     $("#pv").disabled=!hasPrev;$("#nx").disabled=!hasNext;
   }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter. It may be unavailable or the source rejected the request.</div>'}
 }
+async function czReader(slug,cid){
+  const sl=safeText(String(slug||""),120);
+  if(!CZ_SLUGOK(sl)||!safeId(cid)){location.hash="#/";return}
+  openReader();
+  restoreP=0;userTouched=false;setProg(0);
+  const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
+  $("#rt").textContent="";$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
+  try{
+    const t=await czDetail(sl);
+    const czId=safeId(t&&t.id);
+    if(!czId)throw new Error("Series not found on Comizy");
+    const title=safeText(t.name||sl,120);
+    const cover=czCoverImg(t.cover);
+    let feed=await getCzFeed(czId);
+    let c=feed.find(x=>x.id===cid);
+    if(!c){feed=await getCzFeed(czId,true);c=feed.find(x=>x.id===cid)}
+    if(!c)throw new Error("Chapter not found on Comizy");
+    const pages=await czPageList(c);
+    if(!pages.length)throw new Error("No pages");
+    const vers=[{id:cid,pages:0,grp:"Comizy"}];
+    const vIdx=0;
+    const label=safeText(c.ch||"",20).trim();
+    const realIdx=feed.findIndex(x=>x.id===cid);
+    const num=chNum(label);
+    let ins=feed.length;
+    if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
+    rdr={mid:sl,md:null,src:"cz",cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
+    $("#rt").textContent=`${title} – Ch ${label||"?"}`;
+    const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
+    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("");
+    const prevH=(canUseLibrary()&&st.hist[sl]&&typeof st.hist[sl]==="object")?st.hist[sl]:null;
+    restoreP=(prevH&&prevH.cid===cid&&Number.isFinite(prevH.p)&&prevH.p>0.01&&prevH.p<0.99)?prevH.p:0;
+    userTouched=false;pSaveAt=0;
+    $("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
+    if(canUseLibrary()){
+      const hh=(st.hist[sl]&&typeof st.hist[sl]==="object")?st.hist[sl]:{};
+      const done=Array.isArray(hh.done)?hh.done.filter(x=>typeof x==="string"):[];
+      const doneCh=Array.isArray(hh.doneCh)?hh.doneCh.filter(x=>typeof x==="string"):[];
+      const key=label&&label!=="?"?chKey(label):"";
+      Object.assign(hh,{t:title,cover,ch:label||safeText(hh.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
+      st.hist[sl]=hh;save();
+    }
+    showP();requestAnimationFrame(applyRestore);
+    const hasPrev=realIdx>=0?realIdx>0:ins>0;
+    const hasNext=realIdx>=0?realIdx<feed.length-1:ins<feed.length;
+    $("#pv").disabled=!hasPrev;$("#nx").disabled=!hasNext;
+  }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter. It may be unavailable or the source rejected the request.</div>'}
+}
 function modeUI(){
   const pg=$("#pg");pg.className=(st.mode==="paged"?"paged ":"")+(st.fit?"fit":"");
   const md=$("#md"),wd=$("#wd");
@@ -2390,14 +2535,16 @@ function route(){
   const h=location.hash.slice(1)||"/",p=h.split("/").map(x=>{try{return decodeURIComponent(x)}catch(e){return ""}});
   const setNav=k=>["L","B","H"].forEach(x=>{const b=$("#n"+x);b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
   if(p[1]==="r"){
-    const mid=safeAl(p[2]),cid=safeId(p[3]);
+    const raw=p[2]||"",cid=safeId(p[3]),mid=safeAl(raw);
     if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid);return}
+    if(cid&&CZ_SLUGOK(raw)){header.classList.remove("searching");view="reader";czReader(raw,cid);return}
     location.hash="#/";return;
   }
   closeReader();rdr=null;
   if(p[1]==="m"){
-    const mid=safeAl(p[2]);
+    const raw=p[2]||"",mid=safeAl(raw);
     if(mid){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";series(mid);return}
+    if(CZ_SLUGOK(raw)){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";czSeries(raw);return}
     location.hash="#/";return;
   }
   let homeTitle="ItzMangaLoL – Read manga & manhwa";
