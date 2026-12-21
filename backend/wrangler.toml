@@ -7,11 +7,13 @@ compatibility_date = "2026-03-01"
 GOOGLE_CLIENT_ID = "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com"
 ALLOWED_ORIGINS = "https://itzmangalol.online,https://www.itzmangalol.online,https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev"
 
-# Refresh cached chapter updates automatically (every 15 minutes).
-# If you deploy from the Cloudflare dashboard instead, add the same schedule
-# under Settings -> Triggers -> Cron Triggers.
-[triggers]
-crons = ["*/15 * * * *"]
+# NOTE: no [triggers] cron schedule. The every-15-minutes auto-refresh cron
+# (added 2026-12-21) made Cloudflare auto-suspend this Worker within a minute
+# of each fire (free-plan CPU/subrequest limits), taking the whole backend
+# down with an empty 404. Chapter updates still work on demand:
+# GET/POST /updates from the site (cached, per-user, throttled) plus the
+# manual "check updates" button. Re-add a cron only with a light schedule
+# (e.g. hourly) and small caps in refreshCron().
 
 # Create a D1 database, then paste its id/name here:
 #   npx wrangler d1 create itzmangalol-db
