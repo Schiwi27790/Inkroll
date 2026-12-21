@@ -696,17 +696,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <div><strong>Buy Me a Coffee</strong><small>ItzMangaLoL is free and ad-free. If it helps you, a coffee keeps the project running.</small></div>
         <a class="bmc-btn" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>Support us</a>
       </div>
-    </section>
-    <section class="set-section" id="adminSection" hidden>
-      <h4>Admin &middot; reader requests</h4>
-      <div class="set-row">
-        <div><strong>Requested series</strong><small>What readers asked to have added. Mark as added or dismiss.</small></div>
-        <button class="btn save" id="admRefresh" type="button">Refresh</button>
-      </div>
-      <div id="adminReqList" class="admreqs"></div>
-    </section>
-  </div>
-</dialog>
+  </dialog>
 <dialog id="infoModal" class="panel info-panel" closedby="any" aria-labelledby="infoTitle">
   <div class="set-head">
     <h3 id="infoTitle">Info</h3>
@@ -2723,7 +2713,6 @@ const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
   renderSettings();
-  if(isAdminUser()) loadAdminRequests();
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
@@ -2747,22 +2736,19 @@ function renderSettings(){
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
   });
   const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
-  const adm=isAdminUser();
   const dispName=(st.nickname||"").trim()?(st.nickname||""):(gUser&&gUser.name?gUser.name:"Google user");
   if(gUser){
-    if(acct)acct.innerHTML=esc("Signed in as "+dispName)+(adm?VBADGE:"");
+    if(acct)acct.innerHTML=esc("Signed in as "+dispName);
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
     if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
-    // Show registration count for admin only
+    // Show registration count
     (async () => {
       let regCount=0;
-      if(adm&&syncEnabled()){
-        try{
-          const r=await fetch(SYNC_API+"/admin/registration-count",{method:"GET",headers:{"Accept":"application/json"},credentials:"omit"});
-          if(r.ok){const j=await r.json();regCount=Number(j&&j.count||0);}
-        }catch(e){}
-      }
+      try{
+        const r=await fetch(SYNC_API+"/admin/registration-count",{method:"GET",headers:{"Accept":"application/json"},credentials:"omit"});
+        if(r.ok){const j=await r.json();regCount=Number(j&&j.count||0);}
+      }catch(e){}
       sub.textContent=regCount>0?"Synd: "+regCount+" registered"+(regCount===1?" on this account":""):sub.textContent;
     })();
   }else{
@@ -2778,11 +2764,6 @@ function renderSettings(){
       st.nickname=v;save();renderSettings();
       toast(v?"Saved successfully":"Display name cleared");
     };
-  }
-  const adminSec=$("#adminSection");
-  if(adminSec){
-    adminSec.hidden=!adm;
-    if(adm&&admReqs!==null)renderAdminRequests();
   }
   const signedIn=canUseLibrary();
   ["setExport","setImport","setClearHist","setClearLib"].forEach(id=>{const b=$("#"+id);if(b)b.disabled=!signedIn});
@@ -3016,58 +2997,7 @@ async function sendRequest(){
 const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
 
 // ---- Admin (official account) + verified badge ----
-const isAdminUser=()=>!!(gUser&&String(gUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase());
-const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified account"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.6 2.6L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-let admReqs=null,admLoading=false;
-async function loadAdminRequests(){
-  const list=$("#adminReqList");
-  if(!list||!isAdminUser())return;
-  if(!syncEnabled()){list.innerHTML='<div class="adm-msg">Sign in with the admin account (with cloud sync on) to view requests.</div>';return}
-  if(admLoading)return;
-  admLoading=true;
-  list.innerHTML='<div class="adm-msg"><span class="spinner"></span>Loading requests…</div>';
-  try{
-    const j=await syncRequest("/admin/requests",{method:"GET"});
-    admReqs=(j&&Array.isArray(j.requests))?j.requests:[];
-    renderAdminRequests();
-  }catch(e){
-    const msg=String(e&&e.message||"");
-    list.innerHTML='<div class="adm-msg">'+(msg.indexOf("403")>=0?"This account isn't the admin.":"Couldn't load requests. Tap Refresh to try again.")+'</div>';
-  }
-  admLoading=false;
-}
-function renderAdminRequests(){
-  const list=$("#adminReqList");
-  if(!list||!admReqs)return;
-  if(!admReqs.length){list.innerHTML='<div class="adm-empty">No requests yet. They\'ll show up here when readers submit them.</div>';return}
-  list.innerHTML=admReqs.map(r=>{
-    const meta=[r.chapters?("Chapters: "+esc(r.chapters)):"",r.notes?esc(r.notes):""].filter(Boolean).join(" · ");
-    const done=r.status==="added"||r.status==="dismissed";
-    const when=r.createdAt?agoIso(new Date(r.createdAt).toISOString()):"";
-    return '<div class="admreq'+(done?" done":"")+'" data-rid="'+esc(r.id)+'">'
-      +'<div class="ar-top"><span class="ar-name">'+esc(r.name)+'</span><span class="ar-time">'+esc(when)+'</span></div>'
-      +(meta?'<div class="ar-meta">'+meta+'</div>':'')
-      +'<div class="ar-acts">'
-      +(r.status!=="added"?'<button class="btn save" type="button" data-radm="added">Mark added</button>':'')
-      +(r.status!=="dismissed"?'<button class="btn ghost" type="button" data-radm="dismissed">Dismiss</button>':'')
-      +(r.status!=="new"?'<button class="btn ghost" type="button" data-radm="new">Reopen</button>':'')
-      +'<button class="btn ghost danger" type="button" data-rdel="1">Delete</button>'
-      +'</div></div>';
-  }).join("");
-  list.querySelectorAll("[data-radm]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{status:b.dataset.radm}));
-  list.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{remove:true}));
-}
-async function adminUpdateRequest(id,patch){
-  if(!id||!patch)return;
-  try{
-    await syncRequest("/admin/requests",{method:"POST",body:JSON.stringify(Object.assign({id},patch))});
-    if(patch.remove){admReqs=(admReqs||[]).filter(r=>r.id!==id)}
-    else if(admReqs){const r=admReqs.find(x=>x.id===id);if(r)r.status=patch.status}
-    renderAdminRequests();
-    toast(patch.remove?"Request deleted":"Marked as "+patch.status);
-  }catch(e){toast("Couldn't update request")}
-}
-const admRefreshBtn=$("#admRefresh");if(admRefreshBtn)admRefreshBtn.onclick=()=>loadAdminRequests();
+
 
 try{
   if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
@@ -3210,7 +3140,7 @@ function renderAuth(){
     if(inn) inn.style.display="block";
     const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
-    if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
+    if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80));
     if(em) em.textContent=safeText(gUser.email||"",120);
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {
