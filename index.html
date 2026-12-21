@@ -1647,12 +1647,11 @@ function updRow(){
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
   const info=updInfo.checked?` ${verb} ${updInfo.checked} series${updInfo.matched?`, matched ${updInfo.matched}`:""}, found ${updInfo.picked} unread.`:"";
   const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
-  const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
+  const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const signedOut=!canUseLibrary();
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
-    <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?chkLabel():"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
+    <div class="sechd-r">${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>${favCount?"No new chapters yet. Updates refresh automatically in the background.":"Save or follow series to get new chapter updates."}${info}</p>${diag}</div></div>`)}`;
-  const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow();toast("Update badges cleared")};
   const a=$("#updAuth");if(a)a.onclick=openAuth;
   bindRail(el);

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simple Comment Test</title>
+  <style>
+    body { font-family: system-ui; padding: 20px; max-width: 600px; margin: 0 auto; background: #111; color: #fff; }
+    .box { background: #1b1f24; border: 1px solid #333; border-radius: 12px; padding: 16px; margin: 20px 0; }
+    button { background: #ff5a3d; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    textarea { width: 100%; min-height: 80px; background: #20252b; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 10px; font-family: inherit; }
+    .comment { border-bottom: 1px solid #333; padding: 12px 0; }
+    .status { padding: 10px; border-radius: 8px; margin: 10px 0; }
+    .success { background: #1a4d2e; color: #4ade80; }
+    .error { background: #4a1a1a; color: #f87171; }
+    .info { background: #1e3a5f; color: #60a5fa; }
+  </style>
+</head>
+<body>
+  <h1>💬 Comment System Test</h1>
+  <p>This is a standalone test to verify the comment API works.</p>
+
+  <div class="box">
+    <h2>Test 1: Check API Health</h2>
+    <button onclick="checkHealth()">Check API</button>
+    <div id="health-result"></div>
+  </div>
+
+  <div class="box">
+    <h2>Test 2: Load Comments (Anime ID: 1)</h2>
+    <button onclick="loadTestComments()">Load Comments</button>
+    <div id="comments-result"></div>
+  </div>
+
+  <div class="box">
+    <h2>Test 3: Post a Comment (Requires Sign-in)</h2>
+    <p style="color:#999;font-size:13px;">Note: You need to be signed in on the main site to post comments. This test will show if the API endpoint exists.</p>
+    <textarea id="test-comment" placeholder="Type a test comment..."></textarea>
+    <button onclick="testPostComment()" style="margin-top:10px;">Try to Post</button>
+    <div id="post-result"></div>
+  </div>
+
+  <script>
+    const API = "https://itzmangalol-backend.jaysw020.workers.dev";
+
+    async function checkHealth() {
+      const el = document.getElementById('health-result');
+      el.innerHTML = '<div class="status info">Checking...</div>';
+      
+      try {
+        const r = await fetch(API + '/health');
+        const j = await r.json();
+        
+        if (r.ok && j.ok) {
+          el.innerHTML = '<div class="status success">✓ API is working!<br>Service: ' + j.service + '</div>';
+        } else {
+          throw new Error('API returned error');
+        }
+      } catch (e) {
+        el.innerHTML = '<div class="status error">✗ API failed: ' + e.message + '<br><br>Make sure the backend is deployed!</div>';
+      }
+    }
+
+    async function loadTestComments() {
+      const el = document.getElementById('comments-result');
+      el.innerHTML = '<div class="status info">Loading comments...</div>';
+      
+      try {
+        const r = await fetch(API + '/comments?alId=1&limit=5');
+        const j = await r.json();
+        
+        if (r.ok && j.ok) {
+          if (j.comments.length === 0) {
+            el.innerHTML = '<div class="status success">✓ API works! No comments yet for this series.</div>';
+          } else {
+            el.innerHTML = '<div class="status success">✓ Found ' + j.count + ' comments!</div>' +
+              j.comments.map(c => 
+                '<div class="comment"><strong>' + (c.user.name || 'Anonymous') + ':</strong><br>' + c.body + '</div>'
+              ).join('');
+          }
+        } else {
+          throw new Error(j.error || 'API error');
+        }
+      } catch (e) {
+        el.innerHTML = '<div class="status error">✗ Failed: ' + e.message + '</div>';
+      }
+    }
+
+    async function testPostComment() {
+      const el = document.getElementById('post-result');
+      const body = document.getElementById('test-comment').value;
+      
+      if (!body.trim()) {
+        el.innerHTML = '<div class="status error">Please type a comment first</div>';
+        return;
+      }
+      
+      el.innerHTML = '<div class="status info">Attempting to post...</div>';
+      
+      try {
+        const r = await fetch(API + '/comments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alId: '1', body: body })
+        });
+        const j = await r.json();
+        
+        if (r.status === 401) {
+          el.innerHTML = '<div class="status info">✓ API endpoint exists! (Got 401 Unauthorized - this is expected without sign-in)</div>';
+        } else if (r.ok && j.ok) {
+          el.innerHTML = '<div class="status success">✓ Comment posted!</div>';
+        } else {
+          throw new Error(j.error || 'API error');
+        }
+      } catch (e) {
+        el.innerHTML = '<div class="status error">✗ Failed: ' + e.message + '</div>';
+      }
+    }
+
+    // Auto-run health check on load
+    window.addEventListener('load', () => {
+      setTimeout(checkHealth, 500);
+    });
+  </script>
+</body>
+</html>
