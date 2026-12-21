@@ -2228,7 +2228,7 @@ async function series(id){
       </div>
     </div>`;
     const meta={t:safeText(t,160),cover:cv,since:new Date().toISOString()};
-    $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
+    $("#bk").onclick=()=>location.hash="#/";
     $("#sv").onclick=()=>{
       if(!canUseLibrary()){openAuth();return}
       if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}else{st.fav[id]=meta;st.chkAt=0}
@@ -2357,7 +2357,7 @@ async function czSeries(slug){
       <p class="srcnote"><span class="srcbadge">Comizy</span><span>Reading from Comizy. This series is not listed on AniList or MangaDex.</span></p>
       ${chsHtml}${emptyCh}
     </div>`;
-    $("#bk").onclick=()=>history.length>1?history.back():location.hash="#/";
+    $("#bk").onclick=()=>location.hash="#/m/"+sl;
     const go=$("#go");if(go&&cont)go.onclick=()=>location.hash="#/r/"+sl+"/"+safeId(cont.id);
     const sv=$("#sv");
     if(sv)sv.onclick=()=>{
