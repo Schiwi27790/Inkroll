@@ -1476,6 +1476,8 @@ const BROWSE_VIEWS={
   all:{lang:"",sort:"LATEST",title:"Browse all – ItzMangaLoL"}
 };
 const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhwa|manga|all)(?:\/|$)/);return m?BROWSE_VIEWS[m[1]]:null};
+/* Effective origin filter: preset Browse pages use their own lang; otherwise the user's personal filter. */
+const effOrigin=()=>curBrowse()?filt.lang:(st.originFilter||"");
 const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{large}status countryOfOrigin format genres}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
@@ -1516,7 +1518,7 @@ async function latestUpdates(existing){
         const m=by[c.id];
         if(!m||m.format==="NOVEL")continue;
         if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
-        if((st.originFilter||filt.lang)&&m.countryOfOrigin!==(st.originFilter||filt.lang))continue;
+        const _eo=effOrigin();if(_eo&&m.countryOfOrigin!==_eo)continue;
         if(filt.status&&m.status!==filt.status)continue;
         out.push({...m,__upd:{ch:c.ch,at:c.at}});
       }
@@ -1833,7 +1835,7 @@ async function home(reset=true){
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else{
       const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
-      if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(st.originFilter)v.c=st.originFilter;else if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
+      if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;const _eo=effOrigin();if(_eo)v.c=_eo;if(filt.status)v.stt=filt.status;
       const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
       const page=(d&&d.Page)||{};
       media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
@@ -1842,7 +1844,8 @@ async function home(reset=true){
     browse.items.push(...media);browse.more=hasMore;browse.page++;
     await hotP;await recP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
-    const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===(st.originFilter||filt.lang)?" on":""}" data-lang="${k}" aria-pressed="${k===(st.originFilter||filt.lang)}">${n}</button>`).join("");
+    const _eco=effOrigin();
+    const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
     const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
@@ -1860,16 +1863,16 @@ async function home(reset=true){
           <div class="fld"><select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           <div class="fld"><select id="ft" aria-label="Status">${opt([["","Any status"],["RELEASING","Publishing"],["FINISHED","Finished"],["HIATUS","On hiatus"],["NOT_YET_RELEASED","Coming soon"],["CANCELLED","Cancelled"]],filt.status)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["LATEST","Latest updates"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          ${(filt.genre||filt.lang||filt.status)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
+          ${(filt.genre||filt.lang||filt.status||st.originFilter)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
         </div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
-    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();home()});
+    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
     $("#fg").onchange=e=>{filt.genre=e.target.value;home()};
     $("#ft").onchange=e=>{filt.status=e.target.value;home()};
     $("#fs").onchange=e=>{filt.sort=e.target.value;home()};
-    const fr=$("#freset");if(fr)fr.onclick=()=>{filt.genre="";filt.lang="";filt.status="";st.originFilter="";save();home()};
+    const fr=$("#freset");if(fr)fr.onclick=()=>{filt.genre="";filt.lang="";filt.status="";st.originFilter="";save();if(curBrowse())location.hash="#/";else home()};
     const rb=$("#rand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
       try{
@@ -2705,7 +2708,7 @@ function renderSettings(){
     nickSave.onclick=()=>{
       const v=((nickIn&&nickIn.value)||"").trim().slice(0,40);
       st.nickname=v;save();renderSettings();
-      toast(v?"Display name saved":"Display name cleared");
+      toast(v?"Saved successfully":"Display name cleared");
     };
   }
   const adminSec=$("#adminSection");
