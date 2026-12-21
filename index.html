@@ -243,7 +243,9 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .link:hover{color:var(--ink);background:var(--line)}
 .link svg{width:15px;height:15px}
 .pagehead{margin:8px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.page-title{font:800 clamp(24px,4.5vw,36px)/1.05 var(--display);letter-spacing:-.02em}
+.page-title{font:800 clamp(24px,4.5vw,36px)/1.05 var(--display);letter-spacing:-.02em;transition:outline .15s ease,background .15s ease}
+.page-title:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.page-title.clicked{outline:2px solid var(--acc);outline-offset:3px;background:color-mix(in srgb,var(--acc) 12%,transparent)}
 @media(min-width:600px){main{padding:22px 20px 36px}}
 
 /* ---------- Rails & grid ---------- */
@@ -1978,6 +1980,7 @@ function shelf(kind){
   }
   app.innerHTML=pagehead+bar+body;
   const libAuth=$("#libAuth"); if(libAuth) libAuth.onclick=openAuth;
+  const pt=$(".page-title");if(pt){pt.onclick=()=>{pt.classList.add("clicked");setTimeout(()=>pt.classList.remove("clicked"),150)}}
   if(isFav){
     const imp=$("#imp"),impf=$("#impf");if(imp&&impf){imp.onclick=()=>{if(!canUseLibrary()){openAuth();return} impf.click()};impf.onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f){ if(!canUseLibrary()){openAuth();return} importList(f)}}}
     const ex=$("#exp");if(ex)ex.onclick=exportLibrary;
