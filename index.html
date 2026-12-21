@@ -35,6 +35,9 @@
   --line:rgba(245,243,238,.10);--line2:rgba(245,243,238,.18);
   --acc:#ff5a3d;--acc2:#ff7a63;--shadow:rgba(0,0,0,.28);
   --radius:14px;--radius-sm:10px;
+--mori:radial-gradient(ellipse 800px 500px at 20% -10%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 45%);
+--anim-bg:linear-gradient(180deg,var(--bg2),var(--bg) 220px);
+--anim-pos:0%;
   --display:"Avenir Next","Trebuchet MS","Segoe UI",ui-sans-serif,system-ui,sans-serif;
   --body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   color-scheme:dark;
@@ -48,7 +51,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
-body{margin:0;min-height:100dvh;color:var(--ink);font:15px/1.55 var(--body);background:linear-gradient(180deg,var(--bg2),var(--bg) 220px);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden;overflow-wrap:break-word}
+body{margin:0;min-height:100dvh;color:var(--ink);font:15px/1.55 var(--body);background:var(--anim-bg) /* backgrounds */,var(--bg) 220px no-repeat center/100% var(--mori) /* / backgrounds */;background-attachment:fixed;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden;overflow-wrap:break-word;animation:bg-anim 20s ease infinite}
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(900px 420px at 10% -10%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 60%);opacity:.55}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
@@ -339,6 +342,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .sk{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:14px}
 .sk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--ink) 7%,transparent) 50%,transparent 80%);transform:translateX(-100%);animation:shim 1.4s infinite}
 @keyframes shim{to{transform:translateX(100%)}}
+@keyframes bg-anim{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 .sk-title{width:160px;height:24px;margin-bottom:14px}
 .sk-poster{aspect-ratio:2/3;border:1px solid var(--line);border-radius:16px}
 .sk-line{height:11px;margin:9px auto 0;width:70%}
