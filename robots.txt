@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://itzmangalol.jaysw020.workers.dev/sitemap.xml
+Sitemap: https://itzmangalol.online/sitemap.xml

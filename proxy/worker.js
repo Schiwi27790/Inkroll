@@ -1,7 +1,10 @@
 // MangaDex API + image proxy for ItzMangaLoL.
-// Allows browser requests from the app's two origins (Cloudflare Worker + GitHub Pages)
-// and keeps the Worker-hosted backend working via server-to-server calls (no Origin).
+// Allows browser requests from the app's origins (custom domain, Cloudflare Worker,
+// and GitHub Pages) and keeps the Worker-hosted backend working via server-to-server
+// calls (no Origin).
 const ALLOWED_ORIGINS = new Set([
+  "https://itzmangalol.online",
+  "https://www.itzmangalol.online",
   "https://itzmangalol.jaysw020.workers.dev",
   "https://schiwi27790.github.io",
 ]);

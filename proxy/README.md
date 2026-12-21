@@ -3,7 +3,8 @@
 Tiny Cloudflare Worker that proxies MangaDex API and image requests for ItzMangaLoL.
 
 - API origin: `https://cool-bread-66ad.jaysw020.workers.dev`
-- Allows CORS for the two app origins:
+- Allows CORS for the app origins:
+  - `https://itzmangalol.online` and `https://www.itzmangalol.online`
   - `https://itzmangalol.jaysw020.workers.dev`
   - `https://schiwi27790.github.io`
 - Routes:
