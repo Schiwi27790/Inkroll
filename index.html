@@ -3006,11 +3006,18 @@ async function sendRequest(){
   const chapters=chRaw;
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
   try{
-    await fetch("https://formsubmit.co/itzmangalol.official@gmail.com", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({name, chapters, notes})
+    const res=await fetch("https://formsubmit.co/ajax/itzmangalol.official@gmail.com",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body:JSON.stringify({
+        name, chapters, notes,
+        _subject:"Manga request: "+name,
+        _template:"table",
+        _captcha:"false"
+      })
     });
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||data.success==="false"||data.success===false)throw new Error(data.message||res.status);
     closeRequest();
     if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
     toast("Request sent — thanks!");
