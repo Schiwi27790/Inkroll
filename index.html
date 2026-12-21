@@ -52,13 +52,13 @@ button:disabled{opacity:.42;cursor:default}
 /* ---------- Masthead ---------- */
 header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:2px solid var(--ink)}
 .hwrap{max-width:1200px;margin:0 auto;padding:9px 14px}
-.hrow{display:flex;align-items:center;gap:8px;min-height:44px}
-.brand{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;flex-shrink:0}
+.hrow{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0}
 .brand-tile{width:36px;height:36px;display:grid;place-items:center;flex-shrink:0;background:var(--acc);color:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);transform:rotate(-2deg)}
 .brand-tile svg{display:none}
 .brand-mark{font:900 12px/1 var(--display);letter-spacing:.04em}
 .brand-name{font:900 19px/.92 var(--display);text-transform:uppercase;letter-spacing:.015em;white-space:nowrap;padding-top:2px}
-.hnav{display:flex;align-items:center;gap:5px;margin-left:auto}
+.hnav{display:flex;align-items:center;gap:5px;margin-left:auto;min-width:0;flex-wrap:nowrap}
 .iconbtn{position:relative;display:inline-grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--line2);border-radius:0;background:transparent;color:var(--mute);transition:background .14s,color .14s,border-color .14s,transform .12s}
 .iconbtn:hover{background:var(--paper);color:var(--ink);border-color:var(--ink)}
 .iconbtn:active{transform:translate(1px,1px)}
@@ -124,7 +124,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:14px 14p
 @media(min-width:600px){main{padding:18px 20px 100px}}
 
 /* ---------- Rails & grid ---------- */
-.rail{display:flex;gap:13px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;padding:5px 3px 10px;margin:-5px -3px 0}
+.rail{display:flex;gap:13px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;padding:6px 8px 10px;margin:-6px -8px 0}
 .rail::-webkit-scrollbar{height:5px}
 .rail::-webkit-scrollbar-thumb{background:var(--acc)}
 .rail .card{flex:0 0 calc((100% - 13px)/2);min-width:0;scroll-snap-align:start}
@@ -344,7 +344,29 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:14px 14p
 .srcmeta{color:var(--mute);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
 .smsg{color:var(--mute);font-size:13px;padding:4px 0}
 
-@media(max-width:359px){.brand-name{display:none}}
+@media(max-width:640px){
+  .hwrap{padding:7px 10px}
+  .hrow{gap:5px;min-height:40px}
+  .brand{gap:0}
+  .brand-name{display:none}
+  .hnav{gap:4px}
+  .iconbtn{width:35px;height:35px}
+  .iconbtn svg{width:19px;height:19px}
+  #authBtn{min-width:35px;max-width:72px;padding:0 7px;gap:5px;font-size:10px}
+  #authBtn .av{width:20px;height:20px}
+  .sechd-r{flex-wrap:wrap;justify-content:flex-end}
+  .rail{padding:6px 8px 10px;margin:-6px -8px 0}
+}
+@media(max-width:380px){
+  .hwrap{padding:6px 8px}
+  .hrow{gap:4px;min-height:36px}
+  .hnav{gap:3px}
+  .iconbtn{width:32px;height:32px}
+  .iconbtn svg{width:18px;height:18px}
+  .brand-tile{width:32px;height:32px;box-shadow:2px 2px 0 var(--ink)}
+  #authBtn{min-width:32px;max-width:60px;padding:0 5px}
+  #authBtn .av{width:18px;height:18px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
 <header id="top">
@@ -760,7 +782,7 @@ function recHTML(){
 }
 
 // ---- New-chapter updates for followed/saved series ----
-let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0},updDiag=[];
+let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0,source:""},updDiag=[];
 const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
 const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
 const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
@@ -788,76 +810,182 @@ function updRow(){
     return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?"Official link":"New chapter",right:agoIso(u.at),external:!!ext});
   }).filter(Boolean);
   const favCount=Object.keys(st.fav).length;
-  const info=updInfo.checked?` Checked ${updInfo.checked} series, matched ${updInfo.matched} on MangaDex, found ${updInfo.picked} unread.`: "";
+  const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
+  const info=updInfo.checked?` ${verb} ${updInfo.checked} series${updInfo.matched?`, matched ${updInfo.matched}`:""}, found ${updInfo.picked} unread.`:"";
   const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button"${k==="uck"&&chkBusy?" disabled":""}>${n}</button>`;
   const signedOut=!canUseLibrary();
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${signedOut?"":btn("uck",chkBusy?chkLabel():"Check now")}${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
-  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>${favCount?"No new chapters yet. Tap Check now to refresh your followed/saved series.":"Save or follow series to get new chapter updates."}${info}</p>${diag}</div></div>`)}`;
+  </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>${favCount?"No new chapters yet. Updates refresh automatically in the background.":"Save or follow series to get new chapter updates."}${info}</p>${diag}</div></div>`)}`;
   const k=$("#uck");if(k)k.onclick=()=>checkUpdates(true);
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow();toast("Update badges cleared")};
   const a=$("#updAuth");if(a)a.onclick=openAuth;
   bindRail(el);
 }
+function pickUnreadCh(list,f,h){
+  const progress=updBase(f,h).progress;
+  let picked=null,extPick=null;
+  for(const c of (Array.isArray(list)?list:[])){
+    const cid=safeId(c&&c.cid);if(!cid)continue;
+    const raw=c&&c.ch;if(raw==null)continue;
+    const n=safeFloat(raw);if(!n)continue;
+    if(progress>0&&n<=progress)continue;
+    const ext=safeExternal(c&&c.url);
+    const dk=chKey(raw);
+    if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:ext};
+    if(ext){if(!extPick)extPick=item;continue}
+    picked=item;break;
+  }
+  return picked||extPick;
+}
+function applyServerUpdates(updates,meta){
+  st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
+  const seen=new Set();
+  let picked=0,matched=0;
+  updDiag=[];
+  for(const [alKey,f] of Object.entries(st.fav||{})){
+    const a=safeAl(alKey)||safeId(alKey);
+    if(!a||!f||typeof f!=="object")continue;
+    const list=updates&&updates[a];
+    if(Array.isArray(list)&&list.length){
+      matched++;
+      const p=pickUnreadCh(list,f,st.hist[a]);
+      if(p){st.upd[a]=p;picked++;updDiag.push({t:f.t,s:"Ch. "+p.ch+(p.url?" (external)":"")})}
+      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
+    }else{
+      delete st.upd[a];
+      updDiag.push({t:f.t,s:(meta&&meta.cached)?"Not cached yet":"No updates returned"});
+    }
+    seen.add(a);
+  }
+  for(const a of Object.keys(st.upd))if(!st.fav[a]||!seen.has(a))delete st.upd[a];
+  return {picked,matched};
+}
+async function resolveUpdateItems(favEntries){
+  const items=[],missing=[];
+  for(const [alKey,f] of favEntries){
+    const al=safeAl(alKey);if(!al)continue;
+    let md=safeId((st.md||{})[al]||"");
+    if(!md){for(const [m,alv] of Object.entries(st.mdal||{})){if(String(alv)===al&&safeId(m)){md=safeId(m);break}}}
+    if(md)items.push({al:+al,md});else missing.push([al,f]);
+  }
+  const deadline=Date.now()+20000;
+  for(let i=0;i<missing.length;i+=4){
+    if(Date.now()>deadline)break;
+    await Promise.all(missing.slice(i,i+4).map(async([al,f])=>{
+      try{
+        let m=f;try{m=await alMedia(al)}catch(e){}
+        if(!m||!m.title){const t=safeText(f.t||"",120);m={title:{english:t,romaji:t,native:t},synonyms:[t],idMal:f.idMal}}
+        const md=await mdOf(al,m,2);
+        if(md)items.push({al:+al,md});
+      }catch(e){}
+    }));
+  }
+  return items;
+}
+async function serverCheckUpdates(force){
+  if(!syncEnabled())return null;
+  const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
+  let cachedData=null;
+  if(!force){
+    try{
+      const g=await syncRequest("/updates",{method:"GET"});
+      if(g&&g.ok){
+        cachedData=g;cachedData.cached=true;
+        const ups=g.updates&&typeof g.updates==="object"?g.updates:{};
+        if(Object.keys(ups).length>=favEntries.length)return cachedData;
+      }
+    }catch(e){if(/401|unauthorized/i.test(String(e&&e.message)))throw e}
+  }
+  const items=await resolveUpdateItems(favEntries);
+  if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:favEntries.length,at:Date.now(),cached:false,empty:true};
+  const opts={method:"POST",body:JSON.stringify({items,force:!!force})};
+  if(force&&typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(90000);
+  try{
+    const j=await syncRequest("/updates",opts);
+    if(!j||!j.ok)throw new Error("Update request failed");
+    j.cached=false;
+    return j;
+  }catch(e){
+    if(cachedData)return cachedData;
+    throw e;
+  }
+}
+async function clientCheckUpdates(force){
+  st.mdal=(st.mdal&&typeof st.mdal==="object")?st.mdal:{};
+  st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
+  for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
+  const items=Object.entries(st.fav).filter(([a,f])=>{
+    const id=safeAl(a)||safeId(a);
+    return id&&f&&typeof f==="object";
+  });
+  chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0,source:"browser"};updDiag=[];updRow();
+  const deadline=Date.now()+90000;
+  const pickOne=async ([alKey,f])=>{
+    const a=safeAl(alKey)||safeId(alKey);if(!a)return;
+    let mdId=safeId((st.md||{})[a]||"");
+    if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
+    if(!mdId){
+      let m=f;try{m=await alMedia(a)}catch(e){}
+      if(!m||!m.title){const title=safeText(f.t||"",120);m={title:{english:title,romaji:title,native:title},synonyms:[title],idMal:f.idMal}}
+      mdId=await mdOf(a,m,3);
+    }
+    if(!mdId){delete st.upd[a];updDiag.push({t:f.t,s:"No MangaDex match"});return}
+    updInfo.matched++;
+    try{
+      const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
+      const raw=Array.isArray(r.data)?r.data:[];
+      const list=[];
+      for(const c of raw){
+        const at=(c&&c.attributes)||{},ext=safeExternal(at.externalUrl);
+        if(!ext&&!at.pages)continue;
+        list.push({cid:safeId(c.id),ch:at.chapter,at:at.readableAt||at.publishAt||"",url:ext});
+      }
+      const picked=pickUnreadCh(list,f,st.hist[a]);
+      if(picked){st.upd[a]=picked;updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked.ch+(picked.url?" (external)":"")})}
+      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
+    }catch(e){delete st.upd[a];updDiag.push({t:f.t,s:"MangaDex request failed"})}
+  };
+  for(let i=0;i<items.length;i+=8){
+    if(Date.now()>deadline)break;
+    await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));
+  }
+  for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
+  st.chkAt=Date.now();save();clearFeeds();
+}
 async function checkUpdates(force){
   if(chkBusy||!canUseLibrary()||!Object.keys(st.fav).length)return;
   if(!force&&Date.now()-(st.chkAt||0)<9e5)return;
-  chkBusy=true;updRow();
+  chkBusy=true;chkDone=0;chkTotal=0;updRow();
   try{
-    st.mdal=(st.mdal&&typeof st.mdal==="object")?st.mdal:{};
-    st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
-    for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
-    const items=Object.entries(st.fav).filter(([a,f])=>{
-      const id=safeAl(a)||safeId(a);
-      return id&&f&&typeof f==="object";
-    });
-    chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0};updDiag=[];updRow();
-    const deadline=Date.now()+90000;
-    const pickOne=async ([alKey,f])=>{
-      const a=safeAl(alKey)||safeId(alKey);if(!a)return;
-      let mdId=safeId((st.md||{})[a]||"");
-      if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
-      if(!mdId){
-        let m=f;try{m=await alMedia(a)}catch(e){}
-        if(!m||!m.title){const title=safeText(f.t||"",120);m={title:{english:title,romaji:title,native:title},synonyms:[title],idMal:f.idMal}}
-        mdId=await mdOf(a,m,3);
-      }
-      if(!mdId){delete st.upd[a];updDiag.push({t:f.t,s:"No MangaDex match"});return}
-      updInfo.matched++;
+    let ok=false;
+    if(syncEnabled()){
       try{
-        const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
-        const list=Array.isArray(r.data)?r.data:[];
-        const h=st.hist[a],progress=updBase(f,h).progress;
-        let picked=null,extPick=null;
-        for(const c of list){
-          const at=(c&&c.attributes)||{},raw=at.chapter;
-          if(raw==null)continue;
-          const ext=safeExternal(at.externalUrl);
-          if(!ext&&!at.pages)continue;
-          const cid=safeId(c.id);if(!cid)continue;
-          const n=safeFloat(raw);if(!n)continue;
-          if(progress>0&&n<=progress)continue;
-          const dk=chKey(raw);
-          if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
-          const item={cid,ch:safeText(raw,20),n,at:safeText(at.readableAt,40),url:ext};
-          if(ext){if(!extPick)extPick=item;continue}
-          picked=item;break;
+        const j=await serverCheckUpdates(force);
+        if(j&&j.ok){
+          const res=applyServerUpdates(j.updates||{},{cached:!!j.cached});
+          updInfo={checked:safeNum(j.checked)||Object.keys(st.fav).length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server"};
+          st.chkAt=Date.now();save();clearFeeds();ok=true;
         }
-        if(!picked)picked=extPick;
-        if(picked){st.upd[a]=picked;updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked.ch+(picked.url?" (external)":"")})}
-        else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
-      }catch(e){delete st.upd[a];updDiag.push({t:f.t,s:"MangaDex request failed"})}
-    };
-    for(let i=0;i<items.length;i+=8){
-      if(Date.now()>deadline)break;
-      await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));
+      }catch(e){console.warn("Server update check failed, falling back to browser",e)}
     }
-    for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
-    st.chkAt=Date.now();save();clearFeeds();
+    if(!ok)await clientCheckUpdates(force);
   }catch(e){console.error(e)}
   chkBusy=false;chkDone=0;chkTotal=0;updRow();
-  toast(updInfo.picked?`${updInfo.picked} new chapter${updInfo.picked===1?"":"s"} found`:(force?"No new chapters found":""));
+  if(updInfo.picked)toast(`${updInfo.picked} new chapter${updInfo.picked===1?"":"s"} found`);
+  else if(force)toast("No new chapters found");
+}
+function autoUpdates(){
+  if(typeof document!=="undefined"&&document.visibilityState&&document.visibilityState!=="visible")return;
+  if(!canUseLibrary()||!Object.keys(st.fav).length)return;
+  if(Date.now()-(st.chkAt||0)<9e5)return;
+  checkUpdates(false);
+}
+if(typeof document!=="undefined"&&document.addEventListener){
+  document.addEventListener("visibilitychange",autoUpdates);
+  setInterval(autoUpdates,180000);
 }
 
 // ---- Home ----

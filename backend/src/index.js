@@ -246,6 +246,185 @@ async function handleLogout(request, env) {
   return json({ ok: true });
 }
 
+// ---- Automatic chapter updates ----
+// The backend fetches MangaDex feeds for saved series server-side (parallel +
+// cached in D1), so browsers never check series one by one. A cron refresh
+// keeps the cache warm; GET /updates serves it instantly, POST /updates
+// forces a fresh check.
+
+const UPD_CACHE_TTL = 20 * 60 * 1000; // ms; cache considered fresh for 20 min
+const UPD_MAX_ITEMS = 400;
+const UPD_CONCURRENCY = 8;
+
+function mdApiBase(env) {
+  return safeText(env.MD_API || "https://cool-bread-66ad.jaysw020.workers.dev", 300).replace(/\/+$/, "");
+}
+
+function safeIdStr(v) {
+  return String(v ?? "").trim().slice(0, 64);
+}
+
+function safeAlNum(v) {
+  const n = Number(String(v ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+}
+
+async function mdLatestChapters(env, mdId) {
+  const url =
+    mdApiBase(env) +
+    "/manga/" + encodeURIComponent(mdId) +
+    "/feed?limit=8&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&includeExternalUrl=1&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
+  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("MangaDex returned " + r.status);
+  const j = await r.json().catch(() => null);
+  const list = Array.isArray(j && j.data) ? j.data : [];
+  const out = [];
+  for (const c of list) {
+    const at = (c && c.attributes) || {};
+    const cid = safeIdStr(c && c.id);
+    const raw = at.chapter;
+    if (!cid || raw == null) continue;
+    const ext = String(at.externalUrl || "").trim();
+    if (!ext && !at.pages) continue;
+    out.push({ cid, ch: String(raw).slice(0, 20), at: String(at.readableAt || at.publishAt || "").slice(0, 40), url: ext.startsWith("https://") ? ext : "" });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+async function getLatestCache(env, alId) {
+  const row = await env.DB.prepare(
+    "SELECT md_id, latest, checked_at FROM series_latest WHERE al_id = ?"
+  )
+    .bind(String(alId))
+    .first();
+  if (!row) return null;
+  let latest = [];
+  try { latest = JSON.parse(row.latest || "[]"); } catch { latest = []; }
+  return { mdId: safeIdStr(row.md_id), latest, checkedAt: Number(row.checked_at || 0) };
+}
+
+async function putLatestCache(env, alId, mdId, latest) {
+  await env.DB.prepare(
+    `INSERT INTO series_latest (al_id, md_id, latest, checked_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(al_id) DO UPDATE SET md_id=excluded.md_id, latest=excluded.latest, checked_at=excluded.checked_at`
+  )
+    .bind(String(alId), safeIdStr(mdId), JSON.stringify(latest), now())
+    .run();
+}
+
+async function updateSeries(env, alId, mdId, force) {
+  const cached = await getLatestCache(env, alId);
+  if (!force && cached && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
+    return { cached: true, latest: cached.latest };
+  }
+  const latest = await mdLatestChapters(env, mdId);
+  await putLatestCache(env, alId, mdId, latest);
+  return { cached: false, latest };
+}
+
+async function handleUpdatesPost(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+
+  const body = await readJson(request);
+  const items = Array.isArray(body && body.items) ? body.items.slice(0, UPD_MAX_ITEMS) : [];
+  const force = !!(body && body.force);
+
+  const updates = {};
+  let checked = 0, matched = 0, failed = 0;
+  for (let i = 0; i < items.length; i += UPD_CONCURRENCY) {
+    const batch = items.slice(i, i + UPD_CONCURRENCY);
+    await Promise.all(batch.map(async (it) => {
+      const alId = safeAlNum(it && it.al);
+      const mdId = safeIdStr(it && it.md);
+      if (!alId || !mdId) { failed++; return; }
+      checked++;
+      try {
+        const r = await updateSeries(env, alId, mdId, force);
+        matched++;
+        if (r.latest.length) updates[String(alId)] = r.latest;
+      } catch {
+        failed++;
+      }
+    }));
+  }
+
+  return json({ ok: true, updates, checked, matched, failed, at: now() });
+}
+
+async function handleUpdatesGet(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+
+  const row = await env.DB.prepare("SELECT data FROM libraries WHERE sub = ?")
+    .bind(session.user.sub)
+    .first();
+  let favKeys = [];
+  if (row && row.data) {
+    try {
+      const lib = JSON.parse(row.data);
+      const fav = lib && lib.fav && typeof lib.fav === "object" ? lib.fav : {};
+      favKeys = Object.keys(fav).map(safeAlNum).filter(Boolean).slice(0, UPD_MAX_ITEMS);
+    } catch { favKeys = []; }
+  }
+  const updates = {};
+  let newest = 0;
+  for (let i = 0; i < favKeys.length; i += 40) {
+    const batch = favKeys.slice(i, i + 40);
+    const rows = await env.DB.prepare(
+      `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
+    )
+      .bind(...batch.map(String))
+      .all();
+    for (const r of rows && rows.results ? rows.results : []) {
+      const at = Number(r.checked_at || 0);
+      if (now() - at > 6 * 60 * 60 * 1000) continue; // stale beyond 6h
+      let latest = [];
+      try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
+      if (latest.length) { updates[String(r.al_id)] = latest; newest = Math.max(newest, at); }
+    }
+  }
+  return json({ ok: true, updates, at: newest || now() });
+}
+
+async function refreshCron(env) {
+  // Refresh cached updates for series saved in any library, newest libraries first.
+  const rows = await env.DB.prepare(
+    "SELECT sub, data FROM libraries ORDER BY updated_at DESC LIMIT 200"
+  ).all();
+  let done = 0;
+  for (const row of rows && rows.results ? rows.results : []) {
+    if (done >= 250) break;
+    let lib = null;
+    try { lib = JSON.parse(row.data || "{}"); } catch { continue; }
+    const fav = lib && lib.fav && typeof lib.fav === "object" ? lib.fav : {};
+    const md = lib && lib.md && typeof lib.md === "object" ? lib.md : {};
+    const mdal = lib && lib.mdal && typeof lib.mdal === "object" ? lib.mdal : {};
+    const reverse = {};
+    for (const [m, a] of Object.entries(mdal)) {
+      const mdId = safeIdStr(m), alId = safeAlNum(a);
+      if (mdId && alId) reverse[alId] = mdId;
+    }
+    const jobs = [];
+    for (const [al, _f] of Object.entries(fav)) {
+      const alId = safeAlNum(al);
+      if (!alId || done + jobs.length >= 250) continue;
+      const mdId = safeIdStr(md[al]) || reverse[alId] || "";
+      if (!mdId) continue;
+      jobs.push([alId, mdId]);
+    }
+    for (let i = 0; i < jobs.length; i += UPD_CONCURRENCY) {
+      const batch = jobs.slice(i, i + UPD_CONCURRENCY);
+      await Promise.all(batch.map(async ([alId, mdId]) => {
+        try { await updateSeries(env, alId, mdId, true); done++; } catch { done++; }
+      }));
+    }
+  }
+  return { refreshed: done };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -264,6 +443,10 @@ export default {
         res = await handleGetLibrary(request, env);
       } else if (request.method === "PUT" && url.pathname === "/library") {
         res = await handlePutLibrary(request, env);
+      } else if (request.method === "GET" && url.pathname === "/updates") {
+        res = await handleUpdatesGet(request, env);
+      } else if (request.method === "POST" && url.pathname === "/updates") {
+        res = await handleUpdatesPost(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/logout") {
         res = await handleLogout(request, env);
       } else {
@@ -275,5 +458,9 @@ export default {
       const status = /Unauthorized|Invalid Google|audience|expired|Missing credential/i.test(message) ? 401 : 500;
       return withCors(env, request, json({ ok: false, error: message }, status));
     }
+  },
+
+  async scheduled(_event, env) {
+    await refreshCron(env);
   },
 };

@@ -6,6 +6,8 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 - Verifies Google ID tokens (`POST /auth/google`)
 - Creates a session token for the signed-in user
 - Stores/loads that user's library in D1 (`GET/PUT /library`)
+- Serves cached new-chapter updates for a user's saved series (`GET /updates`) and forces a refresh (`POST /updates`)
+- Refreshes chapter-update cache on a 15-minute cron (`scheduled`) so updates are automatic
 - Supports logout (`POST /auth/logout`)
 
 ## Setup (Cloudflare)
@@ -21,7 +23,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
    ```
    Copy the database `id` into `wrangler.toml` (`database_id`).
 
-3. Apply schema:
+3. Apply schema (also run this again when `schema.sql` adds tables, e.g. `series_latest` for automatic updates):
    ```bash
    wrangler d1 execute itzmangalol-db --file=./schema.sql
    ```
@@ -29,12 +31,15 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 4. Confirm vars in `wrangler.toml`:
    - `GOOGLE_CLIENT_ID` = your Google Web OAuth client ID
    - `ALLOWED_ORIGINS` = `https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev` (or your site origins)
+   - `MD_API` (optional) = MangaDex API/proxy base; defaults to `https://cool-bread-66ad.jaysw020.workers.dev`
 
 5. Deploy:
    ```bash
    wrangler deploy
    ```
    Note the deployed worker URL, e.g. `https://itzmangalol-backend.<your-subdomain>.workers.dev`
+
+6. Confirm the cron trigger is active (it is defined in `wrangler.toml` as `*/15 * * * *`). In Cloudflare dashboard you can also verify under Worker → Triggers. The cron keeps the `series_latest` cache warm so users see updates without a manual per-series browser check.
 
 ## Connect frontend
 On the site, set the backend URL once (browser console):
