@@ -596,7 +596,7 @@ const nrm=x=>String(x??"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const agoIso=iso=>{const t=new Date(iso).getTime();if(!isFinite(t))return"";const m=Math.max(1,(Date.now()-t)/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
 const agoMs=ts=>{const t=safeInt(ts);if(!t)return"";const m=Math.max(1,(Date.now()-t)/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
 const loading=()=>{app.innerHTML='<div class="msg"><span class="spinner"></span>Loading…</div>'};
-const fail=e=>{console.error(e);app.innerHTML=`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load right now</h3><p>Check your connection and try again.</p><button class="btn primary" id="retry" type="button">${IC.refresh}Retry</button></div>`;const b=$("#retry");if(b)b.onclick=()=>route()};
+const fail=e=>{console.error(e);const m=String(e&&e.message||""),busy=/429|rate.?limit|too many requests/i.test(m);app.innerHTML=`<div class="empty"><div class="orb">${IC.alert}</div><h3>${busy?"AniList is busy right now":"Couldn't load right now"}</h3><p>${busy?"The manga database is rate-limiting requests. Wait a few seconds, then retry.":"Check your connection and try again."}</p><button class="btn primary" id="retry" type="button">${IC.refresh}Retry</button></div>`;const b=$("#retry");if(b)b.onclick=()=>route()};
 const cardMeta={};
 function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
   const sid=safeId(id);if(!sid)return"";
@@ -693,12 +693,26 @@ const groupName=c=>{const r=(c&&Array.isArray(c.relationships)?c.relationships:[
 const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
 const LANGS=[["","All"],["JP","Manga"],["KR","Manhwa"],["CN","Manhua"]];
 const info={};
+let alCooldown=0;
+const alWait=ms=>new Promise(r=>setTimeout(r,ms));
 const al=async(q,v,n=0)=>{
+  const pause=alCooldown-Date.now();
+  if(pause>0)await alWait(pause);
   const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:q,variables:v}),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
-  if(r.status>=500&&n<2){await new Promise(x=>setTimeout(x,1500*(n+1)));return al(q,v,n+1)}
+  const slowDown=async(ms,n)=>{alCooldown=Math.max(alCooldown,Date.now()+ms);await alWait(ms);return al(q,v,n+1)};
+  if(r.status===429&&n<4){
+    const ra=parseInt(r.headers.get("Retry-After")||"",10);
+    return slowDown(Math.max(800,Number.isFinite(ra)&&ra>0?Math.min(8000,ra*1000+250):1200*(n+1)),n);
+  }
+  if(r.status>=500&&n<2){await alWait(1500*(n+1));return al(q,v,n+1)}
+  if(r.status===429)throw new Error("AniList is rate-limiting requests right now. Wait a few seconds and try again.");
   if(!r.ok)throw new Error("AniList returned "+r.status);
   const j=await r.json();
-  if(j&&j.errors&&j.errors.length)throw new Error(safeText(j.errors[0]&&j.errors[0].message||"AniList error",120));
+  if(j&&j.errors&&j.errors.length){
+    const e0=j.errors[0]||{},msg=safeText(e0.message||"AniList error",120);
+    if((e0.status===429||/too many requests|rate.?limit/i.test(msg))&&n<4)return slowDown(1200*(n+1),n);
+    throw new Error(msg);
+  }
   return j.data;
 };
 const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`;
