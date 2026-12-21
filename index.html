@@ -167,7 +167,7 @@ dialog.settings-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:
 }
 
 /* ---------- Page frame ---------- */
-main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14px 96px}
+main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14px 30px}
 .section{margin-top:30px;padding-top:0}
 .section:first-child{margin-top:6px}
 .sechead{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin-bottom:16px}
@@ -185,7 +185,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .link svg{width:15px;height:15px}
 .pagehead{margin:8px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .page-title{font:800 clamp(30px,5vw,44px)/1.05 var(--display);letter-spacing:-.02em}
-@media(min-width:600px){main{padding:22px 20px 100px}}
+@media(min-width:600px){main{padding:22px 20px 36px}}
 
 /* ---------- Rails & grid ---------- */
 .rail{display:flex;gap:13px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:manipulation;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--acc) transparent;padding:6px 8px 10px;margin:-6px -8px 0}
@@ -409,6 +409,36 @@ dialog#rd::backdrop{background:#050504}
 .srcmeta{color:var(--mute);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
 .smsg{color:var(--mute);font-size:13px;padding:4px 0}
 
+/* ---------- Info dialog ---------- */
+dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px}
+.info-body{color:var(--mute);font-size:14px;line-height:1.6}
+.info-body h4{margin:16px 0 5px;font:700 13px/1.3 var(--body);color:var(--ink)}
+.info-body h4:first-child{margin-top:0}
+.info-body p{margin:0 0 10px;color:var(--mute);line-height:1.6}
+.info-body a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.info-body strong{color:var(--ink)}
+.info-body .muted{margin:14px 0 0;font-size:12px;color:var(--mute2)}
+@media(max-width:520px){dialog.info-panel{padding:18px 14px}}
+
+/* ---------- Site footer ---------- */
+.sitefoot{position:relative;z-index:1;margin-top:24px;border-top:1px solid var(--line);background:linear-gradient(180deg,transparent,var(--paper) 260px);padding:34px 14px calc(30px + env(safe-area-inset-bottom))}
+.footwrap{max-width:1200px;margin:0 auto}
+.footbrand{display:inline-flex;align-items:center;border-radius:10px;margin-bottom:14px}
+.footbrand img{display:block;height:34px;width:auto;filter:drop-shadow(0 6px 12px rgba(0,0,0,.28))}
+.foottag{max-width:46ch;margin:0 0 26px;color:var(--mute);font-size:14px;line-height:1.6}
+.footcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px}
+.footcol{min-width:0}
+.foot-h{margin:0 0 12px;color:var(--mute2);font:700 11px/1 var(--body);letter-spacing:.12em;text-transform:uppercase}
+.footlist{list-style:none;margin:0;padding:0;display:grid;gap:11px;justify-items:start}
+.footlink{appearance:none;-webkit-appearance:none;display:inline-block;border:0;background:none;padding:0;margin:0;color:var(--ink);font:600 14px/1.35 var(--body);text-align:left;opacity:.9;transition:color .15s,opacity .15s}
+.footlink:hover,.footlink:focus-visible{color:var(--acc);opacity:1}
+.footlink:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+.footbottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:30px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute2);font-size:12px;line-height:1.5}
+@media(min-width:720px){
+  .sitefoot{padding:42px 20px calc(34px + env(safe-area-inset-bottom))}
+  .footcols{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 32px}
+}
+
 @media(max-width:640px){
   .hwrap{padding:8px 10px}
   .hrow{gap:6px;min-height:42px}
@@ -557,7 +587,52 @@ dialog#rd::backdrop{background:#050504}
     </section>
   </div>
 </dialog>
+<dialog id="infoModal" class="panel info-panel" closedby="any" aria-labelledby="infoTitle">
+  <div class="set-head">
+    <h3 id="infoTitle">Info</h3>
+    <button id="infoClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div id="infoBody" class="info-body"></div>
+</dialog>
 <main id="app"></main>
+<footer id="siteFooter" class="sitefoot" aria-label="Site footer">
+  <div class="footwrap">
+    <a class="footbrand" href="#/" data-home aria-label="ItzMangaLoL home">
+      <img src="assets/logos/itzmangalol-logo.svg" alt="ItzMangaLoL" width="1328" height="343" loading="lazy" decoding="async">
+    </a>
+    <p class="foottag">Manga, manhwa and manhua made simple — a clean reader with the latest chapter updates, always current.</p>
+    <div class="footcols">
+      <div class="footcol">
+        <h4 class="foot-h">Discover</h4>
+        <ul class="footlist">
+          <li><a class="footlink" href="#/browse/manhwa">Trending Manhwa</a></li>
+          <li><a class="footlink" href="#/browse/manga">Trending Manga</a></li>
+          <li><a class="footlink" href="#/browse/all">Browse all</a></li>
+        </ul>
+      </div>
+      <div class="footcol">
+        <h4 class="foot-h">Community</h4>
+        <ul class="footlist">
+          <li><a class="footlink" href="https://github.com/Schiwi27790/ItzMangaLoL/issues/new?title=Series%20request%3A%20&amp;body=Series%20title%3A%0AMangaDex%20link%20(if%20any)%3A%0A" target="_blank" rel="noopener noreferrer">Request a series</a></li>
+          <li><button class="footlink" type="button" data-info="help">How it works</button></li>
+        </ul>
+      </div>
+      <div class="footcol">
+        <h4 class="foot-h">ItzMangaLoL</h4>
+        <ul class="footlist">
+          <li><a class="footlink" href="https://github.com/Schiwi27790/ItzMangaLoL/issues/new?title=Feedback%20for%20ItzMangaLoL&amp;body=" target="_blank" rel="noopener noreferrer">Contact Us</a></li>
+          <li><button class="footlink" type="button" data-install>Install app</button></li>
+          <li><button class="footlink" type="button" data-info="credits">Credits</button></li>
+          <li><button class="footlink" type="button" data-info="privacy">Privacy Policy</button></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footbottom">
+      <span>© 2026 ItzMangaLoL</span>
+      <span>Series data by AniList · Chapters by MangaDex</span>
+    </div>
+  </div>
+</footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <dialog id="rd" aria-label="Reader">
   <div class="rprog" aria-hidden="true"><span id="rprogFill"></span></div>
@@ -1071,6 +1146,12 @@ const alCard=m=>{
   return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
 };
 let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0};
+const BROWSE_VIEWS={
+  manhwa:{lang:"KR",sort:"TRENDING_DESC",title:"Trending Manhwa – ItzMangaLoL"},
+  manga:{lang:"JP",sort:"TRENDING_DESC",title:"Trending Manga – ItzMangaLoL"},
+  all:{lang:"",sort:"LATEST",title:"Browse all – ItzMangaLoL"}
+};
+const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhwa|manga|all)(?:\/|$)/);return m?BROWSE_VIEWS[m[1]]:null};
 const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{large}status countryOfOrigin format genres}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
@@ -1196,7 +1277,8 @@ function updList(){
 function updRow(){
   const el=$("#upd");if(!el)return;
   const l=updList();
-  document.title=(l.length?"("+l.length+") ":"")+"ItzMangaLoL – Read manga & manhwa";
+  const bv=curBrowse();
+  document.title=(l.length?"("+l.length+") ":"")+(bv?bv.title:"ItzMangaLoL – Read manga & manhwa");
   const cards=l.map(({id,u})=>{
     const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
@@ -1933,9 +2015,15 @@ function route(){
     if(mid){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";series(mid);return}
     location.hash="#/";return;
   }
+  let homeTitle="ItzMangaLoL – Read manga & manhwa";
+  if(p[1]==="browse"){
+    const v=curBrowse();if(!v){location.hash="#/";return}
+    filt={genre:"",sort:v.sort,lang:v.lang,status:""};homeTitle=v.title;
+    $("#q").value="";syncClear();header.classList.remove("searching");
+  }
   if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – ItzMangaLoL";window.scrollTo(0,0);shelf("fav");return}
   if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – ItzMangaLoL";window.scrollTo(0,0);shelf("hist");return}
-  view="home";setNav("L");document.title="ItzMangaLoL – Read manga & manhwa";
+  view="home";setNav("L");document.title=homeTitle;
   if($("#q").value.trim())header.classList.add("searching");else header.classList.remove("searching");
   window.scrollTo(0,0);home();
 }
@@ -2112,6 +2200,89 @@ app.addEventListener("click",e=>{
   if(view==="fav"){shelf("fav");return}
   if(view==="home"&&!browse.q){updRow()}
 });
+// ---- Footer info dialogs, PWA install ----
+const infoModal=$("#infoModal");
+const INFO={
+  help:{title:"How it works",html:`<h4>Finding series</h4>
+<p>Explore shows English chapter updates from MangaDex by default. You can also filter by genre, origin, status, or switch to AniList popularity and trending lists. Search works across both sources.</p>
+<h4>Reading</h4>
+<p>Open a series and pick a chapter. Scroll mode reads continuously; paged mode flips one page at a time. Tap the reader to show controls, and change the default in Settings.</p>
+<h4>Where chapters come from</h4>
+<p>Series info and covers come from AniList. English chapters and images come from MangaDex. Chapters that are only on an official publisher's site appear as official-link buttons instead of opening in the reader.</p>
+<h4>Library &amp; updates</h4>
+<p>Sign in with Google to save series and keep your reading history synced to your account. While signed in, new chapters for saved series are checked automatically in the background about every 15 minutes.</p>
+<p class="muted">ItzMangaLoL doesn't host or upload any manga files. It is a reader front-end for public APIs.</p>`},
+  credits:{title:"Credits",html:`<p>ItzMangaLoL is a fan-made manga, manhwa and manhua reader. Thanks to the services that make it possible:</p>
+<h4>AniList</h4>
+<p>Series metadata, covers, search, and popularity/trending rankings. <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">anilist.co</a></p>
+<h4>MangaDex</h4>
+<p>English chapter feeds and page images, accessed through our proxy. <a href="https://mangadex.org" target="_blank" rel="noopener noreferrer">mangadex.org</a></p>
+<h4>Google Identity Services</h4>
+<p>Optional Google sign-in for personal libraries and sync.</p>
+<h4>Cloudflare &amp; GitHub</h4>
+<p>Hosting on Cloudflare Workers + D1 and GitHub Pages.</p>
+<p class="muted">Not affiliated with AniList, MangaDex, or any publisher. All titles and artwork belong to their respective owners.</p>`},
+  privacy:{title:"Privacy Policy",html:`<h4>Overview</h4>
+<p>ItzMangaLoL is a manga reader with optional Google sign-in. This policy explains what is stored and where.</p>
+<h4>On your device</h4>
+<p>Settings, cached API responses, and local library data are stored in your browser's local storage. You can erase them by clearing this site's data in your browser.</p>
+<h4>With Google sign-in</h4>
+<p>We receive your basic Google profile (name, email, and avatar) and use it to create your account. Your saved series, reading history, and MangaDex matches are stored in our Cloudflare D1 database so they can sync across devices. The session token is kept in your browser's local storage.</p>
+<h4>Third-party requests</h4>
+<p>To load pages, your browser contacts AniList, our MangaDex proxy, and Google (for sign-in). Those services may log standard technical information such as your IP address under their own policies.</p>
+<h4>What we don't do</h4>
+<p>No ads, analytics, or third-party trackers. We don't sell or share your personal information.</p>
+<h4>Your choices</h4>
+<p>Log out from the Account dialog to end your session on this device. Use Clear history or Clear library in Settings to erase synced library data. For questions or takedown requests, use Contact Us in the footer.</p>
+<p class="muted">Last updated: December 21, 2026</p>`},
+  install:{title:"Install ItzMangaLoL",html:`<h4>Android — Chrome</h4>
+<p>Open the browser menu (⋮) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+<h4>iPhone / iPad — Safari</h4>
+<p>Tap the <strong>Share</strong> button, then choose <strong>Add to Home Screen</strong>.</p>
+<h4>Desktop — Chrome or Edge</h4>
+<p>Click the install icon in the address bar, or open the browser menu and choose <strong>Install ItzMangaLoL</strong>.</p>
+<p class="muted">If your browser doesn't show these options, you can keep using ItzMangaLoL in the browser.</p>`},
+};
+function openInfo(kind){
+  const it=INFO[kind];if(!it||!infoModal)return;
+  const t=$("#infoTitle"),b=$("#infoBody");
+  if(t)t.textContent=it.title;if(b)b.innerHTML=it.html;
+  if(typeof infoModal.showModal==="function"){if(!infoModal.open)infoModal.showModal()}else infoModal.setAttribute("open","");
+}
+function closeInfo(){
+  if(!infoModal)return;
+  if(typeof infoModal.close==="function"&&infoModal.open)infoModal.close();else infoModal.removeAttribute("open");
+}
+const infoClose=$("#infoClose");if(infoClose)infoClose.onclick=closeInfo;
+if(infoModal)infoModal.addEventListener("click",e=>{
+  if(e.target!==infoModal)return;
+  const r=infoModal.getBoundingClientRect();
+  if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
+  closeInfo();
+});
+document.querySelectorAll("[data-info]").forEach(b=>{b.onclick=()=>openInfo(b.dataset.info)});
+document.querySelectorAll("[data-home]").forEach(a=>{a.addEventListener("click",e=>{e.preventDefault();$("#nL").click()})});
+
+let installEvt=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
+async function startInstall(){
+  if(isStandalone()){toast("ItzMangaLoL is already installed");return}
+  const evt=installEvt;
+  if(!evt){openInfo("install");return}
+  installEvt=null;
+  try{
+    const p=typeof evt.prompt==="function"?evt.prompt():null;
+    const choice=evt.userChoice||p;
+    const out=choice&&typeof choice.then==="function"?await choice:null;
+    if(out&&out.outcome==="accepted")toast("Installing ItzMangaLoL…");
+  }catch(e){toast("Couldn't open install prompt");openInfo("install")}
+}
+document.querySelectorAll("[data-install]").forEach(b=>{b.onclick=startInstall});
+try{
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
+}catch(e){}
+
 // ---- Google auth (login/register) ----
 function decodeJwtPayload(token){
   try{
@@ -2314,7 +2485,7 @@ const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) return;
   closeAuth();
 });
-addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings()}});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings();closeInfo()}});
 loadUser();
 storeKey=storeKeyFor(gUser);
 loadState();

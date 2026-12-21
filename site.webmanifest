@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "ItzMangaLoL",
   "short_name": "ItzMangaLoL",
   "description": "Read manga, manhwa, and manhua online. Discover hot updates, popular titles, and keep your own personal library.",
@@ -13,6 +14,24 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "assets/logos/iml-mark-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logos/iml-mark-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/logos/iml-mark-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "assets/logos/iml-mark-180.png",
