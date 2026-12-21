@@ -1084,15 +1084,13 @@ function mdLatestSlice(off){
 }
 async function latestUpdates(existing){
   const out=[],seen=new Set(existing||[]);
-  let more=true;
+  let off=safeNum(browse.latestOff),more=off<LATEST_MAX_OFFSET;
   for(let n=0;n<3&&out.length<LATEST_PAGE_SIZE&&more;n++){
-    const off=safeNum(browse.latestOff);
     if(off>=LATEST_MAX_OFFSET){more=false;break}
     const r=await mdLatestSlice(off);
     const rows=Array.isArray(r&&r.data)?r.data:[];
-    browse.latestOff=off+LATEST_SLICE;
     if(rows.length<LATEST_SLICE)more=false;
-    const cands=[];
+    const cands=[],hints=[];
     for(const ch of rows){
       const a=(ch&&ch.attributes)||{};
       if(a.externalUrl||a.isUnavailable===true)continue;
@@ -1100,23 +1098,26 @@ async function latestUpdates(existing){
       const mid=safeId(mg&&mg.id),links=((mg&&mg.attributes)||{}).links||{};
       const al=safeAl(links.al);
       if(!mid||!al||seen.has(al))continue;
-      seen.add(al);mdHint[al]=mid;
+      seen.add(al);hints.push([al,mid]);
       cands.push({id:al,ch:safeText(a.chapter??"",20).trim(),at:safeText(a.readableAt||"",40)});
+      if(cands.length>=50)break;
     }
-    const batch=cands.slice(0,50);
-    if(!batch.length)continue;
-    const ids=batch.map(c=>c.id);
-    const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
-    const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
-    for(const c of batch){
-      if(out.length>=LATEST_PAGE_SIZE)break;
-      const m=by[c.id];
-      if(!m||m.format==="NOVEL")continue;
-      if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
-      if(filt.lang&&m.countryOfOrigin!==filt.lang)continue;
-      if(filt.status&&m.status!==filt.status)continue;
-      out.push({...m,__upd:{ch:c.ch,at:c.at}});
+    if(cands.length){
+      const ids=cands.map(c=>c.id);
+      const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
+      const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
+      for(const c of cands){
+        if(out.length>=LATEST_PAGE_SIZE)break;
+        const m=by[c.id];
+        if(!m||m.format==="NOVEL")continue;
+        if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
+        if(filt.lang&&m.countryOfOrigin!==filt.lang)continue;
+        if(filt.status&&m.status!==filt.status)continue;
+        out.push({...m,__upd:{ch:c.ch,at:c.at}});
+      }
     }
+    for(const [al,mid] of hints)mdHint[al]=mid;
+    off+=LATEST_SLICE;browse.latestOff=off;
   }
   if(browse.latestOff>=LATEST_MAX_OFFSET)more=false;
   return {items:out,more};
@@ -1387,10 +1388,12 @@ async function home(reset=true){
   try{
     const hotP = (reset && !browse.q) ? loadHot() : Promise.resolve();
     const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
-    let media,hasMore;
+    let media=[],hasMore=false,latestErr=null;
     if(!browse.q&&filt.sort==="LATEST"){
-      const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
-      media=r.items;hasMore=r.more;
+      try{
+        const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
+        media=r.items;hasMore=r.more;
+      }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else{
       const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
       if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
@@ -1422,7 +1425,7 @@ async function home(reset=true){
           <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["LATEST","Latest updates"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           ${(filt.genre||filt.lang||filt.status)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
         </div>
-        ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`}
+        ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
     app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{filt.lang=b.dataset.lang;home()});
@@ -1440,6 +1443,7 @@ async function home(reset=true){
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
+    const xr=$("#exploreRetry");if(xr)xr.onclick=()=>home();
     if(!browse.q){updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
   }catch(e){fail(e)}
