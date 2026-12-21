@@ -131,6 +131,23 @@ header.searching .searchbar{display:flex}
 .footsupport span{display:block;margin-top:3px;color:var(--mute);font-size:13px;line-height:1.5}
 @media(max-width:520px){.set-row .bmc-btn{flex:1 1 auto}}
 
+/* ---------- Request a manga (floating button + form) ---------- */
+.reqfab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid color-mix(in srgb,var(--acc) 65%,#000);border-radius:999px;background:var(--acc);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s,background .15s}
+.reqfab:hover{background:var(--acc2);transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42)}
+.reqfab:active{transform:translateY(0)}
+.reqfab svg{width:26px;height:26px}
+dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
+.req-lead{color:var(--mute);font-size:14px;line-height:1.6;margin:0 0 16px}
+.req-field{display:block;margin-bottom:14px}
+.req-field > span{display:block;margin-bottom:6px;font:700 11px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.req-field input,.req-field textarea{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid var(--line2);border-radius:12px;background:var(--paper2);color:var(--ink);font:500 14px/1.4 var(--body);outline:none;transition:border-color .14s,box-shadow .14s}
+.req-field input:focus,.req-field textarea:focus{border-color:color-mix(in srgb,var(--acc) 50%,var(--line2));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 12%,transparent)}
+.req-field input::placeholder,.req-field textarea::placeholder{color:var(--mute2)}
+.req-field textarea{resize:vertical;min-height:76px}
+.req-actions{margin-top:4px}
+.req-note{margin:14px 0 0}
+@media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
+
 /* ---------- Dialog ---------- */
 dialog.panel{position:fixed;inset:0;margin:auto;max-width:min(calc(100% - 32px),430px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;color:var(--ink);width:min(100%,430px);background:var(--paper);border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 dialog.panel::backdrop{background:rgba(8,9,10,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -633,6 +650,23 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   <div id="infoBody" class="info-body"></div>
 </dialog>
 <main id="app"></main>
+<dialog id="requestModal" class="panel req-panel" closedby="any" aria-labelledby="reqTitle">
+  <div class="set-head">
+    <h3 id="reqTitle">Request a manga</h3>
+    <button id="reqClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <p class="req-lead">Manga not showing here? Not added yet? Send the details and we'll add it.</p>
+  <div class="req-form">
+    <label class="req-field"><span>Name</span><input id="reqName" type="text" maxlength="120" placeholder="Series / manga name" autocomplete="off"></label>
+    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" maxlength="60" placeholder="How many chapters / latest chapter" autocomplete="off"></label>
+    <label class="req-field"><span>Link or notes (optional)</span><textarea id="reqNotes" rows="3" maxlength="400" placeholder="A link, or anything else that helps"></textarea></label>
+  </div>
+  <div class="row req-actions">
+    <button id="reqSend" class="btn primary" type="button">Send request</button>
+    <button id="reqCancel" class="btn ghost" type="button">Cancel</button>
+  </div>
+  <p class="muted req-note">Requests go straight to the ItzMangaLoL admin. We'll add what we can.</p>
+</dialog>
 <footer id="siteFooter" class="sitefoot" aria-label="Site footer">
   <div class="footwrap">
     <a class="footbrand" href="#/" data-home aria-label="ItzMangaLoL home">
@@ -679,6 +713,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   </div>
 </footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<button id="reqFab" class="reqfab" type="button" aria-haspopup="dialog" aria-controls="requestModal" aria-label="Request a manga" title="Request a manga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/></svg></button>
 <dialog id="rd" aria-label="Reader">
   <div class="rprog" aria-hidden="true"><span id="rprogFill"></span></div>
   <div class="rt">
@@ -2273,11 +2308,13 @@ async function czSeries(slug){
 const rdEl=$("#rd");let ht;
 const openReader=()=>{
   rdEl.classList.add("show");rdEl.classList.remove("hid");
+  const fab=document.getElementById("reqFab");if(fab)fab.style.display="none";
   if(typeof rdEl.showModal==="function"){if(!rdEl.open)rdEl.showModal();}
   else rdEl.setAttribute("open","");
 };
 const closeReader=()=>{
   rdEl.classList.remove("show");rdEl.classList.add("hid");
+  const fab=document.getElementById("reqFab");if(fab)fab.style.display="";
   if(typeof rdEl.close==="function"&&rdEl.open)rdEl.close();
   else rdEl.removeAttribute("open");
 };
@@ -2811,6 +2848,51 @@ async function startInstall(){
   }catch(e){toast("Couldn't open install prompt");openInfo("install")}
 }
 document.querySelectorAll("[data-install]").forEach(b=>{b.onclick=startInstall});
+
+// ---- Request a manga (floating button) ----
+const ADMIN_EMAIL="itzmangalol.official@gmail.com";
+const requestModal=$("#requestModal");
+function openRequest(){
+  if(!requestModal||requestModal.open)return;
+  if(typeof requestModal.showModal==="function")requestModal.showModal();else requestModal.setAttribute("open","");
+  const n=$("#reqName");if(n)setTimeout(()=>{try{n.focus()}catch(e){}},60);
+}
+function closeRequest(){
+  if(!requestModal)return;
+  if(typeof requestModal.close==="function"&&requestModal.open)requestModal.close();else requestModal.removeAttribute("open");
+}
+const reqFab=$("#reqFab");if(reqFab)reqFab.onclick=openRequest;
+const reqCloseBtn=$("#reqClose");if(reqCloseBtn)reqCloseBtn.onclick=closeRequest;
+const reqCancelBtn=$("#reqCancel");if(reqCancelBtn)reqCancelBtn.onclick=closeRequest;
+if(requestModal)requestModal.addEventListener("click",e=>{
+  if(e.target!==requestModal)return;
+  const r=requestModal.getBoundingClientRect();
+  if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
+  closeRequest();
+});
+function sendRequest(){
+  const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
+  const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
+  if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
+  const chapters=((chEl&&chEl.value)||"").trim().slice(0,60);
+  const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
+  const subject="Series request: "+name;
+  let body="Series name: "+name+"\n";
+  if(chapters)body+="Chapters: "+chapters+"\n";
+  if(notes)body+="Notes / link: "+notes+"\n";
+  body+="\nSent from ItzMangaLoL (itzmangalol.online)";
+  closeRequest();
+  if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
+  try{
+    const a=document.createElement("a");
+    a.href="mailto:"+ADMIN_EMAIL+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+    a.style.display="none";
+    document.body.appendChild(a);a.click();a.remove();
+    toast("Opening your email app to send the request");
+  }catch(e){toast("Couldn't open your email app")}
+}
+const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
+
 try{
   if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
 }catch(e){}
