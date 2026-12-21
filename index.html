@@ -85,11 +85,13 @@ html.intro .brand{opacity:0}
 
 /* ---------- Masthead ---------- */
 header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(120%) blur(14px);-webkit-backdrop-filter:saturate(120%) blur(14px);border-bottom:1px solid var(--line)}
-.hwrap{max-width:1200px;margin:0 auto;padding:10px 14px}
-.hrow{display:flex;align-items:center;gap:10px;min-height:46px;min-width:0}
-.brand{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0;transition:opacity .18s ease}
-.brand-tile{display:none;width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
-.brand-logo{display:block;height:38px;width:auto;max-width:100%;filter:drop-shadow(0 6px 12px rgba(0,0,0,.28))}
+.hwrap{max-width:1200px;margin:0 auto;padding:8px 10px}
+.hrow{display:flex;align-items:center;gap:8px;min-height:40px;min-width:0}
+.brand{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0;transition:transform .16s ease,box-shadow .16s ease}
+.brand-tile{display:block;width:32px;height:32px;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));transition:transform .12s ease}
+.brand-tile:hover{transform:scale(1.05)}
+.brand-logo{display:block;height:32px;width:auto;max-width:100%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));transition:transform .12s ease}
+.brand-logo:hover{transform:scale(1.02)}
 .hnav{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0;flex-wrap:nowrap}
 .iconbtn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mute);transition:background .16s,color .16s,border-color .16s,transform .12s}
 .iconbtn:hover{background:var(--paper);color:var(--ink);border-color:var(--line)}
@@ -538,7 +540,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 
 @media(max-width:640px){
   .hwrap{padding:8px 10px}
-  .hrow{gap:6px;min-height:42px}
+  .hrow{gap:6px;min-height:40px}
   .brand{gap:0}
   .brand-logo{display:none}
   .brand-tile{display:block}
@@ -553,11 +555,11 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 }
 @media(max-width:380px){
   .hwrap{padding:8px 8px}
-  .hrow{gap:4px;min-height:38px}
+  .hrow{gap:4px;min-height:36px}
   .hnav{gap:3px}
   .iconbtn{width:34px;height:34px}
   .iconbtn svg{width:18px;height:18px}
-  .brand-tile{width:34px;height:34px;filter:drop-shadow(0 5px 10px rgba(0,0,0,.35))}
+  .brand-tile{width:32px;height:32px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
   #authBtn{min-width:34px;max-width:60px;padding:0 6px}
   #authBtn .av{width:18px;height:18px}
 }
