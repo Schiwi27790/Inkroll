@@ -241,7 +241,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .link:hover{color:var(--ink);background:var(--line)}
 .link svg{width:15px;height:15px}
 .pagehead{margin:8px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.page-title{font:800 clamp(30px,5vw,44px)/1.05 var(--display);letter-spacing:-.02em}
+.page-title{font:800 clamp(24px,4.5vw,36px)/1.05 var(--display);letter-spacing:-.02em}
 @media(min-width:600px){main{padding:22px 20px 36px}}
 
 /* ---------- Rails & grid ---------- */
@@ -1885,21 +1885,10 @@ async function home(reset=true){
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div>
           <div class="sechd-r"><button class="btn ghost randbtn" id="rand" type="button">${IC.dice}Random</button></div>
         </div>
-        <div class="filters">
-          <div class="origins" role="group" aria-label="Origin">${chips}</div>
-          <div class="fld"><select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          <div class="fld"><select id="ft" aria-label="Status">${opt([["","Any status"],["RELEASING","Publishing"],["FINISHED","Finished"],["HIATUS","On hiatus"],["NOT_YET_RELEASED","Coming soon"],["CANCELLED","Cancelled"]],filt.status)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["LATEST","Latest updates"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          ${(filt.genre||filt.lang||filt.status||st.originFilter)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
-        </div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
     app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
-    $("#fg").onchange=e=>{filt.genre=e.target.value;home()};
-    $("#ft").onchange=e=>{filt.status=e.target.value;home()};
-    $("#fs").onchange=e=>{filt.sort=e.target.value;home()};
-    const fr=$("#freset");if(fr)fr.onclick=()=>{filt.genre="";filt.lang="";filt.status="";st.originFilter="";save();if(curBrowse())location.hash="#/";else home()};
     const rb=$("#rand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
       try{
