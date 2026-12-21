@@ -1960,6 +1960,7 @@ async function series(id){
       czM&&czM.id?getCzFeed(czM.id).catch(()=>[]):Promise.resolve([])
     ]);
     const src=pickSrcForSeries(mdFeed,czFeed,storedSrc(id));
+    if(!storedSrc(id)&&src==="cz"&&czFeed.length){st.src=st.src||{};st.src[id]="cz";save()}
     const feed=src==="cz"?czFeed:mdFeed;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
