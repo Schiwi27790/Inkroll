@@ -316,7 +316,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .more{padding:13px 24px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 6px 16px var(--shadow);font:700 14px/1 var(--body);transition:transform .12s,box-shadow .12s,background .14s}
 .more:hover{background:var(--paper2);transform:translateY(-1px)}
 .more:active{transform:translateY(0)}
-.randbtn{padding:10px 14px;font-size:12px;box-shadow:none}
+/* .randbtn removed - Random button moved to Settings page */
 .freset{align-self:center;padding:10px 8px}
 
 /* ---------- Buttons ---------- */
@@ -646,6 +646,11 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </section>
     <section class="set-section">
+      <h4>Discover</h4>
+      <div class="set-row">
+        <div><strong>Random manga</strong><small>Pick a random series to read.</small></div>
+        <button class="btn ghost" id="setRand" type="button" style="width:100%">${IC.dice} Random</button>
+      </div>
       <h4>Reader</h4>
       <div class="set-row">
         <div><strong>Reading mode</strong><small>Default layout when a chapter opens.</small></div>
@@ -768,7 +773,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-a</span>
+      <span>© 2026 ItzMangaLoL v2026-12-21-b</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -1884,14 +1889,12 @@ async function home(reset=true){
       ${browse.q?"":recHTML()}
       ${browse.q?"":railHTML("hist",histIds)}
       <section class="section" data-explore>
-        <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div>
-          <div class="sechd-r"><button class="btn ghost randbtn" id="rand" type="button">${IC.dice}Random</button></div>
-        </div>
+        <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div></div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
     app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
-    const rb=$("#rand");if(rb)rb.onclick=async()=>{
+    const rb=$("#setRand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
       try{
         const r=await al(`query($p:Int){Page(page:$p,perPage:1){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){id}}}`,{p:1+Math.floor(Math.random()*40)});
@@ -1901,7 +1904,6 @@ async function home(reset=true){
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
-    const xr=$("#exploreRetry");if(xr)xr.onclick=()=>home();
     if(!browse.q){updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
     if(browse.q)czSearchSection(browse.q);
