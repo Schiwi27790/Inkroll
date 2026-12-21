@@ -1,20 +1,29 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com https://*.workers.dev; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com https://*.workers.dev; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0e0e0d">
+<meta name="theme-color" content="#111315">
 <meta name="description" content="ItzMangaLoL - Read manga, manhwa, and manhua online. Discover hot updates, popular titles, and save your personal library.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://itzmangalol.jaysw020.workers.dev/">
+<link rel="icon" type="image/svg+xml" href="assets/logos/iml-mark.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logos/iml-mark-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/logos/iml-mark-180.png">
+<link rel="manifest" href="site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ItzMangaLoL">
 <meta property="og:title" content="ItzMangaLoL – Read manga &amp; manhwa">
 <meta property="og:description" content="Read manga, manhwa, and manhua online. Discover hot updates, popular titles, and keep your own personal library.">
 <meta property="og:url" content="https://itzmangalol.jaysw020.workers.dev/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://itzmangalol.jaysw020.workers.dev/assets/logos/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ItzMangaLoL logo">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ItzMangaLoL – Read manga &amp; manhwa">
 <meta name="twitter:description" content="Read manga, manhwa, and manhua online. Discover hot updates, popular titles, and keep your own personal library.">
+<meta name="twitter:image" content="https://itzmangalol.jaysw020.workers.dev/assets/logos/og-card.png">
 <title>ItzMangaLoL – Read manga & manhwa</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -58,10 +67,8 @@ header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);bac
 .hwrap{max-width:1200px;margin:0 auto;padding:10px 14px}
 .hrow{display:flex;align-items:center;gap:10px;min-height:46px;min-width:0}
 .brand{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0}
-.brand-tile{width:38px;height:38px;display:grid;place-items:center;flex-shrink:0;background:linear-gradient(180deg,var(--acc2),var(--acc));color:#fff;border:1px solid color-mix(in srgb,var(--acc) 55%,#000 10%);box-shadow:0 8px 18px color-mix(in srgb,var(--acc) 28%,transparent);border-radius:12px}
-.brand-tile svg{display:none}
-.brand-mark{font:900 12px/1 var(--display);letter-spacing:.02em}
-.brand-name{font:800 20px/1 var(--display);letter-spacing:-.01em;white-space:nowrap;padding-top:1px}
+.brand-tile{display:none;width:38px;height:38px;flex-shrink:0;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))}
+.brand-logo{display:block;height:38px;width:auto;max-width:100%;filter:drop-shadow(0 6px 12px rgba(0,0,0,.28))}
 .hnav{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0;flex-wrap:nowrap}
 .iconbtn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mute);transition:background .16s,color .16s,border-color .16s,transform .12s}
 .iconbtn:hover{background:var(--paper);color:var(--ink);border-color:var(--line)}
@@ -352,7 +359,8 @@ dialog#rd::backdrop{background:#050504}
   .hwrap{padding:8px 10px}
   .hrow{gap:6px;min-height:42px}
   .brand{gap:0}
-  .brand-name{display:none}
+  .brand-logo{display:none}
+  .brand-tile{display:block}
   .hnav{gap:4px}
   .iconbtn{width:36px;height:36px}
   .iconbtn svg{width:19px;height:19px}
@@ -368,7 +376,7 @@ dialog#rd::backdrop{background:#050504}
   .hnav{gap:3px}
   .iconbtn{width:34px;height:34px}
   .iconbtn svg{width:18px;height:18px}
-  .brand-tile{width:34px;height:34px;box-shadow:0 6px 14px color-mix(in srgb,var(--acc) 24%,transparent)}
+  .brand-tile{width:34px;height:34px;filter:drop-shadow(0 5px 10px rgba(0,0,0,.35))}
   #authBtn{min-width:34px;max-width:60px;padding:0 6px}
   #authBtn .av{width:18px;height:18px}
 }
@@ -378,8 +386,8 @@ dialog#rd::backdrop{background:#050504}
   <div class="hwrap">
     <div class="hrow">
       <div class="brand" id="home" role="button" tabindex="0" aria-label="ItzMangaLoL home">
-        <span class="brand-tile" aria-hidden="true"><span class="brand-mark">IML</span></span>
-        <span class="brand-name">ItzMangaLoL</span>
+        <img class="brand-tile" src="assets/logos/iml-mark.svg" alt="" width="120" height="120" aria-hidden="true" decoding="async">
+        <img class="brand-logo" src="assets/logos/itzmangalol-logo.svg" alt="ItzMangaLoL" width="1328" height="343" decoding="async">
       </div>
       <nav class="hnav" aria-label="Primary">
         <button id="sq" class="iconbtn" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></button>
@@ -1705,7 +1713,7 @@ $("#q").addEventListener("keydown",e=>{
 const syncThemeBtn=()=>{
   const b=$("#th"),dark=(document.documentElement.dataset.theme||"dark")==="dark",l=dark?"Switch to light theme":"Switch to dark theme";
   b.setAttribute("aria-label",l);b.title=l;
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#0e0e0d":"#efebe2";
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#111315":"#f6f4ef";
 };
 $("#th").onclick=()=>{const d=document.documentElement,is=(d.dataset.theme||"dark")==="dark";st.theme=is?"light":"dark";d.dataset.theme=st.theme;save();syncThemeBtn()};
 document.addEventListener("error",e=>{const t=e.target;if(t&&t.tagName==="IMG"&&t.closest&&t.closest(".poster,.hero-cover,.hero-bg"))t.style.display="none"},true);
