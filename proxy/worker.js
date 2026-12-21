@@ -1,4 +1,4 @@
-// MangaDex API + image proxy for ItzMangaLoL.
+// Chapter API + image proxy for ItzMangaLoL (MangaDex primary, Atsumaru fallback).
 // Allows browser requests from the app's origins (custom domain, Cloudflare Worker,
 // and GitHub Pages) and keeps the Worker-hosted backend working via server-to-server
 // calls (no Origin).
@@ -9,6 +9,18 @@ const ALLOWED_ORIGINS = new Set([
   "https://schiwi27790.github.io",
 ]);
 const USER_AGENT = "ItzMangaLoL/1.0";
+const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+// Atsumaru API paths the app and backend are allowed to reach through /atsu/*.
+const ATSU_API_BASE = "https://atsu.moe/api";
+const ATSU_API_PATHS = new Set([
+  "/atsu/search/manga",
+  "/atsu/search/popular",
+  "/atsu/manga/page",
+  "/atsu/manga/info",
+  "/atsu/manga/allChapters",
+  "/atsu/read/chapter",
+]);
+const ATSU_CDN_HOST = "cdn.atsu.moe";
 
 function corsHeaders(origin) {
   const h = new Headers({ Vary: "Origin" });
@@ -55,10 +67,41 @@ export default {
       } catch (e) {
         return new Response("bad url", { status: 400, headers: cors });
       }
-      if (t.protocol !== "https:" || (!t.hostname.endsWith(".mangadex.network") && !t.hostname.endsWith(".mangadex.org"))) {
+      const imgHost = t.hostname;
+      const allowedImg = imgHost.endsWith(".mangadex.network") ||
+        imgHost.endsWith(".mangadex.org") ||
+        imgHost === ATSU_CDN_HOST;
+      if (t.protocol !== "https:" || !allowedImg) {
         return new Response("bad host", { status: 400, headers: cors });
       }
       return image(t.href);
+    }
+    if (u.pathname.startsWith("/atsu/")) {
+      if (!ATSU_API_PATHS.has(u.pathname)) {
+        return new Response(JSON.stringify({ error: "not found" }), {
+          status: 404,
+          headers: { ...Object.fromEntries(cors), "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
+      const target = ATSU_API_BASE + u.pathname.slice("/atsu".length) + u.search;
+      let res;
+      try {
+        res = await fetch(target, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "application/json, text/plain, */*",
+            "Referer": "https://atsu.moe/",
+          },
+        });
+      } catch (e) {
+        const h = corsHeaders(origin);
+        h.set("Content-Type", "application/json; charset=utf-8");
+        return new Response(JSON.stringify({ error: "Atsumaru unreachable" }), { status: 502, headers: h });
+      }
+      const h = corsHeaders(origin);
+      h.set("Content-Type", res.headers.get("Content-Type") || "application/json; charset=utf-8");
+      h.set("Cache-Control", "public, max-age=60");
+      return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
     }
 
     const res = await fetch("https://api.mangadex.org" + u.pathname + u.search, { headers: UA });
