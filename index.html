@@ -704,6 +704,20 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <p class="set-note" id="setDataNote">Data actions affect your account's saved series and reading history.</p>
     </section>
     <section class="set-section">
+      <h4>Admin</h4>
+      <div class="set-row">
+        <div>
+          <input type="password" id="setAdminPass" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px">
+          <button class="btn ghost" id="setAdminVerify" style="width:100%">Verify</button>
+          <small style="display:block;margin-top:6px;color:var(--mute)">Enter the passcode to access admin features</small>
+        </div>
+      </div>
+      <div id="setAdminResult" style="margin-top:8px;display:none;"></div>
+      <span id="setAdminCounter" style="margin-top:8px;display:none;color:var(--mute);font-size:12px;">Loading…</span>
+      <button class="btn ghost" id="setAdminLogout" style="width:100%;margin-top:8px;display:none;">Log out of admin</button>
+      </div>
+    </section>
+    <section class="set-section">
       <h4>Support</h4>
       <div class="set-row">
         <div><strong>Buy Me a Coffee</strong><small>ItzMangaLoL is free and ad-free. If it helps you, a coffee keeps the project running.</small></div>
@@ -1005,6 +1019,7 @@ const IC={
   copy:ic('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',17),
   dice:ic('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>',17),
 };
+const IMlADMIN_HASH="a6eebfc84528297d7fbd482d71b4e1c659bcf04c299eb506dc625c4f529db34d";
 const titleOf=m=>{const t=(m&&m.title)||{};const v=t.english||t.romaji||Object.values(t).find(x=>typeof x==="string"&&x)||"Untitled";return String(v)};
 const langName=c=>({JP:"Manga",KR:"Manhwa",CN:"Manhua",TW:"Manhua"}[c]||"Comic");
 const stat=x=>String(x||"").toLowerCase().replace(/_/g," ");
@@ -3271,5 +3286,25 @@ renderAuth();
 window.addEventListener("load",()=>{ renderAuth(); if(syncEnabled()) pullCloudLibrary(); });
 
 syncClear();syncThemeBtn();route();
+</script>
+// --- Admin panel JS ---
+function verifyAdminPasscode(passcode){
+  const crypto=window.crypto||window.msCrypto;
+  if(!crypto||!crypto.subtle){return false;}
+  const encoder=TextEncoder?new TextEncoder():null;
+  if(!encoder){return false;}
+  crypto.subtle.digest("SHA-256",encoder.encode(passcode)).then(digest=>{const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");const adminHash=$("#setAdminHash");if(adminHash)adminHash.value=hash;if(hash===IMlADMIN_HASH){localStorage.setItem("iml_admin","1");renderSettings();toast("Admin access granted");}else{localStorage.removeItem("iml_admin");renderSettings();toast("Incorrect passcode")}}).catch(e=>{localStorage.removeItem("iml_admin");renderSettings();toast("Could not verify passcode")});
+}
+function logoutAdmin(){localStorage.removeItem("iml_admin");renderSettings();toast("Logged out of admin")}
+
+// --- Admin counter ---
+const counterCacheKey="iml_counter_cache";
+const counterApiKey="itzmangalol-members-a3b";
+const $counter=$("#setAdminCounter");const $result=$("#setAdminResult");
+function formatNumber(n){if(n===null||n===undefined)return"-";if(n>999)return(n/1000).toFixed(1)+"K";return n}
+function loadCounter(){const cached=sessionStorage.getItem(counterCacheKey);const now=Date.now();if(cached){const data=JSON.parse(cached);if(now-data.ts<300000){$counter.text("↑ "+formatNumber(data.count));$counter.show();$result.hide();return}}// Check admin status and show counter
+if(localStorage.getItem("iml_admin")){loadCounter();$counter.text("↑ Loading…");$counter.show();$result.hide();fetch(`https://counterapi.dev/api/${counterApiKey}`).then(r=>r.json()).then(data=>{sessionStorage.setItem(counterCacheKey,JSON.stringify({ts:Date.now(),count:data.count||0}));$counter.text("↑ "+formatNumber(data.count||0));$counter.show();$result.hide()}).catch(e=>{$counter.text("-");$counter.show();$result.hide()})}else{$counter.hide();$result.hide()}
+// --- End Admin counter ---
+
 </script>
 </body></html>
