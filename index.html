@@ -386,6 +386,18 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .comment-empty p{margin-bottom:12px}
 .chapter-comments{margin-top:24px;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line)}
 .chapter-comments .section-title{font:800 18px/1 var(--display);color:var(--ink);margin:0 0 14px 0;text-transform:uppercase;letter-spacing:.04em}
+/* Mobile/Android optimizations */
+@media(max-width:768px){
+  .comments{padding:12px}
+  .comment-composer{flex-direction:column}
+  .comment-composer textarea{min-height:100px;font-size:16px}
+  .comment-composer .btn{width:100%}
+  .comment-avatar{width:28px;height:28px}
+  .comment-name{font-size:12px}
+  .comment-body{font-size:13px}
+  .chapter-comments{padding:12px;margin-top:16px}
+  .chapter-comments .section-title{font-size:16px}
+}
 @media(min-width:640px){.hero-in{grid-template-columns:180px minmax(0,1fr);gap:22px 28px;padding:24px}.hero-desc{font-size:14px}}
 .chaphead{margin-top:28px;padding-top:12px;border-top:2px solid var(--ink)}
 .pill-count{display:inline-flex;align-items:center;padding:6px 10px;background:var(--acc);color:#fff;font:800 11px/1 var(--display);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
