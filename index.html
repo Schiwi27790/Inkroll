@@ -116,6 +116,21 @@ header.searching .searchbar{display:flex}
 #authBtn .av{width:22px;height:22px;border-radius:999px;object-fit:cover;background:var(--paper);flex-shrink:0;border:1px solid var(--line2)}
 #authBtn .al{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* ---------- Buy Me a Coffee ---------- */
+.iconbtn.bmc{color:#f2c40a}
+:root[data-theme=light] .iconbtn.bmc{color:#c99700}
+.iconbtn.bmc:hover{background:color-mix(in srgb,#ffdd00 15%,var(--paper));border-color:color-mix(in srgb,#ffdd00 38%,var(--line));color:#ffd83d}
+:root[data-theme=light] .iconbtn.bmc:hover{background:color-mix(in srgb,#ffdd00 24%,var(--paper));color:#a87e00}
+.bmc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border:1px solid #e0be00;border-radius:12px;background:#ffdd00;color:#201a00;font:700 13px/1 var(--body);white-space:nowrap;text-decoration:none;box-shadow:0 4px 12px var(--shadow);transition:transform .12s,box-shadow .12s,background .15s}
+.bmc-btn:hover{background:#ffe44d}
+.bmc-btn:active{transform:translateY(1px)}
+.bmc-btn svg{width:17px;height:17px;flex-shrink:0}
+.footsupport{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 26px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.footsupport > div{min-width:0}
+.footsupport strong{display:block;font:800 15px/1.25 var(--display);color:var(--ink);letter-spacing:-.01em}
+.footsupport span{display:block;margin-top:3px;color:var(--mute);font-size:13px;line-height:1.5}
+@media(max-width:520px){.set-row .bmc-btn{flex:1 1 auto}}
+
 /* ---------- Dialog ---------- */
 dialog.panel{position:fixed;inset:0;margin:auto;max-width:min(calc(100% - 32px),430px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;color:var(--ink);width:min(100%,430px);background:var(--paper);border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 dialog.panel::backdrop{background:rgba(8,9,10,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -473,6 +488,12 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   #authBtn{min-width:34px;max-width:60px;padding:0 6px}
   #authBtn .av{width:18px;height:18px}
 }
+@media(max-width:340px){
+  .hnav{gap:2px}
+  .iconbtn{width:30px;height:30px}
+  .iconbtn svg{width:17px;height:17px}
+  #authBtn{max-width:52px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -498,6 +519,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <button id="nH" class="iconbtn" type="button" aria-label="Reading history" title="Reading history" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg></button>
         <button id="setBtn" class="iconbtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
         <button id="authBtn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
+        <a id="bmcBtn" class="iconbtn bmc" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" aria-label="Buy Me a Coffee" title="Buy Me a Coffee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></a>
       </nav>
     </div>
     <div class="searchbar">
@@ -594,6 +616,13 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
       <p class="set-note" id="setDataNote">Data actions affect your account's saved series and reading history.</p>
     </section>
+    <section class="set-section">
+      <h4>Support</h4>
+      <div class="set-row">
+        <div><strong>Buy Me a Coffee</strong><small>ItzMangaLoL is free and ad-free. If it helps you, a coffee keeps the project running.</small></div>
+        <a class="bmc-btn" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>Support us</a>
+      </div>
+    </section>
   </div>
 </dialog>
 <dialog id="infoModal" class="panel info-panel" closedby="any" aria-labelledby="infoTitle">
@@ -610,6 +639,13 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <img src="assets/logos/itzmangalol-logo.svg" alt="ItzMangaLoL" width="1328" height="343" loading="lazy" decoding="async">
     </a>
     <p class="foottag">Manga, manhwa and manhua made simple — a clean reader with the latest chapter updates, always current.</p>
+    <div class="footsupport">
+      <div>
+        <strong>Enjoying ItzMangaLoL?</strong>
+        <span>It's free and ad-free. If you'd like to support it, buy me a coffee.</span>
+      </div>
+      <a class="bmc-btn" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>Buy Me a Coffee</a>
+    </div>
     <div class="footcols">
       <div class="footcol">
         <h4 class="foot-h">Discover</h4>
