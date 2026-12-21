@@ -1068,7 +1068,7 @@ const alCard=m=>{
   const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
   return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
 };
-let filt={genre:"",sort:"POPULARITY_DESC",lang:"",status:""},browse={items:[],page:1,more:false,q:""};
+let filt={genre:"",sort:"UPDATED_AT_DESC",lang:"",status:""},browse={items:[],page:1,more:false,q:""};
 let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
@@ -1346,7 +1346,7 @@ async function home(reset=true){
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===filt.lang?" on":""}" data-lang="${k}" aria-pressed="${k===filt.lang}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
-    const sub=browse.q?"Search results":"Popular manga, manhwa & manhua";
+    const sub=browse.q?"Search results":"Newest and recently updated manga, manhwa & manhua";
     app.innerHTML=`${browse.q?"":'<section class="section" id="upd" data-upd></section>'}
       ${browse.q?"":hotHTML()}
       ${browse.q?"":recHTML()}
@@ -1359,7 +1359,7 @@ async function home(reset=true){
           <div class="origins" role="group" aria-label="Origin">${chips}</div>
           <div class="fld"><select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           <div class="fld"><select id="ft" aria-label="Status">${opt([["","Any status"],["RELEASING","Publishing"],["FINISHED","Finished"],["HIATUS","On hiatus"],["NOT_YET_RELEASED","Coming soon"],["CANCELLED","Cancelled"]],filt.status)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["UPDATED_AT_DESC","Recently updated"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
+          <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["UPDATED_AT_DESC","Recently updated"],["START_DATE_DESC","Newest series"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           ${(filt.genre||filt.lang||filt.status)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
         </div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`}
