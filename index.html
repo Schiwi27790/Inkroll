@@ -721,9 +721,9 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   </div>
   <p class="req-lead">Manga not showing here? Not added yet? Send the details and we'll add it.</p>
   <div class="req-form">
-    <label class="req-field"><span>Name</span><input id="reqName" type="text" maxlength="120" placeholder="Series / manga name" autocomplete="off"></label>
-    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" inputmode="numeric" maxlength="60" placeholder="Total chapters (numbers only)" autocomplete="off"></label>
-    <label class="req-field"><span>Link or notes (optional)</span><textarea id="reqNotes" rows="3" maxlength="400" placeholder="A link, or anything else that helps"></textarea></label>
+    <label class="req-field"><span>Name</span><input id="reqName" type="text" name="name" maxlength="120" placeholder="Series / manga name" autocomplete="off"></label>
+    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" name="chapters" inputmode="numeric" maxlength="60" placeholder="Total chapters (numbers only)" autocomplete="off"></label>
+    <label class="req-field"><span>Link or notes (optional)</span><textarea id="reqNotes" name="notes" rows="3" maxlength="400" placeholder="A link, or anything else that helps"></textarea></label>
   </div>
   <div class="row req-actions">
     <button id="reqSend" class="btn primary" type="button">Send request</button>
@@ -3006,7 +3006,11 @@ async function sendRequest(){
   const chapters=chRaw;
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
   try{
-    await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});
+    await fetch("https://formsubmit.co/itzmangalol.official@gmail.com", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name, chapters, notes})
+    });
     closeRequest();
     if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
     toast("Request sent — thanks!");
