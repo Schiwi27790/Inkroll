@@ -707,8 +707,8 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <h4>Admin</h4>
       <div class="set-row">
         <div>
-          <input type="password" id="setAdminPass" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px">
-          <button class="btn ghost" id="setAdminVerify" style="width:100%">Verify</button>
+          <input type="password" id="setAdminPass" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px" autocomplete="off">
+          <button class="btn ghost" id="setAdminVerify" style="width:100%" onclick="verifyAdminPasscode($('#setAdminPass').value)">Verify</button>
           <small style="display:block;margin-top:6px;color:var(--mute)">Enter the passcode to access admin features</small>
         </div>
       </div>
@@ -3295,7 +3295,7 @@ function verifyAdminPasscode(passcode){
   if(!encoder){return false;}
   crypto.subtle.digest("SHA-256",encoder.encode(passcode)).then(digest=>{const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");const adminHash=$("#setAdminHash");if(adminHash)adminHash.value=hash;if(hash===IMlADMIN_HASH){localStorage.setItem("iml_admin","1");renderSettings();toast("Admin access granted");}else{localStorage.removeItem("iml_admin");renderSettings();toast("Incorrect passcode")}}).catch(e=>{localStorage.removeItem("iml_admin");renderSettings();toast("Could not verify passcode")});
 }
-function logoutAdmin(){localStorage.removeItem("iml_admin");renderSettings();toast("Logged out of admin")}
+function logoutAdmin(){localStorage.removeItem("iml_admin");$("#setAdminPass").value="";renderSettings();toast("Logged out of admin")}
 
 // --- Admin counter ---
 const counterCacheKey="iml_counter_cache";
