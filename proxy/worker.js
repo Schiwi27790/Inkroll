@@ -83,15 +83,20 @@ export default {
         "hot.planeptune.us", "temp.compsci88.com", "asurascans.com",
         "cdn.asurascans.com", "www.mangakakalot.gg", "mangakakalot.gg",
         "mangafire.to", "api.mangadex.org", "graphql.anilist.co",
+        "comizy.io", "api.comizy.io", "rx.comizy.io",
+        "bx.cmzcdna.site", "bx.cmzcdnb.site",
       ]);
       let t;
       try { t = new URL(u.searchParams.get("u") || ""); } catch (e) { return new Response("bad url", { status: 400, headers: cors }); }
       if (t.protocol !== "https:" || !probeHosts.has(t.hostname)) return new Response("bad host", { status: 400, headers: cors });
       try {
-        const r = await fetch(t.href, { headers: {
+        const probeHeaders = {
           "User-Agent": BROWSER_UA,
           "Accept": u.searchParams.get("accept") || "text/html,application/json,text/plain,*/*",
-        } });
+        };
+        const ref = u.searchParams.get("ref");
+        if (ref) probeHeaders["Referer"] = ref;
+        const r = await fetch(t.href, { headers: probeHeaders });
         const h = corsHeaders(origin);
         h.set("Content-Type", r.headers.get("Content-Type") || "application/octet-stream");
         h.set("X-Probe-Status", String(r.status));
