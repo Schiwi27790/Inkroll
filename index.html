@@ -1017,6 +1017,7 @@ const favAsMedia=f=>{
   return {title:{english:t,romaji:t,native:t},synonyms:t?[t]:[],idMal:safeNum(f&&f.idMal)};
 };
 const mdMiss={};
+const mdHint={};
 const nrmT=s=>String(s??"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");
 const mdLink=(x,k)=>String((((x&&x.attributes)||{}).links||{})[k]??"");
 function mdTitles(m){
@@ -1033,6 +1034,7 @@ function mdTitles(m){
 async function mdOf(id,m,maxTitles=6){
   st.md=st.md||{};
   const cached=safeId(st.md[id]);if(cached)return cached;
+  const hinted=safeId(mdHint[id]);if(hinted){delete mdMiss[String(id)];return hinted}
   const missKey=String(id);
   if(mdMiss[missKey]&&Date.now()-mdMiss[missKey]<6e5)return null;
   const wantAl=String(id),wantMalRaw=safeNum(m&&m.idMal),wantMal=wantMalRaw?String(wantMalRaw):"";
@@ -1062,13 +1064,63 @@ async function mdOf(id,m,maxTitles=6){
 const alCard=m=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
-  const badge=m.format==="ONE_SHOT"?"One-shot":origin;
-  const u=st.upd&&st.upd[id];
-  const right=u?(agoIso(u.at)||""):"";
+  const u=m.__upd||(st.upd&&st.upd[id]);
   const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
+  const badge=ch||(m.format==="ONE_SHOT"?"One-shot":origin);
+  const right=u?(agoIso(u.at)||""):"";
   return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
 };
-let filt={genre:"",sort:"UPDATED_AT_DESC",lang:"",status:""},browse={items:[],page:1,more:false,q:""};
+let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0};
+const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{large}status countryOfOrigin format genres}}}`;
+const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
+const mdLatestCache=new Map();
+function mdLatestSlice(off){
+  const k=String(off),c=mdLatestCache.get(k);
+  if(c&&Date.now()-c.at<12e4)return c.p;
+  const p=api(`/chapter?limit=${LATEST_SLICE}&offset=${safeNum(off)}&order[readableAt]=desc&translatedLanguage[]=en&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&includeExternalUrl=0&includeFutureUpdates=0&includes[]=manga`).catch(e=>{mdLatestCache.delete(k);throw e});
+  mdLatestCache.set(k,{at:Date.now(),p});
+  if(mdLatestCache.size>4)mdLatestCache.delete(mdLatestCache.keys().next().value);
+  return p;
+}
+async function latestUpdates(existing){
+  const out=[],seen=new Set(existing||[]);
+  let more=true;
+  for(let n=0;n<3&&out.length<LATEST_PAGE_SIZE&&more;n++){
+    const off=safeNum(browse.latestOff);
+    if(off>=LATEST_MAX_OFFSET){more=false;break}
+    const r=await mdLatestSlice(off);
+    const rows=Array.isArray(r&&r.data)?r.data:[];
+    browse.latestOff=off+LATEST_SLICE;
+    if(rows.length<LATEST_SLICE)more=false;
+    const cands=[];
+    for(const ch of rows){
+      const a=(ch&&ch.attributes)||{};
+      if(a.externalUrl||a.isUnavailable===true)continue;
+      const mg=Array.isArray(ch.relationships)?ch.relationships.find(x=>x&&x.type==="manga"):null;
+      const mid=safeId(mg&&mg.id),links=((mg&&mg.attributes)||{}).links||{};
+      const al=safeAl(links.al);
+      if(!mid||!al||seen.has(al))continue;
+      seen.add(al);mdHint[al]=mid;
+      cands.push({id:al,ch:safeText(a.chapter??"",20).trim(),at:safeText(a.readableAt||"",40)});
+    }
+    const batch=cands.slice(0,50);
+    if(!batch.length)continue;
+    const ids=batch.map(c=>c.id);
+    const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
+    const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
+    for(const c of batch){
+      if(out.length>=LATEST_PAGE_SIZE)break;
+      const m=by[c.id];
+      if(!m||m.format==="NOVEL")continue;
+      if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
+      if(filt.lang&&m.countryOfOrigin!==filt.lang)continue;
+      if(filt.status&&m.status!==filt.status)continue;
+      out.push({...m,__upd:{ch:c.ch,at:c.at}});
+    }
+  }
+  if(browse.latestOff>=LATEST_MAX_OFFSET)more=false;
+  return {items:out,more};
+}
 let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
@@ -1331,22 +1383,30 @@ if(typeof document!=="undefined"&&document.addEventListener){
 
 // ---- Home ----
 async function home(reset=true){
-  if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120)};skeletonHome();}
+  if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
   try{
     const hotP = (reset && !browse.q) ? loadHot() : Promise.resolve();
     const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
-    const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
-    if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
-    const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
-    const page=(d&&d.Page)||{};
-    const media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
-    browse.items.push(...media);browse.more=!!(page.pageInfo&&page.pageInfo.hasNextPage);browse.page++;
+    let media,hasMore;
+    if(!browse.q&&filt.sort==="LATEST"){
+      const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
+      media=r.items;hasMore=r.more;
+    }else{
+      const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
+      if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
+      const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
+      const page=(d&&d.Page)||{};
+      media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
+      hasMore=!!(page.pageInfo&&page.pageInfo.hasNextPage);
+    }
+    browse.items.push(...media);browse.more=hasMore;browse.page++;
     await hotP;await recP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===filt.lang?" on":""}" data-lang="${k}" aria-pressed="${k===filt.lang}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
-    const sub=browse.q?"Search results":"Newest and recently updated manga, manhwa & manhua";
+    const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
+    const sub=browse.q?"Search results":(sortSub[filt.sort]||sortSub.LATEST);
     app.innerHTML=`${browse.q?"":'<section class="section" id="upd" data-upd></section>'}
       ${browse.q?"":hotHTML()}
       ${browse.q?"":recHTML()}
@@ -1359,7 +1419,7 @@ async function home(reset=true){
           <div class="origins" role="group" aria-label="Origin">${chips}</div>
           <div class="fld"><select id="fg" aria-label="Genre">${opt([["","All genres"],...GENRES.map(g=>[g,g])],filt.genre)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           <div class="fld"><select id="ft" aria-label="Status">${opt([["","Any status"],["RELEASING","Publishing"],["FINISHED","Finished"],["HIATUS","On hiatus"],["NOT_YET_RELEASED","Coming soon"],["CANCELLED","Cancelled"]],filt.status)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
-          <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["UPDATED_AT_DESC","Recently updated"],["START_DATE_DESC","Newest series"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
+          <div class="fld"><select id="fs" aria-label="Sort"${browse.q?" disabled":""}>${opt([["LATEST","Latest updates"],["POPULARITY_DESC","Most popular"],["TRENDING_DESC","Trending now"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest series"]],filt.sort)}</select><span class="chev" aria-hidden="true">${IC.chevD}</span></div>
           ${(filt.genre||filt.lang||filt.status)?'<button class="txtbtn muted freset" id="freset" type="button">Reset</button>':""}
         </div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`}
