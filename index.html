@@ -596,7 +596,22 @@ const nrm=x=>String(x??"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const agoIso=iso=>{const t=new Date(iso).getTime();if(!isFinite(t))return"";const m=Math.max(1,(Date.now()-t)/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
 const agoMs=ts=>{const t=safeInt(ts);if(!t)return"";const m=Math.max(1,(Date.now()-t)/6e4|0);return m<60?m+"m ago":m<1440?(m/60|0)+"h ago":(m/1440|0)+"d ago"};
 const loading=()=>{app.innerHTML='<div class="msg"><span class="spinner"></span>Loading…</div>'};
-const fail=e=>{console.error(e);const m=String(e&&e.message||""),busy=/429|rate.?limit|too many requests/i.test(m);app.innerHTML=`<div class="empty"><div class="orb">${IC.alert}</div><h3>${busy?"AniList is busy right now":"Couldn't load right now"}</h3><p>${busy?"The manga database is rate-limiting requests. Wait a few seconds, then retry.":"Check your connection and try again."}</p><button class="btn primary" id="retry" type="button">${IC.refresh}Retry</button></div>`;const b=$("#retry");if(b)b.onclick=()=>route()};
+let failTimer=null;
+const clearFail=()=>{if(failTimer){clearInterval(failTimer);failTimer=null}};
+const fail=e=>{
+  console.error(e);clearFail();
+  const limited=!!(e&&e.rateLimited)||/429|rate.?limit|too many requests|busy/i.test(String(e&&e.message||""));
+  const wait=limited?Math.max(0,Math.min(65000,Math.ceil(Number(e&&e.retryAfterMs)||0))):0;
+  app.innerHTML=`<div class="empty"><div class="orb">${IC.alert}</div><h3>${limited?"AniList is busy right now":"Couldn't load right now"}</h3><p id="failmsg">${limited?(wait?`The manga database is rate-limiting requests. Retrying automatically in <b id="failsec">${Math.ceil(wait/1000)}</b>s…`:"The manga database is rate-limiting requests. Wait a few seconds, then retry."):"Check your connection and try again."}</p><button class="btn primary" id="retry" type="button">${IC.refresh}Retry</button></div>`;
+  const b=$("#retry");if(b)b.onclick=()=>{clearFail();route()};
+  if(limited&&wait>0){
+    let left=wait;
+    failTimer=setInterval(()=>{
+      left-=1000;const s=$("#failsec");if(s)s.textContent=String(Math.max(0,Math.ceil(left/1000)));
+      if(left<=0){clearFail();route()}
+    },1000);
+  }
+};
 const cardMeta={};
 function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
   const sid=safeId(id);if(!sid)return"";
@@ -693,35 +708,124 @@ const groupName=c=>{const r=(c&&Array.isArray(c.relationships)?c.relationships:[
 const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
 const LANGS=[["","All"],["JP","Manga"],["KR","Manhwa"],["CN","Manhua"]];
 const info={};
-let alCooldown=0;
+const AL_CACHE_KEY="itzmangalol_al_cache_v2";
+let alCacheMem=null,alCooldownUntil=0,alStaleNoted=false;
 const alWait=ms=>new Promise(r=>setTimeout(r,ms));
-const al=async(q,v,n=0)=>{
-  const pause=alCooldown-Date.now();
-  if(pause>0)await alWait(pause);
-  const r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:q,variables:v}),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
-  const slowDown=async(ms,n)=>{alCooldown=Math.max(alCooldown,Date.now()+ms);await alWait(ms);return al(q,v,n+1)};
-  if(r.status===429&&n<4){
-    const ra=parseInt(r.headers.get("Retry-After")||"",10);
-    return slowDown(Math.max(800,Number.isFinite(ra)&&ra>0?Math.min(8000,ra*1000+250):1200*(n+1)),n);
-  }
-  if(r.status>=500&&n<2){await alWait(1500*(n+1));return al(q,v,n+1)}
-  if(r.status===429)throw new Error("AniList is rate-limiting requests right now. Wait a few seconds and try again.");
-  if(!r.ok)throw new Error("AniList returned "+r.status);
-  const j=await r.json();
-  if(j&&j.errors&&j.errors.length){
-    const e0=j.errors[0]||{},msg=safeText(e0.message||"AniList error",120);
-    if((e0.status===429||/too many requests|rate.?limit/i.test(msg))&&n<4)return slowDown(1200*(n+1),n);
-    throw new Error(msg);
-  }
-  return j.data;
+const alFail=(msg,extra)=>{const e=new Error(msg);if(extra)Object.assign(e,extra);return e};
+const alCache=()=>{
+  if(alCacheMem)return alCacheMem;
+  try{const o=JSON.parse(localStorage.getItem(AL_CACHE_KEY)||"{}");alCacheMem=(o&&typeof o==="object"&&!Array.isArray(o))?o:{}}catch(e){alCacheMem={}}
+  return alCacheMem;
 };
+function alCacheGet(key,maxAge){
+  const e=alCache()[key];
+  if(!e||typeof e!=="object"||typeof e.at!=="number")return null;
+  if(maxAge!=null&&Date.now()-e.at>maxAge)return null;
+  return e;
+}
+function alCacheSet(key,data){
+  const c=alCache();c[key]={at:Date.now(),data};
+  const keys=Object.keys(c);
+  if(keys.length>140){keys.sort((a,b)=>(c[a].at||0)-(c[b].at||0));for(const k of keys.slice(0,keys.length-140))delete c[k]}
+  try{localStorage.setItem(AL_CACHE_KEY,JSON.stringify(c))}
+  catch(e){
+    const ks=Object.keys(c).sort((a,b)=>(c[a].at||0)-(c[b].at||0));
+    for(const k of ks.slice(0,Math.ceil(ks.length/2)))delete c[k];
+    try{localStorage.setItem(AL_CACHE_KEY,JSON.stringify(c))}catch(e2){}
+  }
+}
+const alRetryAfterMs=r=>{
+  const ra=Number(r.headers.get("Retry-After"));
+  if(Number.isFinite(ra)&&ra>0)return Math.ceil(ra*1000)+250;
+  const reset=Number(r.headers.get("x-ratelimit-reset"));
+  if(Number.isFinite(reset)&&reset>0){const ms=reset*1000-Date.now()+250;if(ms>0)return Math.ceil(ms)}
+  return 0;
+};
+async function alFetch(body){
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null;
+  const tm=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},10000):0;
+  try{
+    return await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",...(ctl?{signal:ctl.signal}:{})});
+  }finally{if(tm)clearTimeout(tm)}
+}
+async function al(q,v,opts={}){
+  const maxWait=Number.isFinite(opts.maxWait)?opts.maxWait:2500;
+  const maxRetries=Number.isFinite(opts.retries)?opts.retries:2;
+  for(let attempt=0;;attempt++){
+    const pause=alCooldownUntil-Date.now();
+    if(pause>0){
+      if(pause>maxWait)throw alFail("AniList is busy right now.",{rateLimited:true,retryAfterMs:pause});
+      await alWait(pause);
+    }
+    let r;
+    try{r=await alFetch({query:q,variables:v})}
+    catch(e){
+      if(attempt<1){await alWait(700*(attempt+1));continue}
+      throw alFail("Couldn't reach AniList. Check your connection and try again.",{network:true});
+    }
+    if(r.status===429){
+      const wait=Math.min(Math.max(alRetryAfterMs(r)||1500*(attempt+1),700),65000);
+      alCooldownUntil=Math.max(alCooldownUntil,Date.now()+wait);
+      if(attempt<maxRetries&&wait<=maxWait){await alWait(wait);continue}
+      throw alFail("AniList is busy right now.",{rateLimited:true,retryAfterMs:wait});
+    }
+    if(r.status>=500&&attempt<1&&maxRetries>0){await alWait(1200*(attempt+1));continue}
+    if(!r.ok)throw alFail("AniList returned "+r.status,{status:r.status});
+    let j;try{j=await r.json()}catch(e){throw alFail("AniList sent an unexpected response.")}
+    if(j&&j.errors&&j.errors.length){
+      const e0=j.errors[0]||{},msg=safeText(e0.message||"AniList error",120);
+      if(e0.status===429||/too many requests|rate.?limit/i.test(msg)){
+        const wait=1500*(attempt+1);
+        alCooldownUntil=Math.max(alCooldownUntil,Date.now()+wait);
+        if(attempt<maxRetries&&wait<=maxWait){await alWait(wait);continue}
+        throw alFail("AniList is busy right now.",{rateLimited:true,retryAfterMs:wait});
+      }
+      throw alFail(msg);
+    }
+    return j.data;
+  }
+}
+const alPending={};
+async function alCached(key,ttl,q,v,opts){
+  const fresh=alCacheGet(key,ttl);
+  if(fresh)return fresh.data;
+  if(alPending[key])return alPending[key];
+  const p=(async()=>{
+    try{
+      const data=await al(q,v,{maxWait:2500,...(opts||{})});
+      alCacheSet(key,data);
+      return data;
+    }catch(e){
+      const stale=alCacheGet(key,30*864e5);
+      if(stale){
+        if(!alStaleNoted){alStaleNoted=true;toast("AniList is busy — showing saved results")}
+        return stale.data;
+      }
+      throw e;
+    }finally{delete alPending[key]}
+  })();
+  alPending[key]=p;
+  return p;
+}
 const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`;
 const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{large extraLarge}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}}}`;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
   if(info[n])return info[n];
-  const m=(await al(MEDIA,{id:n})).Media;if(!m)throw new Error("Series not found");
+  const d=await alCached("media:"+n,12*3600*1000,MEDIA,{id:n});
+  const m=d&&d.Media;if(!m)throw new Error("Series not found");
   return info[n]=m;
+};
+const cachedMedia=id=>{
+  const n=safeNum(id);if(!n)return null;
+  if(info[n])return info[n];
+  const c=alCacheGet("media:"+n,30*864e5);
+  const m=c&&c.data&&c.data.Media;
+  return m&&typeof m==="object"?m:null;
+};
+const favAsMedia=f=>{
+  const t=safeText((f&&(f.t||f.title))||"",120);
+  return {title:{english:t,romaji:t,native:t},synonyms:t?[t]:[],idMal:safeNum(f&&f.idMal)};
 };
 const mdMiss={};
 const nrmT=s=>String(s??"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");
@@ -780,7 +884,7 @@ let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
   try{
-    const d=await al(`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC],isAdult:false){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`,{});
+    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC],isAdult:false){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`,{});
     hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL");
   }catch(e){console.error(e);hot.items=[]}
   return hot.items;
@@ -801,6 +905,12 @@ async function loadRecs(){
   if(!favs.length){recs={forId:"",title:"",items:[]};return}
   const [a,f]=favs[0],id=safeAl(a);
   if(recs.forId===String(id)&&recs.items.length)return;
+  const rcKey="recs:"+id;
+  const rc=alCacheGet(rcKey,24*3600*1000);
+  if(rc&&rc.data&&Array.isArray(rc.data.items)&&rc.data.items.length){
+    recs={forId:String(id),title:safeText(f.t||rc.data.title||"",80),items:rc.data.items};
+    return;
+  }
   try{
     const m=await alMedia(id);
     const seen=new Set([String(id),...Object.keys(st.fav||{})]);
@@ -811,7 +921,13 @@ async function loadRecs(){
       seen.add(String(rid));items.push(r);
     }
     recs={forId:String(id),title:safeText(f.t||titleOf(m),80),items:items.slice(0,10)};
-  }catch(e){recs={forId:String(id),title:safeText(f.t||"",80),items:[]}}
+    if(recs.items.length)alCacheSet(rcKey,{title:recs.title,items:recs.items});
+  }catch(e){
+    const stale=alCacheGet(rcKey,30*864e5);
+    recs=(stale&&stale.data&&Array.isArray(stale.data.items)&&stale.data.items.length)
+      ?{forId:String(id),title:safeText(f.t||stale.data.title||"",80),items:stale.data.items}
+      :{forId:String(id),title:safeText(f.t||"",80),items:[]};
+  }
 }
 function recHTML(){
   if(!recs.items.length)return"";
@@ -913,8 +1029,7 @@ async function resolveUpdateItems(favEntries){
     if(Date.now()>deadline)break;
     await Promise.all(missing.slice(i,i+4).map(async([al,f])=>{
       try{
-        let m=f;try{m=await alMedia(al)}catch(e){}
-        if(!m||!m.title){const t=safeText(f.t||"",120);m={title:{english:t,romaji:t,native:t},synonyms:[t],idMal:f.idMal}}
+        const m=cachedMedia(al)||favAsMedia(f);
         const md=await mdOf(al,m,2);
         if(md)items.push({al:+al,md});
       }catch(e){}
@@ -965,8 +1080,7 @@ async function clientCheckUpdates(force){
     let mdId=safeId((st.md||{})[a]||"");
     if(!mdId){for(const [m,al] of Object.entries(st.mdal||{})){if(String(al)===a&&safeId(m)){mdId=safeId(m);break}}}
     if(!mdId){
-      let m=f;try{m=await alMedia(a)}catch(e){}
-      if(!m||!m.title){const title=safeText(f.t||"",120);m={title:{english:title,romaji:title,native:title},synonyms:[title],idMal:f.idMal}}
+      const m=cachedMedia(a)||favAsMedia(f);
       mdId=await mdOf(a,m,3);
     }
     if(!mdId){delete st.upd[a];updDiag.push({t:f.t,s:"No MangaDex match"});return}
@@ -1033,7 +1147,7 @@ async function home(reset=true){
     const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
     const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
     if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
-    const d=await al(listQ(v.q,v.g,v.c,v.stt),v);
+    const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
     const page=(d&&d.Page)||{};
     const media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
     browse.items.push(...media);browse.more=!!(page.pageInfo&&page.pageInfo.hasNextPage);browse.page++;
@@ -1072,7 +1186,7 @@ async function home(reset=true){
         const r=await al(`query($p:Int){Page(page:$p,perPage:1){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){id}}}`,{p:1+Math.floor(Math.random()*40)});
         const mid=safeAl(r&&r.Page&&r.Page.media&&r.Page.media[0]&&r.Page.media[0].id);
         if(mid)location.hash="#/m/"+mid;else toast("No random pick found");
-      }catch(e){toast("Couldn't pick a random series")}
+      }catch(e){toast(e&&e.rateLimited?"AniList is busy — try again shortly":"Couldn't pick a random series")}
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
@@ -1154,7 +1268,7 @@ async function importList(file){
   const A=items.filter(i=>i.al),B=items.filter(i=>!i.al);let done=0,added=0;
   const run=async(list,key)=>{for(let k=0;k<list.length;k+=50){const ch=list.slice(k,k+50),ids=ch.map(i=>i[key]);
     say(`Importing… ${done}/${items.length}`);
-    let d;try{d=await al(qid(key),{ids})}catch(e){if(/429/.test(e.message)){say("AniList asked to slow down. Waiting 60 seconds…");await sleep(61000);d=await al(qid(key),{ids})}else throw e}
+    let d;try{d=await al(qid(key),{ids})}catch(e){if(e&&e.rateLimited){const wait=Math.max(1000,Math.min(65000,Number(e.retryAfterMs)||60000));say(`AniList asked us to slow down. Waiting ${Math.ceil(wait/1000)} seconds…`);await sleep(wait+300);d=await al(qid(key),{ids},{maxWait:65000,retries:1})}else throw e}
     const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>by[key==="al"?m.id:m.idMal]=m);
     for(const i of ch){const m=by[i[key]];if(!m)continue;const id=safeAl(m.id);if(!id)continue;
       st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(m.coverImage&&m.coverImage.large,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
@@ -1551,6 +1665,7 @@ function toggleSearch(){
   }
 }
 function route(){
+  clearFail();alStaleNoted=false;
   const h=location.hash.slice(1)||"/",p=h.split("/").map(x=>{try{return decodeURIComponent(x)}catch(e){return ""}});
   const setNav=k=>["L","B","H"].forEach(x=>{const b=$("#n"+x);b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
   if(p[1]==="r"){
