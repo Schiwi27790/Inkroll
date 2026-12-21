@@ -1781,7 +1781,7 @@ async function home(reset=true){
     app.innerHTML=`${browse.q?"":'<section class="section" id="upd" data-upd></section>'}
       ${browse.q?"":hotHTML()}
       ${browse.q?"":recHTML()}
-      ${railHTML("hist",histIds)}
+      ${browse.q?"":railHTML("hist",histIds)}
       <section class="section" data-explore>
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div>
           <div class="sechd-r"><button class="btn ghost randbtn" id="rand" type="button">${IC.dice}Random</button></div>
