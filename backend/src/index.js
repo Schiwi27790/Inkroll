@@ -701,6 +701,12 @@ export default {
   },
 
   async scheduled(_event, env) {
-    await refreshCron(env);
+    // Disabled 2026-12-21: the heavy refreshCron() run (up to 250 forced
+    // subrequests + 200 library parses per invocation) exceeded free-plan
+    // limits on every fire/retry, and Cloudflare auto-suspended the whole
+    // Worker minutes later (empty 404 on all routes). Updates are served
+    // on demand via GET/POST /updates instead. To re-enable, restore this
+    // call AND add a light cron schedule in wrangler.toml.
+    if (env && env.ENABLE_CRON === "1") await refreshCron(env);
   },
 };
