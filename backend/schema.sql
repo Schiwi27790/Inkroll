@@ -36,3 +36,16 @@ CREATE TABLE IF NOT EXISTS series_latest (
 );
 
 CREATE INDEX IF NOT EXISTS idx_series_latest_checked ON series_latest(checked_at);
+
+-- Series/manga requests submitted by readers via the floating "Request" button.
+-- Reviewed by the admin (the official Gmail account) in the in-app Admin panel.
+CREATE TABLE IF NOT EXISTS requests (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  chapters TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'new',
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_requests_created ON requests(created_at DESC);

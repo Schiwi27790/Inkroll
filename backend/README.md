@@ -9,6 +9,8 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 - Serves cached new-chapter updates for a user's saved series (`GET /updates`) and forces a refresh (`POST /updates`)
 - Refreshes chapter-update cache on a 15-minute cron (`scheduled`) so updates are automatic
 - Supports both chapter sources: MangaDex and Comizy (fallback for series with no/low MangaDex chapters)
+- Collects reader series requests from the floating "Request" button (`POST /requests`, public)
+- Lets the admin review requests in-app (`GET /admin/requests`, `POST /admin/requests` — only the official admin Gmail, set via the `ADMIN_EMAIL` var)
 - Supports logout (`POST /auth/logout`)
 
 ## Setup (Cloudflare)

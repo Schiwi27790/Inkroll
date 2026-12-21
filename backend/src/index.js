@@ -465,6 +465,94 @@ async function refreshCron(env) {
   return { refreshed: done };
 }
 
+// ---- Reader requests (floating "Request" button) ----
+const MAX_REQUEST_NAME = 120;
+const MAX_REQUEST_CHAPTERS = 60;
+const MAX_REQUEST_NOTES = 400;
+const REQUEST_STATUSES = ["new", "added", "dismissed"];
+let requestsTableReady = false;
+
+function adminEmail(env) {
+  return safeText(env.ADMIN_EMAIL || "itzmangalol.official@gmail.com", 200).toLowerCase();
+}
+
+function isAdminEmail(env, email) {
+  const e = safeText(email, 200).toLowerCase();
+  return !!e && e === adminEmail(env);
+}
+
+async function ensureRequestsTable(env) {
+  if (requestsTableReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS requests (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      chapters TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at INTEGER NOT NULL
+    )`
+  ).run();
+  await env.DB.prepare(
+    `CREATE INDEX IF NOT EXISTS idx_requests_created ON requests(created_at DESC)`
+  ).run();
+  requestsTableReady = true;
+}
+
+// Public: a reader submits a request. No sign-in required.
+async function handlePostRequest(request, env) {
+  const body = await readJson(request);
+  const name = safeText(body && body.name, MAX_REQUEST_NAME).trim();
+  const chapters = safeText(body && body.chapters, MAX_REQUEST_CHAPTERS).trim();
+  const notes = safeText(body && body.notes, MAX_REQUEST_NOTES).trim();
+  if (!name) return json({ ok: false, error: "Missing name" }, 400);
+  await ensureRequestsTable(env);
+  const id = makeToken();
+  await env.DB.prepare(
+    `INSERT INTO requests (id, name, chapters, notes, status, created_at) VALUES (?, ?, ?, ?, 'new', ?)`
+  ).bind(id, name, chapters, notes, now()).run();
+  return json({ ok: true, id }, 201);
+}
+
+// Admin only: list all requests, newest first.
+async function handleAdminGetRequests(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  if (!isAdminEmail(env, session.user.email)) return json({ ok: false, error: "Forbidden" }, 403);
+  await ensureRequestsTable(env);
+  const rows = await env.DB.prepare(
+    `SELECT id, name, chapters, notes, status, created_at FROM requests ORDER BY created_at DESC LIMIT 500`
+  ).all();
+  const requests = (rows && rows.results ? rows.results : []).map((r) => ({
+    id: safeText(r.id),
+    name: safeText(r.name, MAX_REQUEST_NAME),
+    chapters: safeText(r.chapters, MAX_REQUEST_CHAPTERS),
+    notes: safeText(r.notes, MAX_REQUEST_NOTES),
+    status: safeText(r.status, 20) || "new",
+    createdAt: Number(r.created_at || 0),
+  }));
+  return json({ ok: true, requests, count: requests.length });
+}
+
+// Admin only: update a request's status, or remove it.
+async function handleAdminUpdateRequest(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  if (!isAdminEmail(env, session.user.email)) return json({ ok: false, error: "Forbidden" }, 403);
+  const body = await readJson(request);
+  const id = safeText(body && body.id, 64);
+  if (!id) return json({ ok: false, error: "Missing id" }, 400);
+  await ensureRequestsTable(env);
+  if (body && body.remove) {
+    await env.DB.prepare(`DELETE FROM requests WHERE id = ?`).bind(id).run();
+    return json({ ok: true, removed: id });
+  }
+  const status = safeText(body && body.status, 20);
+  if (!REQUEST_STATUSES.includes(status)) return json({ ok: false, error: "Bad status" }, 400);
+  await env.DB.prepare(`UPDATE requests SET status = ? WHERE id = ?`).bind(status, id).run();
+  return json({ ok: true, id, status });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -487,6 +575,12 @@ export default {
         res = await handleUpdatesGet(request, env);
       } else if (request.method === "POST" && url.pathname === "/updates") {
         res = await handleUpdatesPost(request, env);
+      } else if (request.method === "POST" && url.pathname === "/requests") {
+        res = await handlePostRequest(request, env);
+      } else if (request.method === "GET" && url.pathname === "/admin/requests") {
+        res = await handleAdminGetRequests(request, env);
+      } else if (request.method === "POST" && url.pathname === "/admin/requests") {
+        res = await handleAdminUpdateRequest(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/logout") {
         res = await handleLogout(request, env);
       } else {

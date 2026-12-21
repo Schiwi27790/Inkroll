@@ -148,6 +148,22 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .req-note{margin:14px 0 0}
 @media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
 
+/* ---------- Verified badge + Admin requests ---------- */
+.vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:5px;color:#2f9bff;flex-shrink:0}
+#authName .vbadge,#setAcct .vbadge{vertical-align:-2px}
+.adm-name{display:inline-flex;align-items:center}
+.admreqs{display:grid;gap:8px;margin-top:10px}
+.admreq{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper2)}
+.admreq .ar-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.admreq .ar-name{font-weight:700;font-size:14px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.admreq .ar-time{color:var(--mute2);font-size:11px;white-space:nowrap;flex-shrink:0}
+.admreq .ar-meta{color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+.admreq .ar-acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.admreq .ar-acts .btn{padding:6px 10px;font-size:11px;box-shadow:none}
+.admreq.done{opacity:.62}
+.adm-empty{color:var(--mute);font-size:13px;padding:6px 0}
+.adm-msg{color:var(--mute);font-size:12.5px;margin-top:8px}
+
 /* ---------- Dialog ---------- */
 dialog.panel{position:fixed;inset:0;margin:auto;max-width:min(calc(100% - 32px),430px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;color:var(--ink);width:min(100%,430px);background:var(--paper);border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 dialog.panel::backdrop{background:rgba(8,9,10,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -639,6 +655,14 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <div><strong>Buy Me a Coffee</strong><small>ItzMangaLoL is free and ad-free. If it helps you, a coffee keeps the project running.</small></div>
         <a class="bmc-btn" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>Support us</a>
       </div>
+    </section>
+    <section class="set-section" id="adminSection" hidden>
+      <h4>Admin &middot; reader requests</h4>
+      <div class="set-row">
+        <div><strong>Requested series</strong><small>What readers asked to have added. Mark as added or dismiss.</small></div>
+        <button class="btn save" id="admRefresh" type="button">Refresh</button>
+      </div>
+      <div id="adminReqList" class="admreqs"></div>
     </section>
   </div>
 </dialog>
@@ -2629,6 +2653,7 @@ const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
   renderSettings();
+  if(isAdminUser()) loadAdminRequests();
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
@@ -2652,8 +2677,9 @@ function renderSettings(){
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
   });
   const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
+  const adm=isAdminUser();
   if(gUser){
-    if(acct)acct.textContent="Signed in as "+(gUser.name||gUser.email||"Google user");
+    if(acct)acct.innerHTML=esc("Signed in as "+(gUser.name||gUser.email||"Google user"))+(adm?VBADGE:"");
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
     if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
@@ -2662,6 +2688,11 @@ function renderSettings(){
     if(sub)sub.textContent="Sign in to save series and sync your library.";
     if(av)av.hidden=true;
     if(ab)ab.textContent="Sign in";
+  }
+  const adminSec=$("#adminSection");
+  if(adminSec){
+    adminSec.hidden=!adm;
+    if(adm&&admReqs!==null)renderAdminRequests();
   }
   const signedIn=canUseLibrary();
   ["setExport","setImport","setClearHist","setClearLib"].forEach(id=>{const b=$("#"+id);if(b)b.disabled=!signedIn});
@@ -2870,28 +2901,90 @@ if(requestModal)requestModal.addEventListener("click",e=>{
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
   closeRequest();
 });
-function sendRequest(){
-  const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
-  const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
-  if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
-  const chapters=((chEl&&chEl.value)||"").trim().slice(0,60);
-  const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
+function openRequestMailto(name,chapters,notes){
   const subject="Series request: "+name;
   let body="Series name: "+name+"\n";
   if(chapters)body+="Chapters: "+chapters+"\n";
   if(notes)body+="Notes / link: "+notes+"\n";
   body+="\nSent from ItzMangaLoL (itzmangalol.online)";
-  closeRequest();
-  if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
   try{
     const a=document.createElement("a");
     a.href="mailto:"+ADMIN_EMAIL+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
     a.style.display="none";
     document.body.appendChild(a);a.click();a.remove();
-    toast("Opening your email app to send the request");
-  }catch(e){toast("Couldn't open your email app")}
+    return true;
+  }catch(e){return false}
+}
+async function sendRequest(){
+  const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
+  const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
+  if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
+  const chapters=((chEl&&chEl.value)||"").trim().slice(0,60);
+  const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
+  closeRequest();
+  if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
+  let saved=false;
+  try{await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});saved=true;}catch(e){}
+  const mailed=openRequestMailto(name,chapters,notes);
+  if(saved)toast(mailed?"Request sent — thanks! Your email app also opened to send a copy.":"Request sent — thanks!");
+  else if(mailed)toast("Your email app opened to send the request to the admin.");
+  else toast("Couldn't send the request right now. Please try again.");
 }
 const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
+
+// ---- Admin (official account) + verified badge ----
+const isAdminUser=()=>!!(gUser&&String(gUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase());
+const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified account"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.6 2.6L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let admReqs=null,admLoading=false;
+async function loadAdminRequests(){
+  const list=$("#adminReqList");
+  if(!list||!isAdminUser())return;
+  if(!syncEnabled()){list.innerHTML='<div class="adm-msg">Sign in with the admin account (with cloud sync on) to view requests.</div>';return}
+  if(admLoading)return;
+  admLoading=true;
+  list.innerHTML='<div class="adm-msg"><span class="spinner"></span>Loading requests…</div>';
+  try{
+    const j=await syncRequest("/admin/requests",{method:"GET"});
+    admReqs=(j&&Array.isArray(j.requests))?j.requests:[];
+    renderAdminRequests();
+  }catch(e){
+    const msg=String(e&&e.message||"");
+    list.innerHTML='<div class="adm-msg">'+(msg.indexOf("403")>=0?"This account isn't the admin.":"Couldn't load requests. Tap Refresh to try again.")+'</div>';
+  }
+  admLoading=false;
+}
+function renderAdminRequests(){
+  const list=$("#adminReqList");
+  if(!list||!admReqs)return;
+  if(!admReqs.length){list.innerHTML='<div class="adm-empty">No requests yet. They\'ll show up here when readers submit them.</div>';return}
+  list.innerHTML=admReqs.map(r=>{
+    const meta=[r.chapters?("Chapters: "+esc(r.chapters)):"",r.notes?esc(r.notes):""].filter(Boolean).join(" · ");
+    const done=r.status==="added"||r.status==="dismissed";
+    const when=r.createdAt?agoIso(new Date(r.createdAt).toISOString()):"";
+    return '<div class="admreq'+(done?" done":"")+'" data-rid="'+esc(r.id)+'">'
+      +'<div class="ar-top"><span class="ar-name">'+esc(r.name)+'</span><span class="ar-time">'+esc(when)+'</span></div>'
+      +(meta?'<div class="ar-meta">'+meta+'</div>':'')
+      +'<div class="ar-acts">'
+      +(r.status!=="added"?'<button class="btn save" type="button" data-radm="added">Mark added</button>':'')
+      +(r.status!=="dismissed"?'<button class="btn ghost" type="button" data-radm="dismissed">Dismiss</button>':'')
+      +(r.status!=="new"?'<button class="btn ghost" type="button" data-radm="new">Reopen</button>':'')
+      +'<button class="btn ghost danger" type="button" data-rdel="1">Delete</button>'
+      +'</div></div>';
+  }).join("");
+  list.querySelectorAll("[data-radm]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{status:b.dataset.radm}));
+  list.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{remove:true}));
+}
+async function adminUpdateRequest(id,patch){
+  if(!id||!patch)return;
+  try{
+    await syncRequest("/admin/requests",{method:"POST",body:JSON.stringify(Object.assign({id},patch))});
+    if(patch.remove){admReqs=(admReqs||[]).filter(r=>r.id!==id)}
+    else if(admReqs){const r=admReqs.find(x=>x.id===id);if(r)r.status=patch.status}
+    renderAdminRequests();
+    toast(patch.remove?"Request deleted":"Marked as "+patch.status);
+  }catch(e){toast("Couldn't update request")}
+}
+const admRefreshBtn=$("#admRefresh");if(admRefreshBtn)admRefreshBtn.onclick=()=>loadAdminRequests();
 
 try{
   if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
@@ -2977,7 +3070,7 @@ function renderAuth(){
     if(inn) inn.style.display="block";
     const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
-    if(nm) nm.textContent=safeText(gUser.name||"Google user",80);
+    if(nm) nm.innerHTML=esc(safeText(gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
     if(em) em.textContent=safeText(gUser.email||"",120);
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {
