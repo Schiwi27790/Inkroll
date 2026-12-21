@@ -199,6 +199,9 @@ dialog.settings-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:
 .switch[aria-checked=true]::after{transform:translateX(20px);background:#fff}
 .set-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .set-actions .btn{padding:10px 12px;font-size:12px}
+.set-input{display:flex;gap:8px;min-width:0}
+.set-input input{flex:1;min-width:0;height:42px;padding:0 12px;border:2px solid var(--line2);background:var(--bg);color:var(--ink);font-size:13.5px;border-radius:10px}
+.set-input input:focus{border-color:color-mix(in srgb,var(--acc) 45%,var(--line2));outline:none}
 .btn.danger{color:#ff6b5e;border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .btn.danger:hover{background:color-mix(in srgb,var(--acc) 12%,var(--paper))}
 .set-note{margin:10px 0 0;color:var(--mute);font-size:12px;line-height:1.5}
@@ -641,6 +644,10 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <div class="set-acct"><img id="setAcctAv" alt="" referrerpolicy="no-referrer" hidden><div><strong id="setAcct">Not signed in</strong><small id="setAcctSub">Sign in to save series and sync your library.</small></div></div>
         <button class="btn save" id="setAuthBtn" type="button">Sign in</button>
       </div>
+      <div class="set-row">
+        <div><strong>Your display name</strong><small>Shown to you across the app; optional, saved to your account.</small></div>
+        <div class="set-input"><input id="setNick" type="text" maxlength="40" placeholder="Display name" autocomplete="off"><button class="btn save" id="setNickSave" type="button">Save</button></div>
+      </div>
       <div class="set-actions">
         <button class="btn save" id="setExport" type="button">Export library</button>
         <button class="btn save" id="setImport" type="button">Import list</button>
@@ -814,7 +821,7 @@ const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=er
 const GUEST_KEY="itzmangalol3";
 const storeKeyFor=user=>(user&&user.sub)?`itzmangalol3_u_${safeText(user.sub,128)}`:GUEST_KEY;
 let storeKey=GUEST_KEY;
-function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,autoCheck:true,md:{},mdal:{},cz:{},src:{},upd:{},chk:"",chkAt:0};}
+function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,autoCheck:true,nickname:"",originFilter:"",md:{},mdal:{},cz:{},src:{},upd:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>!!(gUser&&gUser.sub);
 function normalizeState(raw){
@@ -837,6 +844,8 @@ function normalizeState(raw){
     if(raw.upd&&typeof raw.upd==="object")base.upd=raw.upd;
     if(typeof raw.chk==="string")base.chk=raw.chk.slice(0,40);
     if(Number.isFinite(raw.chkAt))base.chkAt=raw.chkAt;
+    if(typeof raw.nickname==="string")base.nickname=raw.nickname.slice(0,40);
+    if(typeof raw.originFilter==="string")base.originFilter=raw.originFilter.slice(0,8);
   }
   return base;
 }
@@ -871,14 +880,14 @@ function loadState(){
     catch(e){ st=defaultState(); loadPrefs(); }
   } else {
     // No login/register: library stays empty.
-    st.fav={}; st.hist={}; st.md={}; st.mdal={}; st.cz={}; st.src={}; st.upd={}; st.chk=""; st.chkAt=0;
+    st.fav={}; st.hist={}; st.md={}; st.mdal={}; st.cz={}; st.src={}; st.upd={}; st.chk=""; st.chkAt=0; st.nickname=""; st.originFilter="";
   }
   applyTheme();
 }
 const save=()=>{
   savePrefs();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck!==false,md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck!==false,nickname:st.nickname||"",originFilter:st.originFilter||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1507,7 +1516,7 @@ async function latestUpdates(existing){
         const m=by[c.id];
         if(!m||m.format==="NOVEL")continue;
         if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
-        if(filt.lang&&m.countryOfOrigin!==filt.lang)continue;
+        if((st.originFilter||filt.lang)&&m.countryOfOrigin!==(st.originFilter||filt.lang))continue;
         if(filt.status&&m.status!==filt.status)continue;
         out.push({...m,__upd:{ch:c.ch,at:c.at}});
       }
@@ -1824,7 +1833,7 @@ async function home(reset=true){
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else{
       const v={p:browse.page,s:browse.q?"SEARCH_MATCH":filt.sort};
-      if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
+      if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;if(st.originFilter)v.c=st.originFilter;else if(filt.lang)v.c=filt.lang;if(filt.status)v.stt=filt.status;
       const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
       const page=(d&&d.Page)||{};
       media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
@@ -1833,7 +1842,7 @@ async function home(reset=true){
     browse.items.push(...media);browse.more=hasMore;browse.page++;
     await hotP;await recP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
-    const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===filt.lang?" on":""}" data-lang="${k}" aria-pressed="${k===filt.lang}">${n}</button>`).join("");
+    const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===(st.originFilter||filt.lang)?" on":""}" data-lang="${k}" aria-pressed="${k===(st.originFilter||filt.lang)}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
     const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
@@ -1856,11 +1865,11 @@ async function home(reset=true){
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
-    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{filt.lang=b.dataset.lang;home()});
+    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();home()});
     $("#fg").onchange=e=>{filt.genre=e.target.value;home()};
     $("#ft").onchange=e=>{filt.status=e.target.value;home()};
     $("#fs").onchange=e=>{filt.sort=e.target.value;home()};
-    const fr=$("#freset");if(fr)fr.onclick=()=>{filt.genre="";filt.lang="";filt.status="";home()};
+    const fr=$("#freset");if(fr)fr.onclick=()=>{filt.genre="";filt.lang="";filt.status="";st.originFilter="";save();home()};
     const rb=$("#rand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
       try{
@@ -2679,8 +2688,9 @@ function renderSettings(){
   });
   const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
   const adm=isAdminUser();
+  const dispName=(st.nickname||"").trim()?(st.nickname||""):(gUser&&gUser.name?gUser.name:"Google user");
   if(gUser){
-    if(acct)acct.innerHTML=esc("Signed in as "+(gUser.name||gUser.email||"Google user"))+(adm?VBADGE:"");
+    if(acct)acct.innerHTML=esc("Signed in as "+dispName)+(adm?VBADGE:"");
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
     if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
@@ -2689,6 +2699,14 @@ function renderSettings(){
     if(sub)sub.textContent="Sign in to save series and sync your library.";
     if(av)av.hidden=true;
     if(ab)ab.textContent="Sign in";
+  }
+  const nickIn=$("#setNick");if(nickIn)nickIn.value=st.nickname||"";
+  const nickSave=$("#setNickSave");if(nickSave){
+    nickSave.onclick=()=>{
+      const v=((nickIn&&nickIn.value)||"").trim().slice(0,40);
+      st.nickname=v;save();renderSettings();
+      toast(v?"Display name saved":"Display name cleared");
+    };
   }
   const adminSec=$("#adminSection");
   if(adminSec){
@@ -2902,20 +2920,6 @@ if(requestModal)requestModal.addEventListener("click",e=>{
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
   closeRequest();
 });
-function openRequestMailto(name,chapters,notes){
-  const subject="Series request: "+name;
-  let body="Series name: "+name+"\n";
-  if(chapters)body+="Chapters: "+chapters+"\n";
-  if(notes)body+="Notes / link: "+notes+"\n";
-  body+="\nSent from ItzMangaLoL (itzmangalol.online)";
-  try{
-    const a=document.createElement("a");
-    a.href="mailto:"+ADMIN_EMAIL+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
-    a.style.display="none";
-    document.body.appendChild(a);a.click();a.remove();
-    return true;
-  }catch(e){return false}
-}
 async function sendRequest(){
   const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
   const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
@@ -2924,12 +2928,10 @@ async function sendRequest(){
   const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
   closeRequest();
   if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
-  let saved=false;
-  try{await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});saved=true;}catch(e){}
-  const mailed=openRequestMailto(name,chapters,notes);
-  if(saved)toast(mailed?"Request sent — thanks! Your email app also opened to send a copy.":"Request sent — thanks!");
-  else if(mailed)toast("Your email app opened to send the request to the admin.");
-  else toast("Couldn't send the request right now. Please try again.");
+  try{
+    await syncRequestPublic("/requests",{method:"POST",body:JSON.stringify({name,chapters,notes})});
+    toast("Request sent — thanks!");
+  }catch(e){toast("Couldn't send the request right now. Please try again.");}
 }
 const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
 
@@ -3015,7 +3017,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.originFilter||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
@@ -3064,14 +3066,14 @@ function renderAuth(){
   if(modal) modal.setAttribute("aria-labelledby", gUser ? "authTitleIn" : "authTitle");
   if(gUser){
     if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
-    const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent=safeText(gUser.name||gUser.email||"Account",24); btn.appendChild(span);
+    const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent=safeText((st.nickname||"").trim()||gUser.name||gUser.email||"Account",24); btn.appendChild(span);
     btn.title="Account"; btn.setAttribute("aria-label","Account");
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="none";
     if(inn) inn.style.display="block";
     const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
-    if(nm) nm.innerHTML=esc(safeText(gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
+    if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
     if(em) em.textContent=safeText(gUser.email||"",120);
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {

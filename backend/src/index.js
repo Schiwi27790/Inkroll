@@ -136,6 +136,8 @@ function normalizeLibrary(input) {
     upd: src.upd && typeof src.upd === "object" ? src.upd : {},
     chk: typeof src.chk === "string" ? src.chk.slice(0, 60) : "",
     chkAt: Number.isFinite(Number(src.chkAt)) ? Number(src.chkAt) : 0,
+    nickname: typeof src.nickname === "string" ? src.nickname.slice(0, 40) : "",
+    originFilter: typeof src.originFilter === "string" ? src.originFilter.slice(0, 8) : "",
     mdv: 2,
     updatedAt: Number.isFinite(Number(src.updatedAt)) ? Number(src.updatedAt) : now(),
   };
