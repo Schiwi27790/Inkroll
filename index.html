@@ -129,6 +129,43 @@ dialog.panel::backdrop{background:rgba(8,9,10,.62);backdrop-filter:blur(6px);-we
 .userbox strong{display:block;font-weight:700}
 .userbox small{color:var(--mute);word-break:break-word}
 
+/* ---------- Settings ---------- */
+dialog.settings-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px}
+.set-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.set-head h3{margin:0}
+.set-body{display:grid;gap:18px}
+.set-section{border-top:1px solid var(--line);padding-top:14px}
+.set-section:first-child{border-top:0;padding-top:0}
+.set-section h4{margin:0 0 8px;font:700 11px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0}
+.set-row + .set-row{border-top:1px solid var(--line)}
+.set-row strong{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+.set-row small{display:block;margin-top:3px;font-size:12px;line-height:1.45;color:var(--mute)}
+.seg{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:11px;background:var(--paper2);flex-shrink:0}
+.seg button{border:0;background:transparent;color:var(--mute);padding:7px 11px;border-radius:8px;font:600 12px/1 var(--body);white-space:nowrap;transition:background .14s,color .14s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.switch{position:relative;width:46px;height:26px;padding:0;border:1px solid var(--line2);border-radius:999px;background:var(--paper2);flex-shrink:0;transition:background .16s,border-color .16s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--mute);transition:transform .16s ease,background .16s}
+.switch[aria-checked=true]{background:color-mix(in srgb,var(--acc) 78%,var(--paper));border-color:var(--acc)}
+.switch[aria-checked=true]::after{transform:translateX(20px);background:#fff}
+.set-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.set-actions .btn{padding:10px 12px;font-size:12px}
+.btn.danger{color:#ff6b5e;border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.btn.danger:hover{background:color-mix(in srgb,var(--acc) 12%,var(--paper))}
+.set-note{margin:10px 0 0;color:var(--mute);font-size:12px;line-height:1.5}
+.set-acct{display:flex;align-items:center;gap:10px;min-width:0}
+.set-acct img{width:38px;height:38px;border-radius:999px;border:1px solid var(--line2);object-fit:cover;flex-shrink:0;background:var(--paper2)}
+.set-acct > div{min-width:0}
+@media(max-width:520px){
+  dialog.settings-panel{padding:18px 14px}
+  .set-row{flex-wrap:wrap;gap:8px}
+  .set-row > div:first-child{flex:1 1 180px;min-width:0}
+  .set-row .seg{width:100%}
+  .set-row .seg button{flex:1;padding:9px 8px}
+  .set-row .btn{flex:1 1 auto}
+}
+
 /* ---------- Page frame ---------- */
 main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14px 96px}
 .section{margin-top:30px;padding-top:0}
@@ -420,7 +457,7 @@ dialog#rd::backdrop{background:#050504}
         <button id="nL" class="iconbtn on" type="button" aria-label="Browse" title="Browse" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></button>
         <button id="nB" class="iconbtn" type="button" aria-label="Your Library" title="Your Library" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
         <button id="nH" class="iconbtn" type="button" aria-label="Reading history" title="Reading history" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg></button>
-        <button id="th" class="iconbtn" type="button" aria-label="Switch to light theme" title="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button id="setBtn" class="iconbtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
         <button id="authBtn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
       </nav>
     </div>
@@ -452,6 +489,72 @@ dialog#rd::backdrop{background:#050504}
       <button id="authLogout" class="btn primary" type="button">Log out</button>
       <button id="authClose2" class="btn ghost" type="button">Close</button>
     </div>
+  </div>
+</dialog>
+<dialog id="settingsModal" class="panel settings-panel" closedby="any" aria-labelledby="setTitle">
+  <div class="set-head">
+    <h3 id="setTitle">Settings</h3>
+    <button id="setClose" class="sqbtn" type="button" aria-label="Close settings" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div class="set-body">
+    <section class="set-section">
+      <h4>Appearance</h4>
+      <div class="set-row">
+        <div><strong>Theme</strong><small>Dark, light, or match your device.</small></div>
+        <div class="seg" role="group" aria-label="Theme">
+          <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+          <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+          <button type="button" data-set-theme="system" aria-pressed="false">System</button>
+        </div>
+      </div>
+    </section>
+    <section class="set-section">
+      <h4>Reader</h4>
+      <div class="set-row">
+        <div><strong>Reading mode</strong><small>Default layout when a chapter opens.</small></div>
+        <div class="seg" role="group" aria-label="Reading mode">
+          <button type="button" data-set-reader="scroll" aria-pressed="false">Scroll</button>
+          <button type="button" data-set-reader="paged" aria-pressed="false">Paged</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div><strong>Page width</strong><small>Fit pages to the screen or keep them narrow.</small></div>
+        <div class="seg" role="group" aria-label="Page width">
+          <button type="button" data-set-width="fit" aria-pressed="false">Fit width</button>
+          <button type="button" data-set-width="narrow" aria-pressed="false">Narrow</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div><strong>Data saver</strong><small>Use compressed page images on mobile data.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Data saver" aria-checked="false" data-set-toggle="saver"></button>
+      </div>
+    </section>
+    <section class="set-section">
+      <h4>Updates</h4>
+      <div class="set-row">
+        <div><strong>Automatic updates</strong><small>Check for new chapters in the background while signed in.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Automatic updates" aria-checked="true" data-set-toggle="autoCheck"></button>
+      </div>
+      <div class="set-row">
+        <div><strong>Check now</strong><small id="setUpdNote">—</small></div>
+        <button class="btn save" id="setCheck" type="button">Check now</button>
+      </div>
+    </section>
+    <section class="set-section">
+      <h4>Library &amp; data</h4>
+      <div class="set-row">
+        <div class="set-acct"><img id="setAcctAv" alt="" referrerpolicy="no-referrer" hidden><div><strong id="setAcct">Not signed in</strong><small id="setAcctSub">Sign in to save series and sync your library.</small></div></div>
+        <button class="btn save" id="setAuthBtn" type="button">Sign in</button>
+      </div>
+      <div class="set-actions">
+        <button class="btn save" id="setExport" type="button">Export library</button>
+        <button class="btn save" id="setImport" type="button">Import list</button>
+        <input id="setImpFile" type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden>
+        <button class="btn save" id="setClearHist" type="button">Clear history</button>
+        <button class="btn ghost danger" id="setClearLib" type="button">Clear library</button>
+      </div>
+      <p class="set-note" id="setDataNote">Data actions affect your account's saved series and reading history.</p>
+    </section>
   </div>
 </dialog>
 <main id="app"></main>
@@ -531,7 +634,7 @@ const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=er
 const GUEST_KEY="itzmangalol3";
 const storeKeyFor=user=>(user&&user.sub)?`itzmangalol3_u_${safeText(user.sub,128)}`:GUEST_KEY;
 let storeKey=GUEST_KEY;
-function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,md:{},mdal:{},upd:{},chk:"",chkAt:0};}
+function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,autoCheck:true,md:{},mdal:{},upd:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>!!(gUser&&gUser.sub);
 function normalizeState(raw){
@@ -541,8 +644,9 @@ function normalizeState(raw){
     if(raw.hist&&typeof raw.hist==="object")base.hist=raw.hist;
     if(raw.mode==="paged"||raw.mode==="scroll")base.mode=raw.mode;
     if(typeof raw.fit==="boolean")base.fit=raw.fit;
-    if(raw.theme==="light"||raw.theme==="dark")base.theme=raw.theme;
+    if(raw.theme==="light"||raw.theme==="dark"||raw.theme==="system")base.theme=raw.theme;
     if(typeof raw.saver==="boolean")base.saver=raw.saver;
+    if(typeof raw.autoCheck==="boolean")base.autoCheck=raw.autoCheck;
     /* v2 mappings only: older cached MangaDex IDs may have come from the loose title matcher */
     if(raw.mdv===2){
       if(raw.md&&typeof raw.md==="object")base.md=raw.md;
@@ -561,12 +665,22 @@ function loadPrefs(){
     if(raw&&typeof raw==="object"){
       if(raw.mode==="paged"||raw.mode==="scroll") st.mode=raw.mode;
       if(typeof raw.fit==="boolean") st.fit=raw.fit;
-      if(raw.theme==="light"||raw.theme==="dark") st.theme=raw.theme;
+      if(raw.theme==="light"||raw.theme==="dark"||raw.theme==="system") st.theme=raw.theme;
       if(typeof raw.saver==="boolean") st.saver=raw.saver;
+      if(typeof raw.autoCheck==="boolean") st.autoCheck=raw.autoCheck;
     }
   }catch(e){}
 }
-function savePrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify({mode:st.mode,fit:!!st.fit,theme:st.theme||"",saver:!!st.saver}))}catch(e){}}
+function savePrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify({mode:st.mode,fit:!!st.fit,theme:st.theme||"",saver:!!st.saver,autoCheck:st.autoCheck!==false}))}catch(e){}}
+function themePref(){const t=st.theme;return (t==="light"||t==="dark"||t==="system")?t:"dark"}
+function systemLight(){try{return matchMedia("(prefers-color-scheme: light)").matches}catch(e){return false}}
+function effectiveTheme(){const p=themePref();return p==="system"?(systemLight()?"light":"dark"):p}
+function applyTheme(){
+  const eff=effectiveTheme();
+  document.documentElement.dataset.theme=eff;
+  const m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.content=eff==="dark"?"#111315":"#f6f4ef";
+}
 function loadState(){
   st=defaultState();
   loadPrefs();
@@ -577,12 +691,12 @@ function loadState(){
     // No login/register: library stays empty.
     st.fav={}; st.hist={}; st.md={}; st.mdal={}; st.upd={}; st.chk=""; st.chkAt=0;
   }
-  if(st.theme==="light"||st.theme==="dark")document.documentElement.dataset.theme=st.theme;
+  applyTheme();
 }
 const save=()=>{
   savePrefs();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck!==false,md:st.md||{},mdal:st.mdal||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1204,6 +1318,7 @@ async function checkUpdates(force){
   else if(force)toast("No new chapters found");
 }
 function autoUpdates(){
+  if(st.autoCheck===false)return;
   if(typeof document!=="undefined"&&document.visibilityState&&document.visibilityState!=="visible")return;
   if(!canUseLibrary()||!Object.keys(st.fav).length)return;
   if(Date.now()-(st.chkAt||0)<9e5)return;
@@ -1265,7 +1380,7 @@ async function home(reset=true){
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
-    if(!browse.q){updRow();checkUpdates()}
+    if(!browse.q){updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
   }catch(e){fail(e)}
 }
@@ -1778,11 +1893,143 @@ $("#q").addEventListener("keydown",e=>{
   else if(e.key==="Enter"){e.preventDefault();clearTimeout(tm);e.target.blur();if(view==="home"){home()}else location.hash="#/"}
 });
 const syncThemeBtn=()=>{
-  const b=$("#th"),dark=(document.documentElement.dataset.theme||"dark")==="dark",l=dark?"Switch to light theme":"Switch to dark theme";
-  b.setAttribute("aria-label",l);b.title=l;
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=dark?"#111315":"#f6f4ef";
+  applyTheme();
+  document.querySelectorAll("[data-set-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.setTheme===themePref())));
 };
-$("#th").onclick=()=>{const d=document.documentElement,is=(d.dataset.theme||"dark")==="dark";st.theme=is?"light":"dark";d.dataset.theme=st.theme;save();syncThemeBtn()};
+try{
+  const mq=matchMedia("(prefers-color-scheme: light)");
+  const onScheme=()=>{if(themePref()==="system")applyTheme()};
+  if(mq.addEventListener)mq.addEventListener("change",onScheme);
+  else if(mq.addListener)mq.addListener(onScheme);
+}catch(e){}
+
+// ---- Settings ----
+const settingsModal=$("#settingsModal");
+function openSettings(){
+  if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
+  renderSettings();
+  if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
+}
+function closeSettings(){
+  if(!settingsModal) return;
+  if(typeof settingsModal.close==="function"&&settingsModal.open)settingsModal.close();else settingsModal.removeAttribute("open");
+}
+function armButton(btn,label,fn){
+  if(!btn) return;
+  if(btn.dataset.arm==="1"){delete btn.dataset.arm;clearTimeout(btn._armT);btn.textContent=label;fn();return}
+  btn.dataset.arm="1";btn.textContent="Tap again to confirm";
+  clearTimeout(btn._armT);
+  btn._armT=setTimeout(()=>{if(btn.isConnected&&btn.dataset.arm==="1"){delete btn.dataset.arm;btn.textContent=label}},3000);
+}
+function renderSettings(){
+  if(!settingsModal) return;
+  document.querySelectorAll("[data-set-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.setTheme===themePref())));
+  document.querySelectorAll("[data-set-reader]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.setReader===st.mode)));
+  document.querySelectorAll("[data-set-width]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.setWidth==="fit")===!!st.fit)));
+  document.querySelectorAll("[data-set-toggle]").forEach(b=>{
+    const k=b.dataset.setToggle;
+    b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
+  });
+  const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
+  if(gUser){
+    if(acct)acct.textContent="Signed in as "+(gUser.name||gUser.email||"Google user");
+    if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
+    if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
+    if(ab)ab.textContent="Account";
+  }else{
+    if(acct)acct.textContent="Not signed in";
+    if(sub)sub.textContent="Sign in to save series and sync your library.";
+    if(av)av.hidden=true;
+    if(ab)ab.textContent="Sign in";
+  }
+  const signedIn=canUseLibrary();
+  ["setExport","setImport","setClearHist","setClearLib"].forEach(id=>{const b=$("#"+id);if(b)b.disabled=!signedIn});
+  const note=$("#setUpdNote"),chk=$("#setCheck"),favCount=Object.keys(st.fav||{}).length;
+  if(note){
+    if(!signedIn)note.textContent="Sign in to check for new chapters.";
+    else if(!favCount)note.textContent="Save a series first to get update alerts.";
+    else note.textContent=(st.chkAt?"Last checked "+agoIso(new Date(st.chkAt).toISOString())+". ":"")+"Server refresh runs every 15 minutes.";
+  }
+  if(chk)chk.disabled=!signedIn||!favCount||chkBusy;
+  const dn=$("#setDataNote");
+  if(dn)dn.textContent=signedIn?"Clearing history or library affects your account and syncs to your other devices.":"Sign in to import, export, or clear library data.";
+}
+const setBtn=$("#setBtn");if(setBtn)setBtn.onclick=openSettings;
+const setClose=$("#setClose");if(setClose)setClose.onclick=closeSettings;
+if(settingsModal)settingsModal.addEventListener("click",e=>{
+  if(e.target!==settingsModal) return;
+  const r=settingsModal.getBoundingClientRect();
+  if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) return;
+  closeSettings();
+});
+document.querySelectorAll("[data-set-theme]").forEach(b=>b.onclick=()=>{
+  const v=b.dataset.setTheme;
+  if(v!=="dark"&&v!=="light"&&v!=="system") return;
+  st.theme=v;save();syncThemeBtn();
+  toast("Theme: "+(v==="system"?"System":v==="light"?"Light":"Dark"));
+});
+document.querySelectorAll("[data-set-reader]").forEach(b=>b.onclick=()=>{
+  const v=b.dataset.setReader;
+  if(v!=="scroll"&&v!=="paged") return;
+  st.mode=v;save();modeUI();renderSettings();
+  toast("Reading mode: "+(v==="paged"?"Paged":"Scroll"));
+});
+document.querySelectorAll("[data-set-width]").forEach(b=>b.onclick=()=>{
+  st.fit=b.dataset.setWidth==="fit";save();modeUI();renderSettings();
+  toast(st.fit?"Page width: Fit":"Page width: Narrow");
+});
+document.querySelectorAll("[data-set-toggle]").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.setToggle;
+  if(k==="saver"){
+    st.saver=!st.saver;save();renderSettings();toast(st.saver?"Data saver on":"Data saver off");
+  }else if(k==="autoCheck"){
+    st.autoCheck=st.autoCheck===false;save();renderSettings();
+    const on=st.autoCheck!==false;
+    toast(on?"Automatic updates on":"Automatic updates off");
+    if(on)checkUpdates();
+  }
+});
+const setAuthBtn=$("#setAuthBtn");if(setAuthBtn)setAuthBtn.onclick=()=>{closeSettings();openAuth()};
+const setCheck=$("#setCheck");if(setCheck)setCheck.onclick=async()=>{
+  if(!canUseLibrary()){toast("Sign in to check updates");return}
+  if(!Object.keys(st.fav||{}).length){toast("Save a series first");return}
+  if(setCheck)setCheck.disabled=true;setCheck.textContent="Checking…";
+  try{await checkUpdates(true)}catch(e){}
+  if(setCheck)setCheck.textContent="Check now";
+  renderSettings();
+};
+const setExport=$("#setExport");if(setExport)setExport.onclick=()=>{
+  if(!canUseLibrary()){toast("Sign in to export your library");return}
+  exportLibrary();
+};
+const setImport=$("#setImport"),setImpFile=$("#setImpFile");
+if(setImport&&setImpFile)setImport.onclick=()=>{
+  if(!canUseLibrary()){toast("Sign in to import a list");return}
+  setImpFile.click();
+};
+if(setImpFile)setImpFile.onchange=e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";
+  if(!f) return;
+  if(!canUseLibrary()){toast("Sign in to import a list");return}
+  closeSettings();
+  if(location.hash!=="#/saved") location.hash="#/saved";
+  setTimeout(()=>importList(f),180);
+};
+const setClearHist=$("#setClearHist");if(setClearHist)setClearHist.onclick=()=>{
+  if(!canUseLibrary()){toast("Sign in first");return}
+  armButton(setClearHist,"Clear history",()=>{
+    st.hist={};save();renderSettings();toast("Reading history cleared");
+  });
+};
+const setClearLib=$("#setClearLib");if(setClearLib)setClearLib.onclick=()=>{
+  if(!canUseLibrary()){toast("Sign in first");return}
+  armButton(setClearLib,"Clear library",()=>{
+    st.fav={};st.upd={};st.chk="";st.chkAt=0;save();renderSettings();
+    const up=$("#upd");if(up)updRow();
+    if(view==="fav")shelf("fav");
+    toast("Library cleared");
+  });
+};
 document.addEventListener("error",e=>{const t=e.target;if(t&&t.tagName==="IMG"&&t.closest&&t.closest(".poster,.hero-cover,.hero-bg"))t.style.display="none"},true);
 app.addEventListener("click",e=>{
   const b=e.target.closest?e.target.closest("[data-fav]"):null;if(!b||!app.contains(b))return;
@@ -1847,7 +2094,7 @@ async function pullCloudLibrary(){
     const j=await syncRequest("/library",{method:"GET"});
     const lib=j&&j.library;
     if(lib&&typeof lib==="object"){
-      st=normalizeState({...lib,mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver});
+      st=normalizeState({...lib,mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck});
       save();
       renderAuth(); syncThemeBtn(); route();
     }
@@ -1938,7 +2185,7 @@ async function handleGoogleCredential(resp){
       const cloudHas=hasLibraryData(cloud);
       const localHas=hasLibraryData(st);
       if(cloudHas || !localHas){
-        st=normalizeState({...(cloud||{}),mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver});
+        st=normalizeState({...(cloud||{}),mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck});
       }
       // if cloud is empty but local has data, keep local and push it below
       save();
@@ -2003,7 +2250,7 @@ const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) return;
   closeAuth();
 });
-addEventListener("keydown",e=>{if(e.key==="Escape") closeAuth();});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings()}});
 loadUser();
 storeKey=storeKeyFor(gUser);
 loadState();
