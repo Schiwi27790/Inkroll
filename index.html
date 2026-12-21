@@ -2751,6 +2751,15 @@ function renderSettings(){
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
     if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
+    // Show registration count for admin only
+    let regCount=0;
+    if(adm&&syncEnabled()){
+      try{
+        const r=await fetch(SYNC_API+"/admin/registration-count",{method:"GET",headers:{"Accept":"application/json"},credentials:"omit"});
+        if(r.ok){const j=await r.json();regCount=Number(j&&j.count||0);}
+      }catch(e){}
+    }
+    sub.textContent=regCount>0?"Synd: "+regCount+" registered"+(regCount===1?" on this account":""):sub.textContent;
   }else{
     if(acct)acct.textContent="Not signed in";
     if(sub)sub.textContent="Sign in to save series and sync your library.";

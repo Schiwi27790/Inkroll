@@ -516,6 +516,19 @@ async function handlePostRequest(request, env) {
   return json({ ok: true, id }, 201);
 }
 
+// ---- Registration counter ----
+// Returns the total number of registered users (from the users table).
+async function handleAdminGetRegistrationCount(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  if (!isAdminEmail(env, session.user.email)) return json({ ok: false, error: "Forbidden" }, 403);
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS cnt FROM users"
+  ).first();
+  const cnt = Number(row && row.cnt ? row.cnt : 0);
+  return json({ ok: true, count: cnt });
+}
+
 // Admin only: list all requests, newest first.
 async function handleAdminGetRequests(request, env) {
   const session = await getSession(env, request);
@@ -674,6 +687,8 @@ export default {
         res = await handleAdminUpdateRequest(request, env);
       } else if (request.method === "POST" && url.pathname === "/auth/logout") {
         res = await handleLogout(request, env);
+      } else if (request.method === "GET" && url.pathname === "/admin/registration-count") {
+        res = await handleAdminGetRegistrationCount(request, env);
       } else {
         res = json({ ok: false, error: "Not found" }, 404);
       }
