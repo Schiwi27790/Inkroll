@@ -3159,7 +3159,7 @@ async function series(id){
     bindRails(app);
     // Load my profile publicId first if empty, so Delete buttons work on own comments
     if (!myProfilePublicId) {
-      myProfilePublicId = safeText((async () => { const j = await syncRequest("/users/me/profile-privacy", {method: "GET"}); return j.publicId || ""; })(), 80);
+      try{ await fetchMyProfilePrivacy(); }catch(e){}
     }
     initComments(id);
     initCommentDelete();
@@ -3289,7 +3289,7 @@ async function communitySeries(id){
     };
     // Load my profile publicId first if empty, so Delete buttons work on own comments
     if (!myProfilePublicId) {
-      myProfilePublicId = safeText((async () => { const j = await syncRequest("/users/me/profile-privacy", {method: "GET"}); return j.publicId || ""; })(), 80);
+      try{ await fetchMyProfilePrivacy(); }catch(e){}
     }
     initComments(id,"");
     initCommentDelete();
@@ -4744,6 +4744,17 @@ async function syncRequest(path,opts={}){
   if(!r.ok) throw new Error((j&&j.error)||("Sync failed "+r.status));
   return j;
 }
+// Comment endpoints work signed-in (Authorization sent) or anonymous (no header);
+// the backend decides which delete/post rules apply.
+async function commentRequest(path,opts={}){
+  if(!SYNC_API) throw new Error("Sync not configured");
+  const headers={"Content-Type":"application/json",...(opts.headers||{})};
+  if(syncToken) headers["Authorization"]="Bearer "+syncToken;
+  const r=await fetch(SYNC_API+path,{...opts,headers,credentials:"omit",cache:"no-store"});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.error)||("Sync failed "+r.status));
+  return j;
+}
 // ---- Comments ----
 async function loadComments(alId,chapterId,listSelector){
   const list=$(listSelector||"#commentsList");
@@ -4773,23 +4784,16 @@ async function loadComments(alId,chapterId,listSelector){
         whoInner = '<a class="comment-userlink comment-name-link" href="'+esc(href)+'">'+nameHtml+'</a><div class="comment-meta">'+agoIso(c.createdAt)+'</div>';
       }
 
-      // Delete button: show only for own comments (signed-in) or own anonymous comments
+      // Delete button: only for own comments (signed-in) or own anonymous
+      // comments (this device holds the one-time delete token)
       var deleteBtnHtml = "";
-      if (c.isAnonymous) {
-        // Anonymous comment: check if this is the current user's anonymous comment
-        var myAnonToken = localStorage.getItem("comment_delete_token_" + c.id);
-        if (myAnonToken) {
-          deleteBtnHtml = '<button class="btn-sm comment-delete" data-comment-id="' + c.id + '" title="Delete your comment">Delete</button>';
-        }
-      } else if (!mine && !isAdminUser()) {
-        // Not own comment and not admin: no delete button
-        deleteBtnHtml = "";
-      } else if (mine || isAdminUser()) {
-        // Own comment or admin: show delete button
-        deleteBtnHtml = '<button class="btn-sm comment-delete" data-comment-id="' + c.id + '" title="Delete your comment">Delete</button>';
+      var isAnonComment = !pid && (!c.user || !c.user.name || c.user.name === "Anonymous");
+      var canDelete = (isAnonComment && !!localStorage.getItem("comment_delete_token_" + c.id)) || mine || isAdminUser();
+      if (canDelete) {
+        deleteBtnHtml = '<button class="btn-sm comment-delete" data-comment-id="' + c.id + '" data-al-id="' + esc(alId) + '" data-chapter-id="' + esc(chapterId||"") + '" data-list="' + esc(listSelector||"#commentsList") + '" title="Delete your comment">Delete</button>';
       }
 
-      return '<div class="comment">'+avatar+'<div class="comment-content"><div class="comment-head"><div class="comment-who">'+whoInner+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div><button class="btn-sm comment-delete float-right d-none d-md-block" data-comment-id="' + c.id + '" title="Delete your comment">Delete</button></div>';
+      return '<div class="comment">'+avatar+'<div class="comment-content"><div class="comment-head"><div class="comment-who">'+whoInner+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div>'+deleteBtnHtml+'</div>';
     }).join("");
   }catch(e){
     list.innerHTML='<div class="comments-error">Failed to load comments.</div>';
@@ -4797,10 +4801,15 @@ async function loadComments(alId,chapterId,listSelector){
 }
 async function postComment(alId,chapterId,body,listSelector){
   if(!body||!body.trim()) return;
-  if(!syncEnabled()) return;
   try{
     var payload={alId:alId,chapterId:chapterId||"",body:body.trim()};
-    await syncRequest("/comments",{method:"POST",body:JSON.stringify(payload)});
+    var j=await commentRequest("/comments",{method:"POST",body:JSON.stringify(payload)});
+    // Anonymous posts get a one-time delete token: save it so the author can delete later
+    try{
+      if(j&&j.comment&&j.comment.isAnonymous&&j.comment.id&&j.comment.deleteToken){
+        localStorage.setItem("comment_delete_token_"+j.comment.id,j.comment.deleteToken);
+      }
+    }catch(e){}
     var ta=$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
     await loadComments(alId,chapterId,listSelector);
@@ -4824,18 +4833,20 @@ var commentDeleteInitialized = false;
 function initCommentDelete(){
   if (commentDeleteInitialized) return;
   commentDeleteInitialized = true;
-  // Delete button click: show confirm, then delete via API
-  // Use event delegation on the app container since .comment-delete buttons
-  // are inserted dynamically after comments load
+  // Delete button click: delegate on the app container since .comment-delete
+  // buttons are inserted dynamically after comments load.
+  // The confirm dialog lives inside deleteComment() only — no second prompt here.
   app.addEventListener('click', function(e) {
     var btn = e.target.closest('.comment-delete');
     if(!btn) return;
     e.stopPropagation();
     var commentId = btn.getAttribute('data-comment-id');
     if(!commentId) return;
-    if(confirm('Are you sure you want to delete this comment?')) {
-      deleteComment(commentId);
-    }
+    deleteComment(commentId,{
+      alId: btn.getAttribute('data-al-id')||"",
+      chapterId: btn.getAttribute('data-chapter-id')||"",
+      listSelector: btn.getAttribute('data-list')||"#commentsList"
+    });
   });
 }
 
@@ -4864,38 +4875,31 @@ function initChapterComments(alId,chapterId){
   initCommentDelete();
 }
 
-// Delete comment via API
-function deleteComment(commentId) {
+// Delete comment via API — single confirm lives here.
+// Signed-in: backend matches the comment's sub to the session (admins can delete any).
+// Anonymous: backend requires the one-time ?deleteToken= saved when the comment was posted.
+async function deleteComment(commentId,ctx){
   if (!commentId) return;
   if (!confirm('Are you sure you want to delete this comment?')) return;
-
-  // Use syncRequest so it hits the Worker with the Bearer token (or empty for non-admin)
-  var headers = {};
-  if (syncEnabled()) {
-    headers["Authorization"] = "Bearer " + syncToken;
-  }
-  headers["Content-Type"] = "application/json";
-
-  syncRequest("/comments/" + commentId, { method: "DELETE", headers: headers }).then(function(r) {
-    var j = r.json ? r.json() : Promise.resolve(r);
-    return j;
-  }).then(function(j) {
-    if (j && j.ok) {
-      // Remove the comment from DOM
-      var commentEl = document.querySelector('.comment[data-comment-id="' + commentId + '"]');
-      if (commentEl) commentEl.remove();
-      // If there were replies under this comment, show "[deleted]"
-      var replies = document.querySelectorAll('.comment-thread .comment[data-parentid="' + commentId + '"]');
-      replies.forEach(function(r) {
-        r.innerHTML = '<div class="comment"><div class="comment-content"><div class="comment-head"><div class="comment-who">[deleted]</div></div></div></div>';
-      });
-      toast("Comment deleted.");
-    } else {
-      toast(j && j.error ? j.error : "Failed to delete comment");
+  ctx = ctx || {};
+  var alId = ctx.alId || "", chapterId = ctx.chapterId || "", listSelector = ctx.listSelector || "#commentsList";
+  try{
+    var path = "/comments/" + encodeURIComponent(commentId);
+    if (!syncEnabled()) {
+      var tk = "";
+      try{ tk = localStorage.getItem("comment_delete_token_" + commentId) || ""; }catch(e){}
+      if (!tk) { toast("You can only delete anonymous comments posted from this device."); return; }
+      path += "?deleteToken=" + encodeURIComponent(tk);
     }
-  }).catch(function(e) {
-    toast("Error deleting comment: " + (e.message || e));
-  });
+    await commentRequest(path,{method:"DELETE"});
+    try{ localStorage.removeItem("comment_delete_token_" + commentId); }catch(e){}
+    toast("Comment deleted.");
+    // Reload the list — the old code removed a DOM node that never matched,
+    // so the comment stayed visible even after a successful delete.
+    await loadComments(alId,chapterId,listSelector);
+  }catch(e){
+    toast((e&&e.message)||"Failed to delete comment");
+  }
 }
 
 // ---- Board: announcements + community chat ----
