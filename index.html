@@ -2325,7 +2325,7 @@ function hotHTML(){
 // ---- "Because you saved ..." recommendations ----
 let recs={forId:"",title:"",items:[]};
 async function loadRecs(){
-  const favs=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object").sort((a,b)=>String(b[1].since||"").localeCompare(String(a[1].since||"")));
+  const favs=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object").sort((a,b)=>savedAtMs(b[1].since)-savedAtMs(a[1].since));
   if(!favs.length){recs={forId:"",title:"",items:[]};return}
   const [a,f]=favs[0],id=safeAl(a);
   if(recs.forId===String(id)&&recs.items.length)return;
@@ -2366,6 +2366,12 @@ const updLatestCache=new Map();
 const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
 const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
 const isoMs=v=>{const n=Date.parse(String(v||""));return Number.isFinite(n)?n:0};
+function savedAtMs(v){
+  if(v==null||v==="")return 0;
+  const n=Number(v);
+  if(Number.isFinite(n)&&n>0)return n<1e12?n*1000:n;
+  return isoMs(v);
+}
 function updList(){
   return Object.entries(st.upd||{})
     .map(([id,u])=>({id:safeAl(id)||safeId(id)||id,u}))
@@ -2470,16 +2476,8 @@ function applyServerUpdates(updates,meta){
         // Diagnose: show how many new chapters were found for this series
         if(picks.length===1)updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+(picks[0].url?" (external)":"")});
         else updDiag.push({t:f.t,s:picks.length+" new chapter"+(picks.length>1?"s ":"")+" — "+picks[0].ch+(picks[0].url?" (external)":"")});
-        // Also update the library entry's chapter & since-date so the library
-        // always reflects the latest release (instead of only showing it in "New Chapters").
-        const nowMs = Date.now();
-        st.fav[a] = {
-          ...f,
-          ch: picks[0]?.ch || f.ch || "",
-          since: picks[0]?.at ? String(picks[0]?.at) : (f.since || nowMs),
-          // Keep any existing extra fields (status, idMal, alts, etc.)
-          ...f
-        };
+        // Chapter checks must not change the library's saved date or reading progress.
+        // Keep release notifications in st.upd; leave the saved entry untouched.
       }else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
     }else if(keep.has(String(a))){
       updDiag.push({t:f.t,s:"Check failed — kept previous"});
@@ -2865,7 +2863,7 @@ function shelf(kind){
     if(sSort==="title")ids.sort((a,b)=>tOf(a).localeCompare(tOf(b)));
     else if(sSort==="reading")ids.sort((a,b)=>safeInt(st.hist[b]&&st.hist[b].at)-safeInt(st.hist[a]&&st.hist[a].at)||tOf(a).localeCompare(tOf(b)));
     else if(sSort==="status")ids.sort((a,b)=>String((o[a]&&o[a].status)||"~").localeCompare(String((o[b]&&o[b].status)||"~"))||tOf(a).localeCompare(tOf(b)));
-    else ids.sort((a,b)=>String((o[b]&&o[b].since)||"").localeCompare(String((o[a]&&o[a].since)||"")));
+    else ids.sort((a,b)=>savedAtMs(o[b]&&o[b].since)-savedAtMs(o[a]&&o[a].since)||tOf(a).localeCompare(tOf(b)));
   }
   const sts=[...new Set(Object.values(st.fav).map(x=>x&&x.status).filter(Boolean))];
   if(!isFav)sf="";else if(sf&&!sts.includes(sf))sf="";
