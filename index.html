@@ -2592,7 +2592,7 @@ async function clientCheckUpdates(force){
       okCount++;
     }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"Comizy check failed"})}
   };
-  for(let i=0;i<items.length;i+=8){if(Date.now()>deadline)break;await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));updRow()}
+  for(let i=0;i<items.length;i+=8){if(Date.now()>deadline)break;await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));}
   for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
   if(items.length&&okCount===0&&failedCount>0)throw lastErr||new Error("Couldn't reach chapter sources.");
   st.chkAt=Date.now();save();syncLibDot();
