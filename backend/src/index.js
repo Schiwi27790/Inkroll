@@ -736,7 +736,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   // never be reused for a safe-only reader (and vice versa).
   const cacheKey = String(alId) + "|" + src + "|" + ratingKey;
   const cached = await getLatestCache(env, cacheKey);
-  if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
+  if (!force && cached && cached.srcId === safeIdStr(srcId) && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
   const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
