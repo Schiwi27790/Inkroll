@@ -197,21 +197,13 @@ header.searching .searchbar{display:flex}
 .footsupport span{display:block;margin-top:3px;color:var(--mute);font-size:13px;line-height:1.5}
 @media(max-width:520px){.set-row .bmc-btn{flex:1 1 auto}}
 
-/* ---------- Request a manga (floating button + form) ---------- */
+/* ---------- Request a series (floating button + dialog) ---------- */
 .reqfab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:38;display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid color-mix(in srgb,var(--acc) 65%,#000);border-radius:999px;background:var(--acc);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s,background .15s}
 .reqfab:hover{background:var(--acc2);transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42)}
 .reqfab:active{transform:translateY(0)}
 .reqfab svg{width:26px;height:26px}
 dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .req-lead{color:var(--mute);font-size:14px;line-height:1.6;margin:0 0 16px}
-.req-field{display:block;margin-bottom:14px}
-.req-field > span{display:block;margin-bottom:6px;font:700 11px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
-.req-field input,.req-field textarea{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid var(--line2);border-radius:12px;background:var(--paper2);color:var(--ink);font:500 14px/1.4 var(--body);outline:none;transition:border-color .14s,box-shadow .14s}
-.req-field input:focus,.req-field textarea:focus{border-color:color-mix(in srgb,var(--acc) 50%,var(--line2));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 12%,transparent)}
-.req-field input::placeholder,.req-field textarea::placeholder{color:var(--mute2)}
-.req-field textarea{resize:vertical;min-height:76px}
-.req-field.err input,.req-field.err textarea{border-color:#e5484d;box-shadow:0 0 0 4px rgba(229,72,77,.14)}
-.req-field.err > span{color:#e5484d}
 .req-actions{margin-top:4px}
 .req-note{margin:14px 0 0}
 @media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
@@ -232,6 +224,9 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .adm-empty{color:var(--mute);font-size:13px;padding:6px 0}
 .adm-msg{color:var(--mute);font-size:12.5px;margin-top:8px}
 .adm-stat{font:800 22px/1 var(--display);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+.adm-stat-wrap{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
+.adm-new{display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;font:700 11px/1 var(--ui);color:#1f8f5f;background:rgba(31,143,95,.12);border:1px solid rgba(31,143,95,.25);white-space:nowrap}
+.adm-new[hidden]{display:none}
 
 /* ---------- Dialog ---------- */
 dialog.panel{position:fixed;inset:0;margin:auto;max-width:min(calc(100% - 32px),430px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;color:var(--ink);width:min(100%,430px);background:var(--paper);border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -925,8 +920,8 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <h4>Admin</h4>
       <div class="adm-msg" id="admHint" hidden></div>
       <div class="set-row">
-        <div><strong>Registered users</strong><small>Total accounts created on ItzMangaLoL.</small></div>
-        <span class="adm-stat" id="admUserCount">—</span>
+        <div><strong>Registered users</strong><small>Total accounts created on ItzMangaLoL. Refreshes automatically while this panel is open.</small></div>
+        <span class="adm-stat-wrap"><span class="adm-new" id="admUserNew" hidden></span><span class="adm-stat" id="admUserCount">—</span></span>
       </div>
       <div class="set-row">
         <div><strong>Requested series</strong><small>What readers asked to have added. Mark as added or dismiss.</small></div>
@@ -963,17 +958,12 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 <main id="app"></main>
 <dialog id="requestModal" class="panel req-panel" closedby="any" aria-labelledby="reqTitle">
   <div class="set-head">
-    <h3 id="reqTitle">Request a manga</h3>
+    <h3 id="reqTitle">Request a series</h3>
     <button id="reqClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
   </div>
-  <p class="req-lead">Manga not showing here? Not added yet? Send the details and we'll add it.</p>
-  <div class="req-form">
-    <label class="req-field"><span>Name</span><input id="reqName" type="text" name="name" maxlength="120" placeholder="Series / manga name" autocomplete="off"></label>
-    <label class="req-field"><span>Chapters</span><input id="reqChapters" type="text" name="chapters" inputmode="numeric" maxlength="60" placeholder="Total chapters (numbers only)" autocomplete="off"></label>
-    <label class="req-field"><span>Link or notes (optional)</span><textarea id="reqNotes" name="notes" rows="3" maxlength="400" placeholder="A link, or anything else that helps"></textarea></label>
-  </div>
+  <p class="req-lead">Manga not showing here? Not added yet? Email us the title, type (manga/manhwa/manhua) and a link — we'll add it.</p>
   <div class="row req-actions">
-    <button id="reqSend" class="btn primary" type="button">Send request</button>
+    <button id="reqSend" class="btn primary" type="button">Open Gmail</button>
     <button id="reqCancel" class="btn ghost" type="button">Cancel</button>
   </div>
   <p class="muted req-note">Requests go straight to the ItzMangaLoL admin. We'll add what we can.</p>
@@ -1003,14 +993,14 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <div class="footcol">
         <h4 class="foot-h">Community</h4>
         <ul class="footlist">
-          <li><a class="footlink" href="https://github.com/Schiwi27790/ItzMangaLoL/issues/new?title=Series%20request%3A%20&amp;body=Series%20title%3A%0AMangaDex%20link%20(if%20any)%3A%0A" target="_blank" rel="noopener noreferrer">Request a series</a></li>
+          <li><button class="footlink" type="button" data-request>Request a series</button></li>
           <li><button class="footlink" type="button" data-info="help">How it works</button></li>
         </ul>
       </div>
       <div class="footcol">
         <h4 class="foot-h">ItzMangaLoL</h4>
         <ul class="footlist">
-          <li><a class="footlink" href="https://github.com/Schiwi27790/ItzMangaLoL/issues/new?title=Feedback%20for%20ItzMangaLoL&amp;body=" target="_blank" rel="noopener noreferrer">Contact Us</a></li>
+          <li><button class="footlink" type="button" data-email>Email us</button></li>
           <li><button class="footlink" type="button" data-install>Install app</button></li>
           <li><button class="footlink" type="button" data-info="credits">Credits</button></li>
           <li><button class="footlink" type="button" data-info="privacy">Privacy Policy</button></li>
@@ -1018,13 +1008,13 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-c</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-r</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
 </footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<button id="reqFab" class="reqfab" type="button" aria-haspopup="dialog" aria-controls="requestModal" aria-label="Request a manga" title="Request a manga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/></svg></button>
+<button id="reqFab" class="reqfab" type="button" aria-haspopup="dialog" aria-controls="requestModal" aria-label="Request a series" title="Request a series"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 10h.01"/><path d="M12 10h.01"/><path d="M16 10h.01"/></svg></button>
 <dialog id="rd" aria-label="Reader">
   <div class="rprog" aria-hidden="true"><span id="rprogFill"></span></div>
   <div class="rt">
@@ -3472,10 +3462,15 @@ const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
   renderSettings();
-  if(isAdminUser()){loadAdminRequests();loadAdminStats(true);loadAdminSubmissions();refreshAdminPendingDot();}
+  if(isAdminUser()){
+    admSeenReady=false;admSeenBaseline=null;
+    loadAdminRequests();loadAdminStats(true);loadAdminSubmissions();refreshAdminPendingDot();
+    startAdmStatsTimer();
+  }
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
+  stopAdmStatsTimer();
   if(!settingsModal) return;
   if(typeof settingsModal.close==="function"&&settingsModal.open)settingsModal.close();else settingsModal.removeAttribute("open");
 }
@@ -3620,6 +3615,7 @@ if(settingsModal)settingsModal.addEventListener("click",e=>{
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) return;
   closeSettings();
 });
+if(settingsModal)settingsModal.addEventListener("close",()=>{stopAdmStatsTimer()});
 document.querySelectorAll("[data-set-theme]").forEach(b=>b.onclick=()=>{
   const v=b.dataset.setTheme;
   if(v!=="dark"&&v!=="light"&&v!=="system") return;
@@ -3755,15 +3751,17 @@ const INFO={
 <h4>Library &amp; updates</h4>
 <p>Sign in with Google to save series and keep your reading history synced to your account. While signed in, new chapters for saved series are checked automatically in the background about every 15 minutes.</p>
 <p class="muted">ItzMangaLoL doesn't host or upload any manga files. It is a reader front-end for public APIs.</p>`},
-  credits:{title:"Credits",html:`<p>ItzMangaLoL is a fan-made manga, manhwa and manhua reader. Thanks to the services that make it possible:</p>
+  credits:{title:"Credits",html:`<p>ItzMangaLoL is a fan-made manga, manhwa and manhua reader. It exists thanks to these services and communities:</p>
 <h4>AniList</h4>
 <p>Series metadata, covers, search, and popularity/trending rankings. <a href="https://anilist.co" target="_blank" rel="noopener noreferrer">anilist.co</a></p>
 <h4>MangaDex</h4>
 <p>English chapter feeds and page images, accessed through our proxy. <a href="https://mangadex.org" target="_blank" rel="noopener noreferrer">mangadex.org</a></p>
+<h4>Scanlation groups</h4>
+<p>Every translated chapter is the work of independent scanlation groups. All credit for translations belongs to them — please support them where you can.</p>
 <h4>Google Identity Services</h4>
 <p>Optional Google sign-in for personal libraries and sync.</p>
-<h4>Cloudflare &amp; GitHub</h4>
-<p>Hosting on Cloudflare Workers + D1 and GitHub Pages.</p>
+<h4>Hosting</h4>
+<p>Cloudflare Workers and D1 keep the site online and libraries in sync.</p>
 <p class="muted">Not affiliated with AniList, MangaDex, or any publisher. All titles and artwork belong to their respective owners.</p>`},
   privacy:{title:"Privacy Policy",html:`<h4>Overview</h4>
 <p>ItzMangaLoL is a manga reader with optional Google sign-in. This policy explains what is stored and where.</p>
@@ -3776,8 +3774,8 @@ const INFO={
 <h4>What we don't do</h4>
 <p>No ads, analytics, or third-party trackers. We don't sell or share your personal information.</p>
 <h4>Your choices</h4>
-<p>Log out from the Account dialog to end your session on this device. Use Clear history or Clear library in Settings to erase synced library data. For questions or takedown requests, use Contact Us in the footer.</p>
-<p class="muted">Last updated: December 21, 2026</p>`},
+<p>Log out from the Account dialog to end your session on this device. Use Clear history or Clear library in Settings to erase synced library data. For questions or takedown requests, use Email us in the footer.</p>
+<p class="muted">Last updated: December 22, 2026</p>`},
   install:{title:"Install ItzMangaLoL",html:`<h4>Android — Chrome</h4>
 <p>Open the browser menu (⋮) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
 <h4>iPhone / iPad — Safari</h4>
@@ -3823,14 +3821,32 @@ async function startInstall(){
 }
 document.querySelectorAll("[data-install]").forEach(b=>{b.onclick=startInstall});
 
-// ---- Request a manga (floating button) ----
+// ---- Request a series / contact (email) ----
 const ADMIN_EMAIL="itzmangalol.official@gmail.com";
+const REQUEST_SUBJECT="Series Request";
+const REQUEST_BODY="Title:\nType (manga/manhwa/manhua):\nLink:";
+function emailHref(to,su,body){
+  if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||"")){
+    const q=[];
+    if(su)q.push("subject="+encodeURIComponent(su));
+    if(body)q.push("body="+encodeURIComponent(body));
+    return "mailto:"+to+(q.length?"?"+q.join("&"):"");
+  }
+  const q=["view=cm","fs=1","to="+to];
+  if(su)q.push("su="+encodeURIComponent(su));
+  if(body)q.push("body="+encodeURIComponent(body));
+  return "https://mail.google.com/mail/?"+q.join("&");
+}
+function openEmail(to,su,body){
+  const url=emailHref(to,su,body);
+  if(url.indexOf("mailto:")===0){location.href=url;return}
+  const w=window.open(url,"_blank");
+  if(w){try{w.opener=null}catch(e){}}else location.href=url;
+}
 const requestModal=$("#requestModal");
 function openRequest(){
   if(!requestModal||requestModal.open)return;
   if(typeof requestModal.showModal==="function")requestModal.showModal();else requestModal.setAttribute("open","");
-  requestModal.querySelectorAll(".req-field.err").forEach(el=>el.classList.remove("err"));
-  const n=$("#reqName");if(n)setTimeout(()=>{try{n.focus()}catch(e){}},60);
 }
 function closeRequest(){
   if(!requestModal)return;
@@ -3839,34 +3855,15 @@ function closeRequest(){
 const reqFab=$("#reqFab");if(reqFab)reqFab.onclick=openRequest;
 const reqCloseBtn=$("#reqClose");if(reqCloseBtn)reqCloseBtn.onclick=closeRequest;
 const reqCancelBtn=$("#reqCancel");if(reqCancelBtn)reqCancelBtn.onclick=closeRequest;
-const reqChaptersInput=$("#reqChapters");if(reqChaptersInput)reqChaptersInput.addEventListener("input",()=>{const f=reqChaptersInput.closest(".req-field");if(f&&/^\d*$/.test(reqChaptersInput.value.trim()))f.classList.remove("err")});
 if(requestModal)requestModal.addEventListener("click",e=>{
   if(e.target!==requestModal)return;
   const r=requestModal.getBoundingClientRect();
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
   closeRequest();
 });
-async function sendRequest(){
-  const nameEl=$("#reqName"),chEl=$("#reqChapters"),noEl=$("#reqNotes");
-  const name=((nameEl&&nameEl.value)||"").trim().slice(0,120);
-  if(!name){toast("Please enter a series name");if(nameEl)nameEl.focus();return}
-  const chRaw=((chEl&&chEl.value)||"").trim().slice(0,60);
-  if(chRaw&&!/^\d+$/.test(chRaw)){
-    toast("Chapters must be numbers only — e.g. 150");
-    const f=chEl&&chEl.closest(".req-field");if(f)f.classList.add("err");
-    if(chEl){chEl.focus();if(chEl.select)chEl.select()}
-    return;
-  }
-  const chapters=chRaw;
-  const notes=((noEl&&noEl.value)||"").trim().slice(0,400);
-  const subject = encodeURIComponent("Manga Request: " + name);
-  const body = encodeURIComponent("Series: " + name + "\nChapters: " + chapters + "\nNotes: " + notes);
-  window.location = "mailto:itzmangalol.official@gmail.com?subject=" + subject + "&body=" + body;
-  closeRequest();
-  if(nameEl)nameEl.value="";if(chEl)chEl.value="";if(noEl)noEl.value="";
-  toast("Opening email…");
-}
-const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
+const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=()=>{openEmail(ADMIN_EMAIL,REQUEST_SUBJECT,REQUEST_BODY);closeRequest()};
+document.querySelectorAll("[data-request]").forEach(b=>b.onclick=openRequest);
+document.querySelectorAll("[data-email]").forEach(b=>b.onclick=()=>openEmail(ADMIN_EMAIL));
 
 // ---- Community uploads (Phase 2) ----
 function upStatusLabel(s){return ({pending:"Pending",approved:"Approved",rejected:"Rejected",changes_requested:"Changes requested"})[s]||"Pending"}
@@ -4659,6 +4656,52 @@ addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings();
 const isAdminUser=()=>!!(gUser&&String(gUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase());
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified admin account"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.6 2.6L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let admReqs=null,admLoading=false,admStats=null,admStatsAt=0;
+let admStatsLoading=false,admStatsTimer=null,admSeenBaseline=null,admSeenReady=false;
+const ADM_SEEN_KEY="iml_users_seen"; // must not match /admin|passcode|verified/i (legacy cleanup wipes those)
+function loadAdmSeen(){
+  try{
+    const raw=localStorage.getItem(ADM_SEEN_KEY);
+    if(!raw)return null;
+    const j=JSON.parse(raw);
+    const count=Number(j&&j.count);
+    if(!Number.isFinite(count)||count<0)return null;
+    return {count,at:Number(j&&j.at)||0};
+  }catch(e){return null}
+}
+function saveAdmSeen(count){
+  try{localStorage.setItem(ADM_SEEN_KEY,JSON.stringify({count:Number(count)||0,at:Date.now()}))}catch(e){}
+}
+function renderAdmNewBadge(total){
+  const badge=$("#admUserNew");
+  if(!badge)return 0;
+  if(!admSeenReady){
+    admSeenReady=true;
+    const prev=loadAdmSeen();
+    admSeenBaseline=(prev&&Number.isFinite(prev.count)&&prev.count<=total)?prev.count:null;
+  }
+  const delta=admSeenBaseline===null?0:Math.max(0,Number(total)-admSeenBaseline);
+  if(delta>0){
+    badge.textContent="+"+delta+" new";
+    badge.title=delta===1?"1 new registered user since your last check":delta+" new registered users since your last check";
+    badge.hidden=false;
+  }else{
+    badge.textContent="";
+    badge.removeAttribute("title");
+    badge.hidden=true;
+  }
+  return delta;
+}
+function startAdmStatsTimer(){
+  stopAdmStatsTimer();
+  if(!isAdminUser())return;
+  admStatsTimer=setInterval(()=>{
+    const open=!!settingsModal&&(settingsModal.open||settingsModal.hasAttribute("open"));
+    if(!open||!isAdminUser()){stopAdmStatsTimer();return}
+    if(document.hidden)return;
+    loadAdminStats(true,true);
+  },30000);
+}
+function stopAdmStatsTimer(){if(admStatsTimer){clearInterval(admStatsTimer);admStatsTimer=null}}
 function adminLog(...args){try{console.log("[admin]",...args)}catch(e){}}
 function clearLegacyAdminStorage(){
   const removed=[];
@@ -4677,11 +4720,13 @@ function clearLegacyAdminStorage(){
 }
 function resetAdminPanel(reason){
   admReqs=null;admLoading=false;admStats=null;admStatsAt=0;admSubs=null;admSubsLoading=false;myProfilePublicId="";
+  admStatsLoading=false;admSeenReady=false;admSeenBaseline=null;stopAdmStatsTimer();
   clearLegacyAdminStorage();
   const adminSec=$("#adminSection");if(adminSec)adminSec.hidden=true;
   const list=$("#adminReqList");if(list)list.innerHTML="";
   const slist=$("#adminSubList");if(slist)slist.innerHTML="";
   const count=$("#admUserCount");if(count){count.textContent="—";count.removeAttribute("title");}
+  const newBadge=$("#admUserNew");if(newBadge){newBadge.textContent="";newBadge.removeAttribute("title");newBadge.hidden=true;}
   const badge=$("#admSubPending");if(badge){badge.style.display="none";badge.textContent="0 pending";}
   const hint=$("#admHint");if(hint){hint.textContent="";hint.hidden=true;}
   const dot=document.getElementById("adminDot"); if(dot) dot.hidden=true;
@@ -4689,33 +4734,44 @@ function resetAdminPanel(reason){
 }
 function setAdminHint(msg){const hint=$("#admHint");if(!hint)return;hint.textContent=msg||"";hint.hidden=!msg;}
 function adminCountText(n){try{return Number(n||0).toLocaleString()}catch(e){return String(Number(n||0))}}
-async function loadAdminStats(force){
+async function loadAdminStats(force,silent){
   const el=$("#admUserCount");
-  if(!el||!isAdminUser())return;
+  if(!el||!isAdminUser()||admStatsLoading)return;
   if(!syncEnabled()){
     el.textContent="—";
     el.title="Reconnect cloud sync to load the live count";
-    setAdminHint("Cloud sync isn't connected. Sign out and sign in with Google again to load registered users.");
+    if(!silent)setAdminHint("Cloud sync isn't connected. Sign out and sign in with Google again to load registered users.");
     adminLog("stats skipped: cloud sync not enabled");
     return;
   }
-  if(!force&&admStats!==null&&Date.now()-admStatsAt<60000){el.textContent=adminCountText(admStats);el.removeAttribute("title");setAdminHint("");return}
-  el.textContent="Loading…";
-  el.removeAttribute("title");
-  setAdminHint("");
+  if(!force&&admStats!==null&&Date.now()-admStatsAt<60000){el.textContent=adminCountText(admStats);el.removeAttribute("title");if(!silent)setAdminHint("");return}
+  admStatsLoading=true;
+  if(!silent){
+    el.textContent="Loading…";
+    el.removeAttribute("title");
+    setAdminHint("");
+  }
   try{
     const j=await syncRequest("/admin/registration-count",{method:"GET"});
     if(!isAdminUser())return;
     admStats=Number(j&&j.count||0);admStatsAt=Date.now();
     el.textContent=adminCountText(admStats);
-    adminLog("registered users:",admStats);
+    el.removeAttribute("title");
+    const delta=renderAdmNewBadge(admStats);
+    saveAdmSeen(admStats);
+    if(delta>0)setAdminHint(delta===1?"1 new user since your last check.":delta+" new users since your last check.");
+    else setAdminHint("");
+    adminLog("registered users:",admStats,delta?("+"+delta+" new"):"");
   }catch(e){
-    el.textContent="—";
     const msg=String(e&&e.message||"");
+    if(silent){adminLog("stats auto-refresh failed:",msg);return}
+    el.textContent="—";
     adminLog("stats failed:",msg);
     if(/403|Forbidden/i.test(msg)){el.title="This account isn't the admin";setAdminHint("This account isn't allowed to view admin stats.");}
     else if(/401|Unauthorized/i.test(msg)){el.title="Sign in again to view admin stats";setAdminHint("Your session expired. Sign out and sign in with Google again.");}
     else {el.title="Couldn't load registered users";setAdminHint("Couldn't load registered users. Tap Refresh to try again.");}
+  }finally{
+    admStatsLoading=false;
   }
 }
 // ---- Admin submissions review (Phase 3) ----
