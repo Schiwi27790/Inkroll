@@ -14,6 +14,7 @@ const USER_AGENT = "ItzMangaLoL/1.0 (+https://itzmangalol.online; itzmangalol.of
 const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 const CZ_API_BASE = "https://api.comizy.io";
 const CZ_WEB_BASE = "https://comizy.io";
+const WC_WEB_BASE = "https://weebcentral.com";
 const CZ_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 const CZ_ID_RE = /^[A-Za-z0-9]{1,24}$/;
 const CZ_CHAPTER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -58,6 +59,19 @@ function extractNextData(html) {
   } catch (e) {
     return null;
   }
+}
+
+function extractWeebCentralSearch(html) {
+  const out = [], seen = new Set();
+  const re = /<a\b[^>]*href=["'](?:https?:\/\/weebcentral\.com)?\/series\/([A-Za-z0-9]{10,40})\/([^"'?#]+)[^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || ""))) && out.length < 20) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    const title = String(m[3] || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim() || decodeURIComponent(m[2].replace(/-/g, " "));
+    if (title) out.push({ id: m[1], title: title.slice(0, 160), url: WC_WEB_BASE + "/series/" + m[1] });
+  }
+  return out;
 }
 
 export default {
@@ -201,6 +215,34 @@ export default {
         return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
       } catch (e) {
         return jsonResponse({ error: "Comizy unreachable" }, 502, cors);
+      }
+    }
+
+    // ---- WeebCentral search + RSS (read-only, server-side proxy) ----
+    if (u.pathname === "/wc/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = WC_WEB_BASE + "/search/data?text=" + encodeURIComponent(q) + "&limit=12&offset=0";
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,*/*", "Referer": WC_WEB_BASE + "/" } });
+        if (!res.ok) return jsonResponse({ ok: false, error: "WeebCentral search returned " + res.status }, 502, cors);
+        return jsonResponse({ ok: true, items: extractWeebCentralSearch(await res.text()) }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "WeebCentral unavailable" }, 502, cors);
+      }
+    }
+    const wcRss = u.pathname.match(/^\/wc\/series\/([A-Za-z0-9]{10,40})\/rss\/?$/);
+    if (wcRss) {
+      try {
+        const res = await fetch(WC_WEB_BASE + "/series/" + wcRss[1] + "/rss", {
+          headers: { "User-Agent": BROWSER_UA, "Accept": "application/rss+xml,application/xml,text/xml,*/*", "Referer": WC_WEB_BASE + "/" }
+        });
+        const h = corsHeaders(origin);
+        h.set("Content-Type", res.headers.get("Content-Type") || "application/rss+xml; charset=utf-8");
+        h.set("Cache-Control", "public, max-age=180");
+        return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "WeebCentral RSS unavailable" }, 502, cors);
       }
     }
 
