@@ -1,0 +1,266 @@
+// Library-sync regression tests: imported titles must behave exactly like
+// manually bookmarked ones in the new-chapters pipeline.
+//
+// Run with: npm test   (node --test test/)
+//
+// The worker is exercised through its real fetch/scheduled handlers against an
+// in-memory fake D1 and a stubbed global fetch (MangaDex proxy).
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// ---- In-memory fake D1 ----------------------------------------------------
+// Supports exactly the SQL statements the updates/cron flow uses.
+
+function makeDb() {
+  const tables = {
+    users: new Map(), // sub -> row
+    sessions: new Map(), // token -> {token, sub, expires_at}
+    libraries: new Map(), // sub -> {sub, data, updated_at}
+    user_settings: new Map(), // sub -> {sub, data, updated_at}
+    series_latest: new Map(), // al_id -> {al_id, md_id, latest, checked_at}
+  };
+
+  const norm = (sql) => sql.replace(/\s+/g, " ").trim().toLowerCase();
+
+  function prepare(sql) {
+    const q = norm(sql);
+    let args = [];
+    const stmt = {
+      bind(...a) { args = a; return stmt; },
+      async first() { return exec(q, args)[0] || null; },
+      async all() { return { results: exec(q, args) }; },
+      async run() { exec(q, args); return { success: true }; },
+    };
+    return stmt;
+  }
+
+  function exec(q, args) {
+    // Lazy schema statements (CREATE TABLE/INDEX IF NOT EXISTS) are no-ops.
+    if (q.startsWith("create ")) return [];
+    // Sessions (JOIN users)
+    if (q.includes("from sessions s") && q.includes("where s.token = ?")) {
+      const s = tables.sessions.get(args[0]);
+      if (!s) return [];
+      const u = tables.users.get(s.sub);
+      if (!u) return [];
+      return [{ token: s.token, sub: s.sub, expires_at: s.expires_at, email: u.email, name: u.name, picture: u.picture }];
+    }
+    // User settings
+    if (q.includes("from user_settings") && q.includes("where sub = ?")) {
+      const r = tables.user_settings.get(args[0]);
+      return r ? [{ data: r.data }] : [];
+    }
+    // Libraries
+    if (q.includes("from libraries") && q.includes("order by updated_at desc")) {
+      const limit = Number((q.match(/limit (\d+)/) || [])[1] || 100);
+      return [...tables.libraries.values()].sort((a, b) => b.updated_at - a.updated_at).slice(0, limit)
+        .map((r) => ({ sub: r.sub, data: r.data }));
+    }
+    if (q.includes("from libraries") && q.includes("where sub = ?")) {
+      const r = tables.libraries.get(args[0]);
+      return r ? [{ data: r.data, updated_at: r.updated_at }] : [];
+    }
+    // series_latest
+    if (q.includes("insert into series_latest")) {
+      const [alId, mdId, latest, checkedAt] = args;
+      tables.series_latest.set(alId, { al_id: alId, md_id: mdId, latest, checked_at: checkedAt });
+      return [];
+    }
+    if (q.includes("from series_latest") && q.includes("in (")) {
+      const keys = new Set(args.map(String));
+      return [...tables.series_latest.values()].filter((r) => keys.has(String(r.al_id)));
+    }
+    if (q.includes("from series_latest") && q.includes("where al_id = ?")) {
+      const r = tables.series_latest.get(args[0]);
+      return r ? [r] : [];
+    }
+    throw new Error("fake D1: unsupported SQL: " + q);
+  }
+
+  return { prepare, tables };
+}
+
+// ---- Stubbed fetch (MangaDex proxy) ---------------------------------------
+
+function makeFetchStub() {
+  const state = {
+    // mdId -> array of chapter attributes (newest first, like the real feed)
+    feeds: new Map(),
+    calls: [], // every requested path
+  };
+  const fn = async (url) => {
+    const u = String(url);
+    state.calls.push(u);
+    const feedMatch = u.match(/^https:\/\/md\.test\/manga\/([^/?]+)\/feed/);
+    if (feedMatch) {
+      const mdId = decodeURIComponent(feedMatch[1]);
+      const data = (state.feeds.get(mdId) || []).map((c) => ({
+        id: c.cid,
+        attributes: { chapter: c.ch, readableAt: c.at, externalUrl: null, pages: 10 },
+      }));
+      return new Response(JSON.stringify({ data }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (u.includes("/cz/titles/")) return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+    return new Response(JSON.stringify({ error: "unexpected url " + u }), { status: 500 });
+  };
+  return { fn, state };
+}
+
+function ch(cid, n, at) { return { cid, ch: String(n), at }; }
+
+// ---- Helpers ---------------------------------------------------------------
+
+function makeEnv(db, fetchStub) {
+  return {
+    DB: db,
+    ENABLE_CRON: "1",
+    MD_API: "https://md.test",
+    ALLOWED_ORIGINS: "https://itzmangalol.online",
+    GOOGLE_CLIENT_ID: "test-client-id",
+  };
+}
+
+function seedUser(db, sub = "u1") {
+  db.tables.users.set(sub, { sub, email: sub + "@example.com", name: "Test", picture: "", created_at: 0, updated_at: 0 });
+  db.tables.sessions.set("tok-" + sub, { token: "tok-" + sub, sub, expires_at: Date.now() + 3600e3 });
+}
+
+function seedLibrary(db, sub, lib, updatedAt = Date.now()) {
+  db.tables.libraries.set(sub, { sub, data: JSON.stringify(lib), updated_at: updatedAt });
+}
+
+function authedRequest(path, init = {}) {
+  return new Request("https://api.test" + path, {
+    ...init,
+    headers: { Authorization: "Bearer tok-u1", "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+}
+
+// A library shaped like the client stores it: `fav` keys are AniList ids.
+// 111 = manually bookmarked (has an md mapping), 222 = imported (no mapping
+// until the client resolves one and sends it in the POST items).
+function importedStyleLibrary() {
+  return {
+    fav: {
+      "111": { t: "Alpha One", cover: "", since: "2026-12-01T00:00:00.000Z", status: "Reading" },
+      "222": { t: "Beta Two", cover: "", since: "2026-12-20T00:00:00.000Z", status: "Reading", ch: 9, idMal: 54321, alts: ["Beta Two", "ベア・ツー"] },
+    },
+    hist: {},
+    md: { "111": "md-a" }, // only the bookmarked one is mapped server-side
+    mdal: {},
+    cz: {},
+    src: {},
+    upd: {},
+    lastSeen: {},
+    dismissed: {},
+    announced: [],
+    chk: "",
+    chkAt: 0,
+    mdv: 2,
+  };
+}
+
+// ---- Tests -----------------------------------------------------------------
+
+test("POST /updates returns latest chapters for bookmarked AND imported titles", async (t) => {
+  const db = makeDb();
+  seedUser(db);
+  seedLibrary(db, "u1", importedStyleLibrary());
+  const stub = makeFetchStub();
+  stub.state.feeds.set("md-a", [ch("c10", 10, "2026-12-21T00:00:00Z"), ch("c9", 9, "2026-12-14T00:00:00Z")]);
+  stub.state.feeds.set("md-b", [ch("b10", 10, "2026-12-21T00:00:00Z"), ch("b9", 9, "2026-12-14T00:00:00Z")]);
+
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, stub);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = stub.fn;
+  try {
+    // The (fixed) client resolves the imported title's source mapping and sends
+    // both series in one batch — server treats them identically.
+    const res = await worker.fetch(authedRequest("/updates", {
+      method: "POST",
+      body: JSON.stringify({
+        items: [
+          { al: 111, src: "md", md: "md-a" },
+          { al: 222, src: "md", md: "md-b" }, // imported title
+        ],
+        force: true,
+        ratings: ["safe", "suggestive"],
+      }),
+    }), env);
+    const j = await res.json();
+    assert.equal(j.ok, true);
+    assert.ok(j.updates["111"] && j.updates["111"].length, "bookmarked title has updates");
+    assert.ok(j.updates["222"] && j.updates["222"].length, "imported title has updates");
+    assert.equal(j.updates["222"][0].ch, "10");
+
+    // "Add a new chapter" for the imported title, then re-check with force.
+    stub.state.feeds.set("md-b", [ch("b11", 11, "2026-12-22T00:00:00Z"), ch("b10", 10, "2026-12-21T00:00:00Z"), ch("b9", 9, "2026-12-14T00:00:00Z")]);
+    const res2 = await worker.fetch(authedRequest("/updates", {
+      method: "POST",
+      body: JSON.stringify({
+        items: [{ al: 222, src: "md", md: "md-b" }],
+        force: true,
+        ratings: ["safe", "suggestive"],
+      }),
+    }), env);
+    const j2 = await res2.json();
+    assert.equal(j2.ok, true);
+    assert.equal(j2.updates["222"][0].ch, "11", "new chapter for the imported title is returned");
+
+    // GET /updates (the cached path) serves both titles from the same
+    // series_latest cache — no date/origin based exclusion of imports.
+    const res3 = await worker.fetch(authedRequest("/updates"), env);
+    const j3 = await res3.json();
+    assert.equal(j3.ok, true);
+    assert.ok(j3.updates["111"], "bookmarked title served from cache");
+    assert.ok(j3.updates["222"], "imported title served from cache");
+    assert.equal(j3.updates["222"][0].ch, "11");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("cron refreshes stale imported series even when favorites are fresh (no starvation)", async (t) => {
+  const db = makeDb();
+  seedUser(db);
+
+  // 60 "manual" favorites with fresh caches + 1 recently imported (mapped) +
+  // 1 unmapped entry that must simply be skipped.
+  const fav = {};
+  const md = {};
+  const now = Date.now();
+  for (let i = 1; i <= 60; i++) {
+    fav[String(i)] = { t: "Manual " + i, cover: "", since: "2026-11-01T00:00:00.000Z" };
+    md[String(i)] = "md-m" + i;
+    db.tables.series_latest.set(i + "|safe-suggestive", {
+      al_id: i + "|safe-suggestive", md_id: "md-m" + i,
+      latest: JSON.stringify([ch("x" + i, 5, "2026-12-20T00:00:00Z")]),
+      checked_at: now, // fresh -> cron must not spend requests on these
+    });
+  }
+  fav["999"] = { t: "Imported One", cover: "", since: "2026-12-21T00:00:00.000Z" }; // imported, mapped, stale (no cache)
+  md["999"] = "md-999";
+  fav["888"] = { t: "Imported Unmapped", cover: "", since: "2026-12-21T00:00:00.000Z" }; // no md/cz mapping yet
+  seedLibrary(db, "u1", { fav, hist: {}, md, mdal: {}, cz: {}, src: {}, upd: {}, lastSeen: {}, dismissed: {}, announced: [], chk: "", chkAt: 0, mdv: 2 });
+
+  const stub = makeFetchStub();
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, stub);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = stub.fn;
+  try {
+    await worker.scheduled({}, env);
+    const fetched = stub.state.calls.filter((u) => u.includes("/manga/") && u.includes("/feed"));
+    assert.ok(
+      fetched.some((u) => u.includes("md-999")),
+      "the stale imported series was refreshed even though 60 fresh favorites come first"
+    );
+    assert.equal(fetched.length, 1, "only the stale series is refreshed (fresh ones skipped, unmapped skipped)");
+    assert.ok(db.tables.series_latest.has("999|safe-suggestive"), "imported series cache row created");
+    assert.ok(!stub.state.calls.some((u) => u.includes("888")), "unmapped entry does not crash or fetch");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

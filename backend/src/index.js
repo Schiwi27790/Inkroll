@@ -743,12 +743,19 @@ async function handleUpdatesGet(request, env) {
 // Lightweight cron refresh. The previous version forced up to 250 subrequests
 // and parsed 200 libraries per fire, which exceeded the free-plan CPU/subrequest
 // limits and got the Worker auto-suspended. This version is deliberately small:
-// it scans a capped number of the most recently active libraries, collects a
-// capped set of favorite series, and refreshes ONLY those whose cache is missing
-// or stale (older than CRON_STALE_MS). It uses the normal cache-respecting
-// updateSeries() path (force=false), so an hourly fire stays well within limits.
+// it scans a capped number of the most recently active libraries, collects the
+// favorite series that have a MangaDex/Comizy mapping, and refreshes ONLY those
+// whose cache is missing or stale (older than CRON_STALE_MS), least-recently-
+// checked first (capped at CRON_MAX_SERIES per fire). It uses the normal cache-
+// respecting updateSeries() path (force=false), so an hourly fire stays well
+// within limits. Imported titles join this rotation as soon as the client has
+// resolved and synced their source mapping (st.md / st.cz), exactly like
+// manually bookmarked ones.
 const CRON_MAX_LIBS = 40;
-const CRON_MAX_SERIES = 60;
+const CRON_MAX_SERIES = 60; // max series actually refreshed per fire
+const CRON_MAX_JOBS = 400; // max collected jobs; the refresh cap is applied after
+// stale-filtering + oldest-first sorting so recently added (e.g. imported)
+// series are not starved by a long list of already-fresh favorites.
 const CRON_STALE_MS = 3 * 60 * 60 * 1000; // 3 hours
 const CRON_CONCURRENCY = 6;
 
@@ -764,7 +771,7 @@ async function refreshCron(env) {
   // Build a capped job list (newest libraries first).
   const jobs = [];
   for (const row of rows && rows.results ? rows.results : []) {
-    if (jobs.length >= CRON_MAX_SERIES) break;
+    if (jobs.length >= CRON_MAX_JOBS) break;
     let lib = null;
     try { lib = JSON.parse(row.data || "{}"); } catch { continue; }
     const fav = lib && lib.fav && typeof lib.fav === "object" ? lib.fav : {};
@@ -778,7 +785,7 @@ async function refreshCron(env) {
       if (mdId && alId) reverse[alId] = mdId;
     }
     for (const [al, _f] of Object.entries(fav)) {
-      if (jobs.length >= CRON_MAX_SERIES) break;
+      if (jobs.length >= CRON_MAX_JOBS) break;
       const alId = safeAlNum(al);
       if (!alId) continue;
       let src = srcMap[al] === "cz" ? "cz" : "md";
@@ -798,6 +805,7 @@ async function refreshCron(env) {
   // Keep only jobs whose cache entry is missing or stale, so a typical fire
   // refreshes very little. If this lookup fails, fall back to the capped list.
   const targets = [];
+  const checkedAtOf = new Map();
   try {
     for (let i = 0; i < jobs.length; i += 50) {
       const slice = jobs.slice(i, i + 50);
@@ -807,6 +815,7 @@ async function refreshCron(env) {
       ).bind(...slice.map((j) => keyOf(j[0]))).all();
       const fresh = new Set();
       for (const r of res && res.results ? res.results : []) {
+        checkedAtOf.set(String(r.al_id), Number(r.checked_at || 0));
         if (now() - Number(r.checked_at || 0) < CRON_STALE_MS) fresh.add(String(r.al_id));
       }
       for (const j of slice) if (!fresh.has(keyOf(j[0]))) targets.push(j);
@@ -815,10 +824,16 @@ async function refreshCron(env) {
     targets.length = 0;
     targets.push(...jobs);
   }
+  // Refresh the least-recently-checked series first (never-checked counts as
+  // oldest) and only then apply the per-fire cap, so imported series that were
+  // just added to a large library still get refreshed instead of being skipped
+  // forever behind fresh favorites.
+  targets.sort((a, b) => (checkedAtOf.get(keyOf(a[0])) || 0) - (checkedAtOf.get(keyOf(b[0])) || 0));
+  const capped = targets.slice(0, CRON_MAX_SERIES);
 
   let done = 0;
-  for (let i = 0; i < targets.length; i += CRON_CONCURRENCY) {
-    const batch = targets.slice(i, i + CRON_CONCURRENCY);
+  for (let i = 0; i < capped.length; i += CRON_CONCURRENCY) {
+    const batch = capped.slice(i, i + CRON_CONCURRENCY);
     await Promise.all(batch.map(async ([alId, src, srcId]) => {
       try { await updateSeries(env, alId, src, srcId, false, ratings); done++; } catch { /* keep going */ }
     }));

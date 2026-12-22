@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "ItzMangaLoL API worker (Cloudflare Workers + D1). Dev/test helpers only; deployment is via wrangler.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

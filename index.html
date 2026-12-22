@@ -1843,7 +1843,11 @@ const cachedMedia=id=>{
 };
 const favAsMedia=f=>{
   const t=safeText((f&&(f.t||f.title))||"",120);
-  return {title:{english:t,romaji:t,native:t},synonyms:t?[t]:[],idMal:safeNum(f&&f.idMal)};
+  // Imported entries carry alternate titles + MAL id; use them so title
+  // matching (romaji/English/Japanese/synonyms) works for imports too.
+  const alts=Array.isArray(f&&f.alts)?f.alts.map(x=>safeText(String(x??"").trim(),120)).filter(Boolean):[];
+  const syn=t?[t,...alts.filter(a=>a.toLowerCase()!==t.toLowerCase())]:[];
+  return {title:{english:t,romaji:t,native:alts.find(a=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(a))||t},synonyms:syn,idMal:safeNum(f&&f.idMal)};
 };
 const mdMiss={};
 const mdHint={};
@@ -2348,6 +2352,7 @@ function updRow(){
   const favCount=Object.keys(st.fav||{}).length;
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
   const info=updInfo.checked?` ${verb} ${updInfo.checked} series${updInfo.matched?`, matched ${updInfo.matched}`:""}, found ${updInfo.picked} unread.`:"";
+  const unInfo=safeNum(updInfo.unmatched)?` ${safeNum(updInfo.unmatched)} series not matched to a chapter source yet — they will be retried automatically.`:"";
   const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const loading=chkBusy||updStatus==="loading";
@@ -2362,7 +2367,7 @@ function updRow(){
   }else if(cards.length){
     body=`<div class="rail">${cards.join("")}</div>`;
   }else{
-    body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}</p>${diag}</div></div>`;
+    body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
@@ -2382,7 +2387,9 @@ function updRow(){
   syncLibDot();
 }
 function pickUnreadCh(list,f,h,ls,dismissed){
-  const progress=Math.max(safeFloat(h&&h.ch),safeFloat(ls&&ls.ch));
+  // f.ch carries imported read progress (e.g. MAL "chapters read"); manually
+  // bookmarked entries have no fav.ch, so this never changes their behavior.
+  const progress=Math.max(safeFloat(h&&h.ch),safeFloat(ls&&ls.ch),safeFloat(f&&f.ch));
   const seenCid=safeId(ls&&ls.cid);
   const dis=Array.isArray(dismissed)?dismissed:[];
   let picked=null,extPick=null;
@@ -2464,6 +2471,7 @@ async function resolveUpdateItems(favEntries){
     missing.push([al,f]);
   }
   const deadline=Date.now()+25000;
+  const resolved=new Set();
   for(let i=0;i<missing.length;i+=4){
     if(Date.now()>deadline)break;
     await Promise.all(missing.slice(i,i+4).map(async([al,f])=>{
@@ -2472,16 +2480,20 @@ async function resolveUpdateItems(favEntries){
       let md="",cz=safeId((st.cz||{})[al]||"");
       if(pref==="cz"){
         if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-        if(cz){items.push({al:+al,src:"cz",cz});return}
+        if(cz){items.push({al:+al,src:"cz",cz});resolved.add(al);return}
       }
       try{md=await mdOf(al,m,3)}catch(e){}
-      if(md){items.push({al:+al,src:"md",md});return}
+      if(md){items.push({al:+al,src:"md",md});resolved.add(al);return}
       if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-      if(cz){items.push({al:+al,src:"cz",cz});if(!pref){st.src=st.src||{};st.src[al]="cz";dirty=true}}
+      if(cz){items.push({al:+al,src:"cz",cz});resolved.add(al);if(!pref){st.src=st.src||{};st.src[al]="cz";dirty=true}}
     }));
   }
   if(dirty)save();
-  return items;
+  // Titles we could not match to a chapter source yet (not attempted because of
+  // the time budget, or no MangaDex/Comizy match) are reported instead of being
+  // silently skipped, so the user can see they still need attention.
+  const unmatched=missing.filter(([al])=>!resolved.has(al)).map(([al,f])=>({al,t:safeText((f&&f.t)||"",120)}));
+  return {items,unmatched};
 }
 async function serverCheckUpdates(force){
   if(!syncEnabled())return null;
@@ -2496,13 +2508,14 @@ async function serverCheckUpdates(force){
       }
     }catch(e){if(/401|unauthorized/i.test(String(e&&e.message)))throw e}
   }
-  const items=await resolveUpdateItems(favEntries);
-  if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],at:Date.now(),cached:false,empty:true};
+  const {items,unmatched}=await resolveUpdateItems(favEntries);
+  if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
   const opts={method:"POST",body:JSON.stringify({items,force:!!force,ratings:activeRatings()})};
   if(force&&typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(90000);
   const j=await syncRequest("/updates",opts);
   if(!j||!j.ok)throw new Error("Update request failed");
   j.cached=false;
+  j.unmatched=unmatched;
   return j;
 }
 async function clientCheckUpdates(force){
@@ -2600,7 +2613,8 @@ async function checkUpdates(force){
         if(j&&j.ok){
           const res=applyServerUpdates(j.updates||{},{cached:!!j.cached,failedIds:j.failedIds||[]});
           if(j.failed>0&&res.matched===0&&res.picked===0)throw new Error("Couldn't reach the chapter sources.");
-          updInfo={checked:safeNum(j.checked)||favKeys.length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server",failedIds:Array.isArray(j.failedIds)?j.failedIds:[]};
+          updInfo={checked:safeNum(j.checked)||favKeys.length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server",failedIds:Array.isArray(j.failedIds)?j.failedIds:[],unmatched:Array.isArray(j.unmatched)?j.unmatched.length:0};
+          for(const u of (Array.isArray(j.unmatched)?j.unmatched:[]))updDiag.push({t:u&&u.t||("Series "+(u&&u.al||"")),s:"Not matched to a chapter source yet"});
           st.chkAt=Date.now();save();ok=true;
         }
       }catch(e){console.warn("Server update check failed, falling back to browser",e);err=e}
@@ -2833,7 +2847,7 @@ function shelf(kind){
 }
 
 // ---- Import (.txt with AniList links, or MyAnimeList .xml) ----
-const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k==="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english}coverImage{extraLarge large medium}}}}`;
+const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k==="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english native}synonyms coverImage{extraLarge large medium}}}}`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function importList(file){
   const say=t=>{const e=$("#imsg");if(e)e.textContent=t};
@@ -2850,10 +2864,20 @@ async function importList(file){
     const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>by[key==="al"?m.id:m.idMal]=m);
     for(const i of ch){const m=by[i[key]];if(!m)continue;const id=safeAl(m.id);if(!id)continue;
       const mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
-  st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(mcv,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
+      // Keep alternate titles + MAL id on the saved entry so update checks can
+      // match it on MangaDex/Comizy exactly like a manually bookmarked series.
+      const tt=(m&&m.title)||{};const alts=[...new Set([tt.romaji,tt.english,tt.native,...(Array.isArray(m.synonyms)?m.synonyms:[])].map(x=>safeText(String(x??"").trim(),120)).filter(x=>x&&x.length>=2))].slice(0,8);
+      const malId=safeNum(m.idMal);
+  st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(mcv,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{}),...(malId?{idMal:malId}:{}),...(alts.length?{alts}:{})};added++}
     done+=ch.length;st.chkAt=0;save();await sleep(800)}};
-  try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${safeText(e.message,80)}). Imported ${added} so far. Try again to finish.`);return}
-  sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
+  // Imported titles must behave like bookmarked ones: invalidate the memoized
+  // update-check state and cached per-series feeds, then check right away so
+  // source matching starts (and persists) instead of waiting for the next tick.
+  const invalidateUpd=()=>{updMemAt=0;updMemSig="";updStatus="idle";try{updLatestCache.clear()}catch(e){}};
+  try{await run(A,"al");await run(B,"mal")}catch(e){invalidateUpd();save();say(`Stopped early (${safeText(e.message,80)}). Imported ${added} so far. Try again to finish.`);checkUpdates(false);return}
+  invalidateUpd();save();
+  sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"");
+  if(added)checkUpdates(false)}
 // ---- Series ----
 const feeds={},extFeeds={};
 const clearFeeds=()=>{for(const k of Object.keys(feeds))delete feeds[k];for(const k of Object.keys(extFeeds))delete extFeeds[k]};
