@@ -2556,7 +2556,7 @@ async function serverCheckUpdates(force){
   const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
   if(!force){
     try{
-      const g=await syncRequest("/updates?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+      const g=await syncRequest("/updates?ratings="+encodeURIComponent(ratingParam()),{method:"GET",signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
       if(g&&g.ok){
         g.cached=true;
         const ups=g.updates&&typeof g.updates==="object"?g.updates:{};
@@ -2567,7 +2567,7 @@ async function serverCheckUpdates(force){
   const {items,unmatched}=await resolveUpdateItems(favEntries);
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
   const opts={method:"POST",body:JSON.stringify({items,force:!!force,ratings:activeRatings()})};
-  if(force&&typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(90000);
+  if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(force?90000:30000);
   const j=await syncRequest("/updates",opts);
   if(!j||!j.ok)throw new Error("Update request failed");
   j.cached=false;
@@ -2622,7 +2622,7 @@ async function clientCheckUpdates(force){
           return feed.slice(-30).reverse().map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:""}));
         });
         const picked=pickUnreadCh(list,f,st.hist[a],ls,dis);
-        if(picked){st.upd[a]={...picked,src:"cz"};updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked.ch+" (Comizy)"})}
+        if(picked.length){st.upd[a]={...picked[0],src:"cz"};updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked[0].ch+" (Comizy)"})}
         else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
         okCount++;
       }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"Comizy request failed"})}
@@ -2642,7 +2642,7 @@ async function clientCheckUpdates(force){
         return out;
       });
       const picked=pickUnreadCh(list,f,st.hist[a],ls,dis);
-      if(picked){st.upd[a]=picked;updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked.ch+(picked.url?" (external)":"")})}
+      if(picked.length){st.upd[a]=picked[0];updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked[0].ch+(picked[0].url?" (external)":"")})}
       else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
       okCount++;
     }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"MangaDex request failed"})}
@@ -2650,6 +2650,7 @@ async function clientCheckUpdates(force){
   for(let i=0;i<items.length;i+=8){
     if(Date.now()>deadline)break;
     await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));
+    updRow();
   }
   for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
   if(items.length&&okCount===0&&failedCount>0)throw lastErr||new Error("Couldn't reach chapter sources.");
