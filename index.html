@@ -642,6 +642,7 @@ dialog#rd::backdrop{background:#050504}
 .ogt{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;font-weight:600}
 .ogo{margin-left:auto;color:var(--acc);display:inline-grid;flex-shrink:0}
 .ogo svg{width:12px;height:12px}
+.chapter-source-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:0 0 12px}.chapter-source-tabs .chip:disabled{opacity:.38;cursor:not-allowed}
 .srcpanel{margin-top:20px}
 .srclink{border:0;background:transparent;padding:8px 2px;color:var(--mute);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-align:left;text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
 .srclink:hover{color:var(--acc)}
@@ -3033,8 +3034,10 @@ async function series(id){
       md?getExtFeed(md).catch(()=>[]):Promise.resolve([]),
       czM&&czM.id?getCzFeed(czM.id).catch(()=>[]):Promise.resolve([])
     ]);
-    const feed=mergeChapterFeeds(mdFeed,czFeed);
-    const src=czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":"";
+    const allFeed=mergeChapterFeeds(mdFeed,czFeed);
+    const selectedSrc=storedSrc(id)||"all";
+    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:allFeed;
+    const src=selectedSrc==="all"?(czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":""):selectedSrc;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
@@ -3094,7 +3097,12 @@ async function series(id){
           ${offHtml}
         </div>
       </div>
-      <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} ${isCz?"Comizy":"English"}</span></div>
+      <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} chapters</span></div>
+      <div class="chapter-source-tabs" role="group" aria-label="Chapter list source">
+        <button class="chip${selectedSrc==="all"?" on":""}" type="button" data-list-source="all">All sources</button>
+        <button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz"${czFeed.length?"":" disabled"}>Comizy${czFeed.length?" ("+czFeed.length+")":""}</button>
+        <button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md"${mdFeed.length?"":" disabled"}>MangaDex${mdFeed.length?" ("+mdFeed.length+")":""}</button>
+      </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
       ${ext.length?`<div class="section sechead chaphead"><h2 class="sec-title">Official chapters</h2><span class="pill-count">${ext.length} ${ext.length===1?"link":"links"}</span></div>${extHTML(ext)}`:""}
@@ -3108,11 +3116,11 @@ async function series(id){
       </div>
       <div class="srcpanel">
         <div class="srcnow">
-          <span>Reading source: <b>${src==="cz"?"Comizy":src==="md"?"MangaDex":"None"}</b></span>
+          <span>Chapter list: <b>${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":"MangaDex"}</b></span>
           <div class="srcacts">
             ${mdFeed.length?`<button class="btn ghost" type="button" id="srcmd"${src==="md"?" disabled":""}>Use MangaDex</button>`:""}
             ${czFeed.length?`<button class="btn ghost" type="button" id="srccz"${src==="cz"?" disabled":""}>Use Comizy</button>`:""}
-            ${src?`<button class="btn ghost" type="button" id="srcauto">Auto</button>`:""}
+            ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
           </div>
         </div>
         <button class="srclink" id="srcbtn" type="button" aria-expanded="false">Wrong series or missing chapters? Change the match</button>
@@ -3150,8 +3158,15 @@ async function series(id){
       if(navigator.share){try{await navigator.share({title:safeText(t,120)+" – ItzMangaLoL",url});return}catch(e){if(e&&e.name==="AbortError")return}}
       toast(await copyText(url)?"Link copied":"Couldn't share right now");
     };
+    app.querySelectorAll("[data-list-source]").forEach(b=>b.onclick=()=>{
+      const next=b.dataset.listSource;
+      if(!["all","cz","md"].includes(next)||next===selectedSrc)return;
+      st.src=st.src||{};
+      if(next==="all")delete st.src[id];else st.src[id]=next;
+      save();series(id);
+    });
     bindRails(app);
-    // Load my profile publicId first if empty, so Delete buttons work on own comments
+    // Load my profile publicId first, so Delete buttons work on own comments
     if (!myProfilePublicId) {
       try{ await fetchMyProfilePrivacy(); }catch(e){}
     }
