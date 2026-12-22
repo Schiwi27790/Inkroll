@@ -624,25 +624,38 @@ async function czLatestChapters(env, czId, paceMs) {
   if (!r.ok) throw new Error("Comizy returned " + r.status);
   const j = await r.json().catch(() => null);
   const list = j && j.data && Array.isArray(j.data.chapters) ? j.data.chapters : [];
+  // Comizy's chapter array is commonly oldest-first. Sort by its update time,
+  // falling back to reverse API order when timestamps are missing or equal.
+  const ordered = list.map((c, index) => ({
+    c,
+    index,
+    at: String((c && c.updated_at) || "").slice(0, 40),
+  })).sort((a, b) => {
+    const am = Date.parse(a.at), bm = Date.parse(b.at);
+    const av = Number.isFinite(am), bv = Number.isFinite(bm);
+    if (av && bv && am !== bm) return bm - am;
+    if (av !== bv) return bv ? 1 : -1;
+    return b.index - a.index;
+  });
   const out = [];
   const seenCid = new Set();
   const seenCh = new Set();
-  for (const c of list) {
+  for (const entry of ordered) {
+    const c = entry.c;
     const cid = safeIdStr(c && c.id);
     if (!cid) continue;
     const name = String((c && c.name) || "");
-    const m = name.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    const m = name.match(/(?:chapter|ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)/i);
     if (!m) continue; // skip notices/specials (no numeric chapter to track)
     const chStr = m[1].slice(0, 20);
     if (seenCid.has(cid) || seenCh.has(chStr)) continue;
     seenCid.add(cid);
     seenCh.add(chStr);
-    out.push({ cid, ch: chStr, at: String((c && c.updated_at) || "").slice(0, 40), url: "" });
+    out.push({ cid, ch: chStr, at: entry.at, url: "" });
     if (out.length >= 8) break;
   }
   return out;
 }
-
 async function getLatestCache(env, alId) {
   const row = await env.DB.prepare(
     "SELECT md_id, latest, checked_at FROM series_latest WHERE al_id = ?"
@@ -708,7 +721,7 @@ async function handleUpdatesPost(request, env) {
       const alId = safeAlNum(it && it.al);
       const wantBoth = it && it.src === "both";
       const sources = wantBoth
-        ? [{ src: "md", id: safeIdStr(it.md) }, { src: "cz", id: safeIdStr(it.cz) }].filter(x => x.id)
+        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }].filter(x => x.id)
         : (() => {
             const src = it && it.src === "cz" ? "cz" : "md";
             let id = src === "cz" ? safeIdStr(it && it.cz) : safeIdStr(it && it.md);
@@ -915,8 +928,9 @@ async function refreshCron(env) {
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
       // Keep both providers warm; AniList IDs remain the canonical series key.
-      if (mdId) jobs.push([alId, "md", mdId]);
+      // Comizy is preferred; MangaDex remains a fallback and is still checked.
       if (czId) jobs.push([alId, "cz", czId]);
+      if (mdId) jobs.push([alId, "md", mdId]);
     }
   }
   if (!jobs.length) return { refreshed: 0 };
