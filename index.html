@@ -766,7 +766,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .bd-refresh{padding:8px 12px;font-size:12px;border-color:var(--line2);background:var(--paper)}
 .bd-list{display:grid;gap:12px;max-height:none;overflow:visible}
 .bd-badge{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;font:700 9.5px/1.1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);white-space:nowrap}
-/* Quest board — pinned announcement notes (2 columns, no inner scroll) */
+/* Announcements — pinned notes board (2 columns, no inner scroll) */
 .qb-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .qb-sub{margin-top:0}
 .qb-board{position:relative;padding:18px 14px 20px;border:1px solid color-mix(in srgb,var(--acc) 34%,var(--line2));border-radius:20px;background:var(--paper2);box-shadow:0 8px 24px var(--shadow)}
@@ -4727,7 +4727,7 @@ function boardPage(){
     +'<section class="bd-sec qb-sec" aria-labelledby="bdAnnTitle">'
     +'<div class="qb-tools"><p class="sec-sub qb-sub">News and updates from ItzMangaLoL.</p><button id="bdRefresh" class="btn bd-refresh" type="button">Refresh</button></div>'
     +'<div class="qb-board">'
-    +'<h2 id="bdAnnTitle" class="qb-title">Quest Board</h2>'
+    +'<h2 id="bdAnnTitle" class="qb-title">Announcement</h2>'
     +'<div id="bdAnnList" class="qb-grid" aria-live="polite"><div class="bd-loading"><span class="spinner"></span>Loading announcements…</div></div>'
     +'</div>'
     +'</section>'
