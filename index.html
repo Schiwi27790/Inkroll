@@ -2315,12 +2315,18 @@ async function latestUpdates(existing){
     const r=await mdLatestSlice(off);
     const rows=Array.isArray(r&&r.data)?r.data:[];
     if(rows.length<LATEST_SLICE)more=false;
+    // MangaDex returns included manga resources separately; relationship objects
+    // only carry IDs and do not reliably contain manga attributes.
+    const includedManga=new Map((Array.isArray(r&&r.included)?r.included:[])
+      .filter(x=>x&&x.type==="manga"&&safeId(x.id))
+      .map(x=>[safeId(x.id),x]));
     const cands=[],hints=[];
     for(const ch of rows){
       const a=(ch&&ch.attributes)||{};
       if(a.externalUrl||a.isUnavailable===true)continue;
       const mg=Array.isArray(ch.relationships)?ch.relationships.find(x=>x&&x.type==="manga"):null;
-      const mid=safeId(mg&&mg.id),links=((mg&&mg.attributes)||{}).links||{};
+      const mid=safeId(mg&&mg.id),manga=includedManga.get(mid);
+      const links=((manga&&manga.attributes)||{}).links||{};
       const al=safeAl(links.al);
       if(!mid||!al||seen.has(al))continue;
       seen.add(al);hints.push([al,mid]);
