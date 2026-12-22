@@ -9,17 +9,18 @@ compatibility_date = "2026-03-01"
 [vars]
 GOOGLE_CLIENT_ID = "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com"
 ALLOWED_ORIGINS = "https://itzmangalol.online,https://www.itzmangalol.online,https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev"
+# Master switch for the scheduled cache warm-up. Set to "1" to enable; remove
+# or set to anything else to disable without a code change.
+ENABLE_CRON = "1"
 
-# Explicitly clear ALL cron triggers. The every-15-minutes auto-refresh cron
-# (added 2026-12-21) made Cloudflare auto-suspend this Worker within a minute
-# of each fire AND of its retries (free-plan CPU/subrequest limits), taking
-# the whole backend down with an empty 404. Chapter updates still work on
-# demand: GET/POST /updates from the site (cached, per-user, throttled) plus
-# the manual "check updates" button. Re-add a cron only with a light schedule
-# (e.g. hourly), small caps in refreshCron(), and the scheduled() gate below
-# flipped back on.
+# Hourly warm-cache cron (re-enabled 2026-12-22). The old every-15-minutes cron
+# forced up to 250 subrequests + 200 library parses per fire and got this Worker
+# auto-suspended on the free plan. refreshCron() is now lightweight (capped
+# libraries/series, stale-only, force=false), so an hourly fire stays well within
+# limits. Chapter updates still also work on demand via GET/POST /updates and the
+# manual "check updates" button. To disable, clear crons and/or ENABLE_CRON.
 [triggers]
-crons = []
+crons = ["0 * * * *"]
 
 # Create a D1 database, then paste its id/name here:
 #   npx wrangler d1 create itzmangalol-db

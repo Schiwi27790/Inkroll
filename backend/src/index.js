@@ -740,14 +740,31 @@ async function handleUpdatesGet(request, env) {
   return json({ ok: true, updates, at: newest || now() });
 }
 
+// Lightweight cron refresh. The previous version forced up to 250 subrequests
+// and parsed 200 libraries per fire, which exceeded the free-plan CPU/subrequest
+// limits and got the Worker auto-suspended. This version is deliberately small:
+// it scans a capped number of the most recently active libraries, collects a
+// capped set of favorite series, and refreshes ONLY those whose cache is missing
+// or stale (older than CRON_STALE_MS). It uses the normal cache-respecting
+// updateSeries() path (force=false), so an hourly fire stays well within limits.
+const CRON_MAX_LIBS = 40;
+const CRON_MAX_SERIES = 60;
+const CRON_STALE_MS = 3 * 60 * 60 * 1000; // 3 hours
+const CRON_CONCURRENCY = 6;
+
 async function refreshCron(env) {
-  // Refresh cached updates for series saved in any library, newest libraries first.
+  const ratings = ["safe", "suggestive"];
+  const ratingKey = normalizeRatingList(ratings).join("-");
+  const keyOf = (alId) => String(alId) + "|" + ratingKey;
+
   const rows = await env.DB.prepare(
-    "SELECT sub, data FROM libraries ORDER BY updated_at DESC LIMIT 200"
+    "SELECT sub, data FROM libraries ORDER BY updated_at DESC LIMIT " + CRON_MAX_LIBS
   ).all();
-  let done = 0;
+
+  // Build a capped job list (newest libraries first).
+  const jobs = [];
   for (const row of rows && rows.results ? rows.results : []) {
-    if (done >= 250) break;
+    if (jobs.length >= CRON_MAX_SERIES) break;
     let lib = null;
     try { lib = JSON.parse(row.data || "{}"); } catch { continue; }
     const fav = lib && lib.fav && typeof lib.fav === "object" ? lib.fav : {};
@@ -760,10 +777,10 @@ async function refreshCron(env) {
       const mdId = safeIdStr(m), alId = safeAlNum(a);
       if (mdId && alId) reverse[alId] = mdId;
     }
-    const jobs = [];
     for (const [al, _f] of Object.entries(fav)) {
+      if (jobs.length >= CRON_MAX_SERIES) break;
       const alId = safeAlNum(al);
-      if (!alId || done + jobs.length >= 250) continue;
+      if (!alId) continue;
       let src = srcMap[al] === "cz" ? "cz" : "md";
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
@@ -775,14 +792,38 @@ async function refreshCron(env) {
       if (!srcId) continue;
       jobs.push([alId, src, srcId]);
     }
-    for (let i = 0; i < jobs.length; i += UPD_CONCURRENCY) {
-      const batch = jobs.slice(i, i + UPD_CONCURRENCY);
-      await Promise.all(batch.map(async ([alId, src, srcId]) => {
-        try { await updateSeries(env, alId, src, srcId, true, ["safe", "suggestive"]); done++; } catch { done++; }
-      }));
-    }
   }
-  return { refreshed: done };
+  if (!jobs.length) return { refreshed: 0 };
+
+  // Keep only jobs whose cache entry is missing or stale, so a typical fire
+  // refreshes very little. If this lookup fails, fall back to the capped list.
+  const targets = [];
+  try {
+    for (let i = 0; i < jobs.length; i += 50) {
+      const slice = jobs.slice(i, i + 50);
+      const placeholders = slice.map(() => "?").join(",");
+      const res = await env.DB.prepare(
+        "SELECT al_id, checked_at FROM series_latest WHERE al_id IN (" + placeholders + ")"
+      ).bind(...slice.map((j) => keyOf(j[0]))).all();
+      const fresh = new Set();
+      for (const r of res && res.results ? res.results : []) {
+        if (now() - Number(r.checked_at || 0) < CRON_STALE_MS) fresh.add(String(r.al_id));
+      }
+      for (const j of slice) if (!fresh.has(keyOf(j[0]))) targets.push(j);
+    }
+  } catch {
+    targets.length = 0;
+    targets.push(...jobs);
+  }
+
+  let done = 0;
+  for (let i = 0; i < targets.length; i += CRON_CONCURRENCY) {
+    const batch = targets.slice(i, i + CRON_CONCURRENCY);
+    await Promise.all(batch.map(async ([alId, src, srcId]) => {
+      try { await updateSeries(env, alId, src, srcId, false, ratings); done++; } catch { /* keep going */ }
+    }));
+  }
+  return { refreshed: done, scanned: jobs.length, considered: targets.length };
 }
 
 // ---- Reader requests (floating "Request" button) ----
@@ -2965,12 +3006,13 @@ export default {
   },
 
   async scheduled(_event, env) {
-    // Disabled 2026-12-21: the heavy refreshCron() run (up to 250 forced
-    // subrequests + 200 library parses per invocation) exceeded free-plan
-    // limits on every fire/retry, and Cloudflare auto-suspended the whole
-    // Worker minutes later (empty 404 on all routes). Updates are served
-    // on demand via GET/POST /updates instead. To re-enable, restore this
-    // call AND add a light cron schedule in wrangler.toml.
-    if (env && env.ENABLE_CRON === "1") await refreshCron(env);
+    // Re-enabled 2026-12-22 with a lightweight refreshCron() (capped libraries
+    // and series, stale-only, force=false) after the old heavy version got the
+    // Worker auto-suspended. Gated behind ENABLE_CRON so it can be turned off
+    // by removing the var without a code change. Wrapped so a single failure
+    // can never crash the invocation.
+    if (env && env.ENABLE_CRON === "1") {
+      try { await refreshCron(env); } catch { /* never let cron throw */ }
+    }
   },
 };
