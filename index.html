@@ -1584,6 +1584,22 @@ const api=async p=>{
       if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
     }finally{clearTimeout(tm)}
   }
+  // If the Cloudflare proxy itself is unreachable, retry the public MangaDex API
+  // directly. MangaDex supports browser CORS; this keeps chapter reading available
+  // during a proxy/network edge failure instead of surfacing a generic "Failed to fetch".
+  if(lastError && !/MangaDex returned \\d+/.test(String(lastError.message||lastError))){
+    const directCtl=new AbortController(),directTm=setTimeout(()=>directCtl.abort(),20000);
+    try{
+      const direct=await fetch("https://api.mangadex.org"+p,{
+        method:"GET",headers:{"Accept":"application/json"},credentials:"omit",
+        cache:"no-store",referrerPolicy:"no-referrer",signal:directCtl.signal
+      });
+      if(!direct.ok)throw new Error("MangaDex returned "+direct.status);
+      return await direct.json();
+    }catch(e){
+      throw new Error("MangaDex connection failed (proxy and direct API): "+safeText(e&&e.message||e,180));
+    }finally{clearTimeout(directTm)}
+  }
   throw lastError||new Error("MangaDex request failed");
 };
 const ic=(p,w=20)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
