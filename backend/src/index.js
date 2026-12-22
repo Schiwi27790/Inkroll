@@ -617,6 +617,53 @@ async function mdLatestChapters(env, mdId, ratings, paceMs) {
   return out;
 }
 
+function wcNormTitle(value) {
+  return String(value || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+}
+function wcXmlValue(block, tag) {
+  const re = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + tag + ">", "i");
+  const m = String(block || "").match(re);
+  if (!m) return "";
+  return m[1].replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
+}
+async function wcLatestChapters(env, title, paceMs) {
+  const wanted = wcNormTitle(title);
+  if (!wanted || wanted.length < 3) return [];
+  const base = mdApiBase(env);
+  await paceFetch(paceMs);
+  const sr = await fetch(base + "/wc/search?q=" + encodeURIComponent(String(title).slice(0, 120)), {
+    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000)
+  });
+  if (!sr.ok) throw new Error("WeebCentral search returned " + sr.status);
+  const sj = await sr.json().catch(() => null);
+  const candidates = Array.isArray(sj && sj.items) ? sj.items : [];
+  const exact = candidates.filter(x => wcNormTitle(x && x.title) === wanted && /^[A-Za-z0-9]{10,40}$/.test(String(x && x.id || "")));
+  if (exact.length !== 1) throw new Error(exact.length ? "WeebCentral title match is ambiguous" : "No exact WeebCentral match");
+  const seriesId = exact[0].id;
+  await paceFetch(paceMs);
+  const rr = await fetch(base + "/wc/series/" + encodeURIComponent(seriesId) + "/rss", {
+    headers: { Accept: "application/rss+xml,application/xml,text/xml" }, signal: AbortSignal.timeout(12000)
+  });
+  if (!rr.ok) throw new Error("WeebCentral RSS returned " + rr.status);
+  const xml = await rr.text();
+  const blocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  const out = [], seen = new Set();
+  for (const block of blocks) {
+    const rawTitle = wcXmlValue(block, "title");
+    const cm = rawTitle.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!cm) continue;
+    const ch = cm[1].slice(0, 20);
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    const link = wcXmlValue(block, "link");
+    const at = wcXmlValue(block, "pubDate") || wcXmlValue(block, "dc:date") || wcXmlValue(block, "updated");
+    const date = Date.parse(at);
+    out.push({ cid: "wc-" + seriesId + "-" + ch, ch, at: Number.isFinite(date) ? new Date(date).toISOString() : "", url: /^https:\/\/weebcentral\.com\/chapters\/[A-Za-z0-9]{10,40}/.test(link) ? link : "https://weebcentral.com/series/" + seriesId });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 async function czLatestChapters(env, czId, paceMs) {
   const url = mdApiBase(env) + "/cz/titles/" + encodeURIComponent(czId) + "/chapters?cv=" + now();
   await paceFetch(paceMs);
@@ -692,7 +739,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
   await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
@@ -721,10 +768,10 @@ async function handleUpdatesPost(request, env) {
       const alId = safeAlNum(it && it.al);
       const wantBoth = it && it.src === "both";
       const sources = wantBoth
-        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }].filter(x => x.id)
+        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }].filter(x => x.id)
         : (() => {
-            const src = it && it.src === "cz" ? "cz" : "md";
-            let id = src === "cz" ? safeIdStr(it && it.cz) : safeIdStr(it && it.md);
+            const src = it && it.src === "cz" ? "cz" : it && it.src === "wc" ? "wc" : "md";
+            let id = src === "cz" ? safeIdStr(it && it.cz) : src === "wc" ? safeText(it && it.wcTitle, 120).trim() : safeIdStr(it && it.md);
             if (!id) {
               const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
               if (alt) return [{ src: src === "cz" ? "md" : "cz", id: alt }];
@@ -793,7 +840,8 @@ async function handleUpdatesGet(request, env) {
   for (let i = 0; i < favKeys.length; i += 20) {
     const batch = favKeys.slice(i, i + 20).flatMap(k => [
       String(k) + "|md|" + ratingKey,
-      String(k) + "|cz|" + ratingKey
+      String(k) + "|cz|" + ratingKey,
+      String(k) + "|wc|" + ratingKey
     ]);
     const rows = await env.DB.prepare(
       `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
@@ -807,7 +855,7 @@ async function handleUpdatesGet(request, env) {
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const cacheParts = String(r.al_id || "").split("|");
       const alKey = cacheParts[0];
-      const source = cacheParts[1] === "cz" ? "cz" : "md";
+      const source = cacheParts[1] === "cz" ? "cz" : cacheParts[1] === "wc" ? "wc" : "md";
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
@@ -847,7 +895,7 @@ async function handleUpdatesGet(request, env) {
 //   - 15 min wall clock per fire     -> ~40 paced fetches finish in well under
 //     a minute; the D1 overlap lock (below) prevents a slow fire from stacking
 const CRON_MAX_LIBS = 20; // libraries parsed per fire (CPU budget: 10 ms cron CPU)
-const CRON_MAX_SERIES = 40; // max series actually refreshed per fire (subrequest cap: 50)
+const CRON_MAX_SERIES = 24; // max source jobs; WC uses 2 subrequests (24 jobs stays below 50)
 const CRON_MAX_JOBS = 400; // max collected jobs; the refresh cap is applied after
 // stale-filtering + oldest-first sorting so recently added (e.g. imported)
 // series are not starved by a long list of already-fresh favorites.
@@ -927,10 +975,12 @@ async function refreshCron(env) {
       if (!alId) continue;
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
+      const wcTitle = safeText(fav[al] && (fav[al].t || fav[al].title) || "", 120).trim();
       // Keep both providers warm; AniList IDs remain the canonical series key.
       // Comizy is preferred; MangaDex remains a fallback and is still checked.
       if (czId) jobs.push([alId, "cz", czId]);
       if (mdId) jobs.push([alId, "md", mdId]);
+      if (wcTitle) jobs.push([alId, "wc", wcTitle]);
     }
   }
   if (!jobs.length) return { refreshed: 0 };
