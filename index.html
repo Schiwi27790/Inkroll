@@ -2969,6 +2969,20 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
   if(mdFeed.length)return "md";
   return "";
 }
+function mergeChapterFeeds(mdFeed,czFeed){
+  const byChapter=new Map();
+  // Keep both providers in one list; prefer Comizy for duplicate chapter numbers.
+  for(const c of (Array.isArray(mdFeed)?mdFeed:[])){
+    const key=chKey(c&&c.ch);if(!key)continue;
+    byChapter.set(key,{...c,src:"md",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"md"}))});
+  }
+  for(const c of (Array.isArray(czFeed)?czFeed:[])){
+    const key=chKey(c&&c.ch);if(!key)continue;
+    byChapter.set(key,{...c,src:"cz",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"cz"}))});
+  }
+  return [...byChapter.values()].sort(chOrder);
+}
+
 function normalizeCommunityId(id){
   const s=String(id||"");
   if(isCommunityId(s)) return s;
@@ -3019,9 +3033,8 @@ async function series(id){
       md?getExtFeed(md).catch(()=>[]):Promise.resolve([]),
       czM&&czM.id?getCzFeed(czM.id).catch(()=>[]):Promise.resolve([])
     ]);
-    const src=pickSrcForSeries(mdFeed,czFeed,storedSrc(id));
-    if(!storedSrc(id)&&src==="cz"&&czFeed.length){st.src=st.src||{};st.src[id]="cz";save()}
-    const feed=src==="cz"?czFeed:mdFeed;
+    const feed=mergeChapterFeeds(mdFeed,czFeed);
+    const src=czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":"";
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
@@ -3035,9 +3048,8 @@ async function series(id){
     const tagsHtml=(Array.isArray(m.genres)?m.genres:[]).map(g=>`<span>${esc(safeText(g,40))}</span>`).join("");
     const officials=officialLinks(m),totalCh=safeNum(m.chapters);
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
-    const isCz=src==="cz";
-    const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Only ${feed.length} of ${totalCh} chapters are readable on ${isCz?"Comizy":"MangaDex"} in English.${ext.length||officials.length?" Check the official links for the rest.":""}</p>`:"";
-    const srcNote=(czFeed.length||mdFeed.length)?`<p class="srcnote">${isCz?'<span class="srcbadge">Comizy</span>':mdFeed.length?'<span class="srcbadge md">MangaDex</span>':''}<span>${isCz?`Showing Comizy chapters. MangaDex only has ${mdFeed.length}.`:czFeed.length?`Showing MangaDex chapters. Comizy also has ${czFeed.length}.`:""}</span></p>`:"";
+    const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from Comizy and MangaDex. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
+    const srcNote=(czFeed.length||mdFeed.length)?`<p class="srcnote"><span class="srcbadge">Comizy + MangaDex</span><span>Combined chapter list: ${czFeed.length} Comizy · ${mdFeed.length} MangaDex. Comizy takes priority when both have the same chapter.</span></p>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on MangaDex or Comizy yet. Use the official links to read it at the source.":"No readable English chapters were found on MangaDex or Comizy for this series. It may be licensed elsewhere."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)}${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
     const statCells=[];
