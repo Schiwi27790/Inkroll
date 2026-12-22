@@ -2551,6 +2551,8 @@ if(typeof document!=="undefined"&&document.addEventListener){
 async function home(reset=true){
   if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
   try{
+    // Don't call APIs for queries shorter than 2 chars
+    if(browse.q&&browse.q.length<2){browse.items=[];browse.more=false;browse.page=1;/* fall through to render empty state */}
     const hotP = (reset && !browse.q) ? loadHot() : Promise.resolve();
     const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
@@ -2568,6 +2570,17 @@ async function home(reset=true){
       hasMore=!!(page.pageInfo&&page.pageInfo.hasNextPage);
     }
     browse.items.push(...media);browse.more=hasMore;browse.page++;
+    // ---- Dedup search results by English title (prevents duplicates when AniList/Comizy overlap) ----
+    if(browse.q){
+      const seen=new Set();
+      browse.items=browse.items.filter(m=>{
+        const t=safeText(titleOf(m),160)||"Untitled";
+        const k=t.toLowerCase();
+        if(seen.has(k))return false;
+        seen.add(k);
+        return true;
+      });
+    }
     await hotP;await recP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
     const _eco=effOrigin();
