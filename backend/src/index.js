@@ -784,17 +784,67 @@ async function handleUpdatesGet(request, env) {
 // favorite series that have a MangaDex/Comizy mapping, and refreshes ONLY those
 // whose cache is missing or stale (older than CRON_STALE_MS), least-recently-
 // checked first (capped at CRON_MAX_SERIES per fire). It uses the normal cache-
-// respecting updateSeries() path (force=false), so an hourly fire stays well
-// within limits. Imported titles join this rotation as soon as the client has
+// respecting updateSeries() path (force=false), paced to respect the sources'
+// rate limits. Imported titles join this rotation as soon as the client has
 // resolved and synced their source mapping (st.md / st.cz), exactly like
 // manually bookmarked ones.
-const CRON_MAX_LIBS = 40;
-const CRON_MAX_SERIES = 60; // max series actually refreshed per fire
+//
+// Free-plan budget (https://developers.cloudflare.com/workers/platform/limits/):
+//   - 50 subrequests per invocation  -> CRON_MAX_SERIES stays <= 40 (headroom
+//     for redirects and any other subrequests in the same invocation)
+//   - 10 ms CPU per cron invocation  -> CRON_MAX_LIBS stays small: parsing full
+//     library JSON blobs is the dominant CPU cost of a fire
+//   - 15 min wall clock per fire     -> ~40 paced fetches finish in well under
+//     a minute; the D1 overlap lock (below) prevents a slow fire from stacking
+const CRON_MAX_LIBS = 20; // libraries parsed per fire (CPU budget: 10 ms cron CPU)
+const CRON_MAX_SERIES = 40; // max series actually refreshed per fire (subrequest cap: 50)
 const CRON_MAX_JOBS = 400; // max collected jobs; the refresh cap is applied after
 // stale-filtering + oldest-first sorting so recently added (e.g. imported)
 // series are not starved by a long list of already-fresh favorites.
-const CRON_STALE_MS = 3 * 60 * 60 * 1000; // 3 hours
-const CRON_CONCURRENCY = 6;
+const CRON_STALE_MS = 45 * 60 * 1000; // 45 min — with a */15 cron this is the
+// effective freshness ceiling: a series is re-checked at most every 45 min.
+const CRON_CONCURRENCY = 4; // also keeps us under the 6 simultaneous-connection limit
+const CRON_FETCH_PACE_MS = 250; // >= ~4 fetch starts/second (MangaDex asks ~5 req/s)
+const CRON_LOCK_STALE_MS = 10 * 60 * 1000; // take over a lock stuck > 10 min (crashed run)
+
+// Overlap lock: a single D1 row guards refreshCron() so a slow fire can never
+// stack on the next cron fire. Claim is a single atomic INSERT ... ON CONFLICT
+// that only succeeds when the lock is free (finished) or stale (crashed run).
+// Fail-open: if the lock tables are unavailable, the refresh still runs (the
+// old behavior) rather than silently stopping updates.
+async function claimCronLock(env, t) {
+  const res = await env.DB.prepare(
+    `INSERT INTO cron_locks (id, started_at, finished_at) VALUES ('refresh', ?, 0)
+     ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, finished_at = 0
+     WHERE cron_locks.finished_at <> 0 OR cron_locks.started_at < ?`
+  ).bind(t, t - CRON_LOCK_STALE_MS).run();
+  return !!res && !!res.meta && res.meta.changes === 1;
+}
+
+async function releaseCronLock(env, t) {
+  await env.DB.prepare("UPDATE cron_locks SET finished_at = ? WHERE id = 'refresh'").bind(t).run();
+}
+
+// Record per-run stats so fires are observable without live log access.
+// Keep the table bounded (~200 most recent runs = ~2 days at */15).
+async function recordCronRun(env, startedAt, stats, error) {
+  const t = now();
+  await env.DB.prepare(
+    `INSERT INTO cron_runs (started_at, finished_at, duration_ms, scanned, considered, refreshed, failed, skipped_lock, error)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    startedAt, t, t - startedAt,
+    Number(stats.scanned) || 0, Number(stats.considered) || 0,
+    Number(stats.refreshed) || 0, Number(stats.failed) || 0,
+    stats.skippedLock ? 1 : 0,
+    String(error || "").slice(0, 300)
+  ).run();
+  try {
+    await env.DB.prepare(
+      "DELETE FROM cron_runs WHERE id NOT IN (SELECT id FROM cron_runs ORDER BY id DESC LIMIT 200)"
+    ).run();
+  } catch { /* pruning is best-effort */ }
+}
 
 async function refreshCron(env) {
   const ratings = ["safe", "suggestive"];
@@ -868,14 +918,19 @@ async function refreshCron(env) {
   targets.sort((a, b) => (checkedAtOf.get(keyOf(a[0])) || 0) - (checkedAtOf.get(keyOf(b[0])) || 0));
   const capped = targets.slice(0, CRON_MAX_SERIES);
 
-  let done = 0;
+  let done = 0, failed = 0;
   for (let i = 0; i < capped.length; i += CRON_CONCURRENCY) {
     const batch = capped.slice(i, i + CRON_CONCURRENCY);
     await Promise.all(batch.map(async ([alId, src, srcId]) => {
-      try { await updateSeries(env, alId, src, srcId, false, ratings); done++; } catch { /* keep going */ }
+      try {
+        await updateSeries(env, alId, src, srcId, false, ratings, CRON_FETCH_PACE_MS);
+        done++;
+      } catch {
+        failed++; // source error/429/timeout: keep going, retry on a later fire
+      }
     }));
   }
-  return { refreshed: done, scanned: jobs.length, considered: targets.length };
+  return { refreshed: done, failed, scanned: jobs.length, considered: targets.length };
 }
 
 // ---- Reader requests (floating "Request" button) ----
@@ -3190,13 +3245,44 @@ export default {
   },
 
   async scheduled(_event, env) {
-    // Re-enabled 2026-12-22 with a lightweight refreshCron() (capped libraries
-    // and series, stale-only, force=false) after the old heavy version got the
-    // Worker auto-suspended. Gated behind ENABLE_CRON so it can be turned off
-    // by removing the var without a code change. Wrapped so a single failure
-    // can never crash the invocation.
-    if (env && env.ENABLE_CRON === "1") {
-      try { await refreshCron(env); } catch { /* never let cron throw */ }
+    // 15-minute warm-cache refresh, gated behind ENABLE_CRON. Overlap is
+    // prevented by the D1 lock (claimCronLock); every fire — including ones
+    // skipped because a previous run still held the lock — is recorded in the
+    // cron_runs table and logged to console, so failures stay visible even
+    // without a live tail. The handler never throws.
+    if (!env || env.ENABLE_CRON !== "1") return;
+    const t0 = now();
+    let claimed = true;
+    try {
+      claimed = await claimCronLock(env, t0);
+    } catch {
+      claimed = true; // fail-open: a missing/broken lock table must not stop updates
     }
+    if (!claimed) {
+      try { await recordCronRun(env, t0, { scanned: 0, considered: 0, refreshed: 0, failed: 0, skippedLock: 1 }, null); } catch { /* best-effort */ }
+      console.log(JSON.stringify({ cron: "refresh", at: t0, skipped: "lock-held" }));
+      return;
+    }
+    let stats = { scanned: 0, considered: 0, refreshed: 0, failed: 0 };
+    let error = null;
+    try {
+      stats = await refreshCron(env);
+    } catch (err) {
+      error = String((err && err.message) || err || "unknown").slice(0, 300);
+      console.error("cron refresh failed: " + error);
+    } finally {
+      try { await releaseCronLock(env, now()); } catch { /* best-effort */ }
+      try { await recordCronRun(env, t0, stats, error); } catch { /* best-effort */ }
+    }
+    console.log(JSON.stringify({
+      cron: "refresh",
+      at: t0,
+      durationMs: now() - t0,
+      scanned: stats.scanned,
+      considered: stats.considered,
+      refreshed: stats.refreshed,
+      failed: stats.failed,
+      error: error || undefined,
+    }));
   },
 };

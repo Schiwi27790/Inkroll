@@ -179,7 +179,8 @@ CREATE TABLE IF NOT EXISTS cron_runs (
   considered INTEGER NOT NULL DEFAULT 0,
   refreshed INTEGER NOT NULL DEFAULT 0,
   failed INTEGER NOT NULL DEFAULT 0,
-  skipped_lock INTEGER NOT NULL DEFAULT 0
+  skipped_lock INTEGER NOT NULL DEFAULT 0,
+  error TEXT NOT NULL DEFAULT ''
 );
 
 -- Announcement board posts (admin-authored, public read).

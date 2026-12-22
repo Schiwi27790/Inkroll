@@ -1,0 +1,4 @@
+# Local dev tooling only (wrangler runs inside the proot-distro Ubuntu
+# container on the dev phone; CI deploys via cloudflare/wrangler-action).
+node_modules/
+package-lock.json

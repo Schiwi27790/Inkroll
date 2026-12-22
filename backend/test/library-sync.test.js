@@ -20,6 +20,8 @@ function makeDb() {
     user_settings: new Map(), // sub -> {sub, data, updated_at}
     series_latest: new Map(), // al_id -> {al_id, md_id, latest, checked_at}
     comments: new Map(), // id -> comment row
+    cron_locks: new Map(), // id -> {id, started_at, finished_at}
+    cron_runs: [], // appended run-stats rows
   };
 
   const norm = (sql) => sql.replace(/\s+/g, " ").trim().toLowerCase();
@@ -31,7 +33,7 @@ function makeDb() {
       bind(...a) { args = a; return stmt; },
       async first() { return exec(q, args)[0] || null; },
       async all() { return { results: exec(q, args) }; },
-      async run() { exec(q, args); return { success: true }; },
+      async run() { const r = exec(q, args); return { success: true, meta: (r && r.meta) || {} }; },
     };
     return stmt;
   }
@@ -107,6 +109,39 @@ function makeDb() {
         };
       });
     }
+    // Cron overlap lock + run stats (scheduled handler). The lock id is the
+    // literal 'refresh' in the worker's SQL, so mirror that here.
+    if (q.includes("insert into cron_locks")) {
+      const [startedAt, staleBefore] = args;
+      const cur = tables.cron_locks.get("refresh");
+      let changes = 0;
+      if (!cur) {
+        tables.cron_locks.set("refresh", { id: "refresh", started_at: startedAt, finished_at: 0 });
+        changes = 1;
+      } else if (Number(cur.finished_at) !== 0 || Number(cur.started_at) < Number(staleBefore)) {
+        cur.started_at = startedAt;
+        cur.finished_at = 0;
+        changes = 1;
+      }
+      return { meta: { changes } };
+    }
+    if (q.includes("update cron_locks")) {
+      const [finishedAt] = args;
+      const cur = tables.cron_locks.get("refresh");
+      if (cur) { cur.finished_at = finishedAt; return { meta: { changes: 1 } }; }
+      return { meta: { changes: 0 } };
+    }
+    if (q.includes("insert into cron_runs")) {
+      tables.cron_runs.push({
+        id: tables.cron_runs.length + 1,
+        started_at: args[0], finished_at: args[1], duration_ms: args[2],
+        scanned: args[3], considered: args[4], refreshed: args[5],
+        failed: args[6], skipped_lock: args[7], error: args[8],
+      });
+      return { meta: {} };
+    }
+    if (q.includes("delete from cron_runs")) return { meta: {} }; // prune: no-op in tests
+
     throw new Error("fake D1: unsupported SQL: " + q);
   }
 
@@ -324,6 +359,78 @@ test("GET /comments loads top-level comments and does not throw on parentId", as
     assert.equal(j2.ok, true);
     assert.equal(j2.comments.length, 1, "the reply to c1 is returned");
     assert.equal(j2.comments[0].id, "c2");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+// ---- Cron overlap lock + duplicate chapters -------------------------------
+
+function cronTestLibrary() {
+  return {
+    fav: { "111": { t: "Alpha One", cover: "", since: "2026-12-01T00:00:00.000Z" } },
+    hist: {}, md: { "111": "md-a" }, mdal: {}, cz: {}, src: {},
+    upd: {}, lastSeen: {}, dismissed: {}, announced: [], chk: "", chkAt: 0, mdv: 2,
+  };
+}
+
+test("cron skips while another run holds the lock, takes over a stale lock, releases after", async (t) => {
+  const db = makeDb();
+  seedUser(db);
+  seedLibrary(db, "u1", cronTestLibrary());
+  const stub = makeFetchStub();
+  stub.state.feeds.set("md-a", [ch("c1", 1, "2026-12-21T00:00:00Z")]);
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, stub);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = stub.fn;
+  try {
+    const feeds = () => stub.state.calls.filter((u) => u.includes("/feed"));
+
+    // A fresh lock held by a still-running run: this fire must skip entirely.
+    db.tables.cron_locks.set("refresh", { id: "refresh", started_at: Date.now(), finished_at: 0 });
+    await worker.scheduled({}, env);
+    assert.equal(feeds().length, 0, "no source fetches while the lock is held");
+    assert.equal(db.tables.cron_runs.length, 1, "the skipped fire is recorded");
+    assert.equal(db.tables.cron_runs[0].skipped_lock, 1);
+
+    // A stale lock (crashed run, older than the 10 min takeover threshold):
+    // this fire takes it over and refreshes.
+    db.tables.cron_locks.set("refresh", { id: "refresh", started_at: Date.now() - 11 * 60 * 1000, finished_at: 0 });
+    await worker.scheduled({}, env);
+    assert.equal(feeds().length, 1, "stale lock is taken over and the series refreshed");
+    assert.equal(db.tables.cron_runs.length, 2);
+    assert.equal(db.tables.cron_runs[1].skipped_lock, 0);
+    assert.equal(db.tables.cron_runs[1].refreshed, 1);
+    assert.ok(Number(db.tables.cron_locks.get("refresh").finished_at) > 0, "lock is released after the run");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("cron stores deduplicated chapters (re-uploads do not duplicate)", async (t) => {
+  const db = makeDb();
+  seedUser(db);
+  seedLibrary(db, "u1", cronTestLibrary());
+  const stub = makeFetchStub();
+  // Same chapter number under two ids (re-upload), then the previous chapter.
+  stub.state.feeds.set("md-a", [
+    ch("c10-new", 10, "2026-12-22T00:00:00Z"),
+    ch("c10-old", 10, "2026-12-21T00:00:00Z"),
+    ch("c9", 9, "2026-12-14T00:00:00Z"),
+  ]);
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, stub);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = stub.fn;
+  try {
+    await worker.scheduled({}, env);
+    const row = db.tables.series_latest.get("111|safe-suggestive");
+    assert.ok(row, "cache row written");
+    const latest = JSON.parse(row.latest);
+    assert.equal(latest.length, 2, "duplicate chapter number collapsed to one entry");
+    assert.equal(latest[0].cid, "c10-new", "newest entry for the chapter is kept");
+    assert.equal(latest[1].ch, "9");
   } finally {
     globalThis.fetch = origFetch;
   }
