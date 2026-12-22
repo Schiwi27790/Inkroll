@@ -2316,7 +2316,7 @@ async function loadHot(){
 function hotHTML(){
   if(!hot.items.length) return "";
   return `<section class="section" data-rail="hot">
-    <div class="sechead"><div><h2 class="sec-title">Hot Updates</h2><p class="sec-sub">Popular ones trending right now</p></div>
+    <div class="sechead"><div><h2 class="sec-title">Trending</h2><p class="sec-sub">Popular series on AniList — not a live chapter feed</p></div>
       <div class="sechd-r"><span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button></div>
     </div>
     <div class="rail">${hot.items.map(alCard).join("")}</div>
@@ -2371,6 +2371,11 @@ function savedAtMs(v){
   const n=Number(v);
   if(Number.isFinite(n)&&n>0)return n<1e12?n*1000:n;
   return isoMs(v);
+}
+function keepNewestUpdate(a,next){
+  if(!next||!safeId(next.cid))return;
+  const old=st.upd&&st.upd[a];
+  if(!old||!safeId(old.cid)||isoMs(next.at)>=isoMs(old.at))st.upd[a]=next;
 }
 function updList(){
   return Object.entries(st.upd||{})
@@ -2471,7 +2476,7 @@ function applyServerUpdates(updates,meta){
       const picks=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{}),3);
       if(picks&&picks.length){
         // Store the first chapter in st.upd[a] for backward compat with updRow/toast
-        st.upd[a]=picks[0];
+        keepNewestUpdate(a,picks[0]);
         picked+=picks.length;
         // Diagnose: show how many new chapters were found for this series
         if(picks.length===1)updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+(picks[0].url?" (external)":"")});
@@ -2582,7 +2587,7 @@ async function clientCheckUpdates(force){
     for(const result of results){if(result.status==="fulfilled")all.push(...result.value.list);else{failedCount++;lastErr=result.reason}}
     if(!all.length){if(results.every(r=>r.status==="rejected"))updDiag.push({t:f.t,s:"Both chapter sources failed"});else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}return}
     const picks=pickUnreadCh(all.sort((x,y)=>isoMs(y.at)-isoMs(x.at)),f,st.hist[a],ls,dis);
-    if(picks.length){st.upd[a]=picks[0];updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" ("+picks[0].src+")"})}
+    if(picks.length){keepNewestUpdate(a,picks[0]);updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" ("+picks[0].src+")"})}
     else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}
     okCount++;
   };
