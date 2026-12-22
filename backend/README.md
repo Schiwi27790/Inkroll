@@ -8,7 +8,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 - Stores/loads that user's library in D1 (`GET/PUT /library`)
 - Serves cached new-chapter updates for a user's saved series (`GET /updates`) and forces a refresh (`POST /updates`)
 - Refreshes chapter-update cache on a 15-minute cron (`scheduled`) so updates are automatic
-- Supports both chapter sources: MangaDex and Comizy (fallback for series with no/low MangaDex chapters)
+- Checks Comizy first for followed-series chapter updates, then MangaDex as a secondary source; results are ordered by actual release timestamps and deduplicated across providers
 - Collects reader series requests from the floating "Request" button (`POST /requests`, public)
 - Lets the admin review requests in-app (`GET /admin/requests`, `POST /admin/requests` — only the official admin Gmail, set via the `ADMIN_EMAIL` var)
 - Serves the public Board (`GET /board`) with admin announcements (`POST /announcements`, `DELETE /announcements/:id`) and signed-in community chat (`POST /chat`, `DELETE /chat/:id`)
