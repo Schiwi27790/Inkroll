@@ -1505,7 +1505,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1})
   const extAttrs=external?' target="_blank" rel="noopener noreferrer"':"";
   const first3=idx>=0&&idx<3;
   const imgAttrs=first3?` fetchpriority="high"`:" loading="lazy";
-  return `<article class="card">
+  return `<div class="card" role="group">
     <a class="poster" href="${esc(href)}"${extAttrs} aria-label="${esc(tt)}">
       <span class="ph" aria-hidden="true">ItzMangaLoL</span>
       ${cv?`<img${imgAttrs} alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
@@ -1514,7 +1514,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1})
     <button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>
     <div class="meta"><span>${esc(safeText(left||"",32))}</span><span>${esc(safeText(right||"",24))}</span></div>
     <a class="ttl" href="${esc(href)}"${extAttrs}>${esc(tt)}</a>
-  </article>`;
+  </div>`;
 }
 function savedCard(id,x,kind,resume,idx=-1){
   const sid=asSeriesId(id);if(!sid||!x||typeof x!=="object")return"";
@@ -1582,7 +1582,8 @@ function bindRail(sec){
 }
 function bindRails(root=app){root.querySelectorAll(".section").forEach(bindRail)}
 function skeletonHome(){
-  const sk=Array.from({length:8},()=>'<div class="skcard"><div class="sk sk-poster"></div><div class="sk sk-line short"></div><div class="sk sk-line"></div></div>').join("");
+  // min-height covers: poster placeholder (24px padding) + 2 title lines (~36px) + badge + mark
+  const sk=Array.from({length:8},()=>'<div class="skcard" style="min-height:180px"><div class="sk sk-poster"></div><div class="sk sk-line short"></div><div class="sk sk-line"></div></div>').join("");
   app.innerHTML=`<section class="section"><div class="sk sk-title"></div><div class="grid">${sk}</div></section>`;
 }
 const safeFloat=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:0};
