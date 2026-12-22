@@ -2388,7 +2388,7 @@ function updRow(){
     const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
     const ch=safeText(u.ch??"",20);const cid=safeId(u.cid);
-    const ext=safeExternal(u.url),href=ext||("#/r/"+id+"/"+cid);
+    const ext=safeExternal(u.url),href=ext||("#/r/"+id+"/"+cid+(u.src==="cz"?"/cz":"/md"));
     return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?"Official link":"New chapter",right:agoIso(u.at),external:!!ext});
   }).filter(Boolean);
   const favCount=Object.keys(st.fav||{}).length;
@@ -3443,7 +3443,7 @@ async function communityReader(id,cid){
   }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter.</div>'}
 }
 
-async function reader(mid,cid){
+async function reader(mid,cid,sourceHint=""){
   mid=safeAl(mid);cid=safeId(cid);if(!mid||!cid){location.hash="#/";return}
   openReader();
   restoreP=0;userTouched=false;setProg(0);
@@ -3455,7 +3455,7 @@ async function reader(mid,cid){
     let md=await mdOf(mid,m).catch(()=>null);
     let czId=safeId((st.cz||{})[mid]||"");
     const isUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cid);
-    let src=pref==="cz"&&czId?"cz":pref==="md"&&md?"md":"";
+    let src=sourceHint==="cz"?"cz":sourceHint==="md"?"md":(pref==="cz"&&czId?"cz":pref==="md"&&md?"md":"");
     if(!src){
       if(czId)src="cz";
       else if(md&&isUUID)src="md";
@@ -3742,7 +3742,7 @@ function route(){
   if(p[1]==="r"){
     const raw=p[2]||"",cid=safeId(p[3]),mid=safeAl(raw);
     if(isCommunityId(raw)&&cid){header.classList.remove("searching");view="reader";communityReader(raw,cid);return}
-    if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid);return}
+    if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid,p[4]||"");return}
     if(cid&&CZ_SLUGOK(raw)){header.classList.remove("searching");view="reader";czReader(raw,cid);return}
     location.hash="#/";return;
   }
