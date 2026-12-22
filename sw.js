@@ -1,4 +1,4 @@
-// Minimal service worker for ItzMangaLoL (v2026-12-22-k).
+// Minimal service worker for ItzMangaLoL (v2026-12-22-l).
 // It only exists so the site meets PWA installability criteria; it never caches
 // or overrides network requests, so chapter updates are always fresh.
 self.addEventListener("install", () => self.skipWaiting());

@@ -3874,7 +3874,7 @@ function profileLink(publicId){ return "#/user/"+encodeURIComponent(String(publi
 
 async function userProfilePage(publicId, opts={}){
   upRevokeBlobs();
-  const $c=$("#content"); if(!$c) return;
+  const $c=app||$("#app"); if(!$c) return;
   const pid=safeText(publicId,80);
   $c.innerHTML=`<div class="pf-wrap"><div class="pf-skel" style="width:40%;height:24px"></div><div class="pf-skel" style="width:70%"></div><div class="pf-skel" style="width:55%"></div></div>`;
   try{
@@ -3889,7 +3889,7 @@ async function userProfilePage(publicId, opts={}){
 }
 
 function renderUserProfile(profile, previewAsOther){
-  const $c=$("#content"); if(!$c) return;
+  const $c=app||$("#app"); if(!$c) return;
   const wrap=document.createElement("div"); wrap.className="pf-wrap";
   const hero=document.createElement("div"); hero.className="pf-hero";
   const av=document.createElement("div"); av.className="pf-av";
@@ -4004,7 +4004,7 @@ function renderUserProfile(profile, previewAsOther){
 
 async function myUploadsPage(){
   upRevokeBlobs();
-  const $c=$("#content"); if(!$c) return;
+  const $c=app||$("#app"); if(!$c) return;
   $c.innerHTML = `<div class="up-wrap"><div class="up-head"><div><h2>My uploads</h2><p class="up-muted">Submit your own series for admin review.</p></div><div class="up-inline"><button class="btn primary" id="upNewBtn" type="button">New series</button></div></div><div id="upList" class="up-muted">Loading…</div></div>`;
   $("#upNewBtn").onclick=()=>{ if(!syncEnabled()){openAuth();return;} location.hash="#/upload"; };
   if(!syncEnabled()){
@@ -4047,7 +4047,7 @@ function upChecked(id){const el=document.getElementById(id); return !!(el&&el.ch
 
 async function uploadFormPage(id){
   upRevokeBlobs();
-  const $c=$("#content"); if(!$c) return;
+  const $c=app||$("#app"); if(!$c) return;
   if(!syncEnabled()){ $c.innerHTML=`<div class="up-wrap"><div class="up-head"><div><h2>My uploads</h2></div></div><p class="up-muted">Sign in to submit a series.</p><button class="btn primary" id="upSignIn" type="button">Sign in</button></div>`; const b=$("#upSignIn"); if(b)b.onclick=openAuth; return; }
   const editing = !!id;
   let item = null;
