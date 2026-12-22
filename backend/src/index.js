@@ -786,7 +786,10 @@ async function handleUpdatesGet(request, env) {
       if (now() - at > 60 * 60 * 1000) continue; // stale beyond 1h
       let latest = [];
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
-      const alKey = String(r.al_id || "").split("|")[0];
+      const cacheParts = String(r.al_id || "").split("|");
+      const alKey = cacheParts[0];
+      const source = cacheParts[1] === "cz" ? "cz" : "md";
+      latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
         const seen = new Set();
