@@ -1068,7 +1068,7 @@ a.bd-msg-name:hover{text-decoration:underline}
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-t</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-u</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -4407,7 +4407,7 @@ async function loadChapterPages(subId, chapterId, container){
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-t").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-u").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
@@ -4493,7 +4493,7 @@ async function postComment(alId,chapterId,body,listSelector){
     if(ta) ta.value="";
     await loadComments(alId,chapterId,listSelector);
   }catch(e){
-    toast("Failed to post comment");
+    toast((e&&e.message)||"Failed to post comment");
   }
 }
 function initComments(alId,chapterId){
