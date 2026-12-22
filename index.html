@@ -764,12 +764,39 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .bd-sec:first-of-type{margin-top:0}
 .bd-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bd-refresh{padding:8px 12px;font-size:12px;border-color:var(--line2);background:var(--paper)}
-.bd-list{display:grid;gap:10px;max-height:min(52vh,480px);overflow-y:auto;scrollbar-width:thin}
-.bd-ann{padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
-.bd-ann-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
-.bd-ann-name{font:700 13px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
+.bd-list{display:grid;gap:12px;max-height:none;overflow:visible}
 .bd-badge{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;font:700 9.5px/1.1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);white-space:nowrap}
-.bd-ann-body{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:14.5px;line-height:1.55;color:var(--ink)}
+/* Quest board — pinned announcement notes (2 columns, no inner scroll) */
+.qb-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.qb-sub{margin-top:0}
+.qb-board{position:relative;padding:18px 14px 20px;border:1px solid color-mix(in srgb,var(--acc) 34%,var(--line2));border-radius:20px;background:var(--paper2);box-shadow:0 8px 24px var(--shadow)}
+.qb-board::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--acc) 8%,transparent),transparent 60%)}
+.qb-title{position:relative;width:fit-content;margin:0 auto 20px;padding:8px 22px;border:1.5px solid color-mix(in srgb,var(--acc) 62%,var(--line2));border-radius:var(--radius-sm);background:var(--paper);color:var(--acc);font:800 clamp(17px,2.4vw,23px)/1.15 var(--display);letter-spacing:.16em;text-transform:uppercase;text-align:center}
+.qb-grid{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px;align-items:stretch;max-height:none;overflow:visible}
+.qb-grid > .bd-loading,.qb-grid > .bd-empty,.qb-grid > .bd-err{grid-column:1/-1}
+.qb-note{position:relative;display:flex;flex-direction:column;min-width:0;padding:24px 13px 12px;border:1px solid var(--line2);border-radius:var(--radius);background:var(--paper);box-shadow:0 6px 18px var(--shadow);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.qb-note:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line2));transform:translateY(-2px);box-shadow:0 10px 24px var(--shadow)}
+.qb-note:active{transform:translateY(0)}
+.qb-note:focus-within{border-color:color-mix(in srgb,var(--acc) 45%,var(--line2))}
+.qb-pin{position:absolute;top:-9px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--acc);border:2px solid var(--paper2);box-shadow:0 3px 8px rgba(0,0,0,.35),inset 0 -2px 3px rgba(0,0,0,.18)}
+.qb-open{display:flex;flex:1;flex-direction:column;align-items:center;gap:10px;width:100%;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.qb-open:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.qb-mark{width:46px;height:46px;flex:0 0 auto;border-radius:50%;object-fit:cover;background:#1a1a1a;border:1px solid var(--line2)}
+.qb-note-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:800 clamp(14.5px,2.4vw,18px)/1.22 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.qb-read{margin-top:auto;padding:9px 24px;font:800 11.5px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;pointer-events:none}
+.qb-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;margin-top:11px;padding-top:9px;border-top:1px solid var(--line);min-width:0}
+.qb-author{max-width:100%;font:700 10.5px/1.2 var(--body);color:var(--mute);overflow-wrap:anywhere}
+.qb-meta .bd-msg-time{font-size:10px}
+.qb-note .qb-del{margin-left:0;padding:3px 6px;font-size:10.5px;border-radius:6px}
+.qb-empty{grid-column:1/-1;padding:26px 8px;text-align:center}
+dialog.qb-modal{width:min(100%,520px);max-width:calc(100% - 32px);padding:22px}
+.qb-modal h3{font-size:clamp(20px,4.8vw,26px);overflow-wrap:anywhere;margin-bottom:0}
+.qb-modal-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px;min-width:0}
+.qb-modal-author{font:700 12.5px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
+.qb-modal-body{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:14.5px;line-height:1.65;color:var(--ink);padding:14px 15px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper2)}
+.qb-modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}
+.qb-modal .qb-modal-del{margin-left:0;margin-right:auto;padding:8px 10px;font-size:12px}
+.qb-modal-done{padding:11px 20px;font-size:12.5px}
 .bd-msg{display:flex;gap:10px;align-items:flex-start;min-width:0}
 .bd-msg + .bd-msg{margin-top:12px}
 .bd-av{width:36px;height:36px;min-width:36px;border-radius:50%;overflow:hidden;background:var(--paper);border:1px solid var(--line2);display:grid;place-items:center;color:var(--mute);flex:0 0 auto}
@@ -803,7 +830,13 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-err{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#d45a4a;font-size:13px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--acc) 8%,var(--paper))}
 .bd-err .btn{padding:8px 12px;font-size:12px}
 @media(max-width:520px){
-  .bd-ann{padding:12px 13px}
+  .qb-board{padding:14px 10px 16px;border-radius:18px}
+  .qb-grid{gap:24px 10px}
+  .qb-note{padding:20px 10px 10px}
+  .qb-mark{width:40px;height:40px}
+  .qb-title{padding:7px 16px;margin-bottom:18px}
+  .qb-read{padding:8px 16px;font-size:11px}
+  dialog.qb-modal{padding:18px 14px}
   .bd-chat-list{max-height:56vh;padding:12px}
   .bd-textarea{font-size:16px}
 }
@@ -1045,6 +1078,18 @@ a.bd-msg-name:hover{text-decoration:underline}
     <button id="reqCancel" class="btn ghost" type="button">Cancel</button>
   </div>
   <p class="muted req-note">Requests go straight to the ItzMangaLoL admin. We'll add what we can.</p>
+</dialog>
+<dialog id="questModal" class="panel qb-modal" closedby="any" aria-labelledby="qbModalTitle">
+  <div class="set-head">
+    <h3 id="qbModalTitle">Announcement</h3>
+    <button id="qbModalClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div class="qb-modal-meta"><span class="bd-badge">Announcement</span><span class="qb-modal-author" id="qbModalAuthor">ItzMangaLoL</span><span id="qbModalTime"></span></div>
+  <div class="qb-modal-body" id="qbModalBody"></div>
+  <div class="qb-modal-foot">
+    <button id="qbModalDel" class="bd-del qb-modal-del" type="button" hidden>Delete</button>
+    <button id="qbModalDone" class="btn primary qb-modal-done" type="button">Close</button>
+  </div>
 </dialog>
 <footer id="siteFooter" class="sitefoot" aria-label="Site footer">
   <div class="footwrap">
@@ -4658,6 +4703,11 @@ function boardTimeHtml(ms){
   const full=ts?new Date(ts).toLocaleString():"";
   return '<span class="bd-msg-time"'+(full?' title="'+esc(full)+'"':'')+'>'+esc(rel||"just now")+'</span>';
 }
+function annTitleText(body){
+  const s=String(body||"").replace(/\r\n?/g,"\n").trim();
+  if(!s)return "Announcement";
+  return s.split("\n").map(function(x){return x.trim()}).find(function(x){return !!x})||"Announcement";
+}
 function boardPage(){
   stopBoardPolling();
   const $c=app||$("#app"); if(!$c) return;
@@ -4674,9 +4724,12 @@ function boardPage(){
   $c.innerHTML=''
     +'<div class="bd-wrap">'
     +annFormHtml
-    +'<section class="bd-sec" aria-labelledby="bdAnnTitle">'
-    +'<div class="bd-sec-head"><div><h2 id="bdAnnTitle" class="sec-title sm">Announcements</h2><p class="sec-sub">News and updates from ItzMangaLoL.</p></div><button id="bdRefresh" class="btn bd-refresh" type="button">Refresh</button></div>'
-    +'<div id="bdAnnList" class="bd-list" aria-live="polite"><div class="bd-loading"><span class="spinner"></span>Loading announcements…</div></div>'
+    +'<section class="bd-sec qb-sec" aria-labelledby="bdAnnTitle">'
+    +'<div class="qb-tools"><p class="sec-sub qb-sub">News and updates from ItzMangaLoL.</p><button id="bdRefresh" class="btn bd-refresh" type="button">Refresh</button></div>'
+    +'<div class="qb-board">'
+    +'<h2 id="bdAnnTitle" class="qb-title">Quest Board</h2>'
+    +'<div id="bdAnnList" class="qb-grid" aria-live="polite"><div class="bd-loading"><span class="spinner"></span>Loading announcements…</div></div>'
+    +'</div>'
     +'</section>'
     +'<section class="bd-sec" aria-labelledby="bdChatTitle">'
     +'<div class="bd-sec-head"><div><h2 id="bdChatTitle" class="sec-title sm">Community chat</h2><p class="sec-sub">Say hi, share recommendations, and chat with other readers.</p></div></div>'
@@ -4685,6 +4738,49 @@ function boardPage(){
     +'</section>'
     +'</div>';
   const annList=$("#bdAnnList"),chatList=$("#bdChatList"),refreshBtn=$("#bdRefresh");
+  const questModal=$("#questModal");
+  const annMap=new Map();
+  function closeQuestModal(){
+    if(!questModal)return;
+    if(typeof questModal.close==="function"&&questModal.open)questModal.close();
+    else questModal.removeAttribute("open");
+  }
+  function openQuestModal(id){
+    const a=annMap.get(id);if(!a||!questModal)return;
+    const t=$("#qbModalTitle"),b=$("#qbModalBody"),au=$("#qbModalAuthor"),tm=$("#qbModalTime"),del=$("#qbModalDel");
+    if(t)t.textContent=a.title;
+    if(b)b.textContent=a.body||"";
+    if(au)au.textContent=a.name;
+    if(tm)tm.innerHTML=boardTimeHtml(a.createdAt);
+    if(del){
+      const can=!!(admin&&id);
+      del.hidden=!can;
+      if(can){del.disabled=false;del.setAttribute("data-del-ann",id);}
+      else del.removeAttribute("data-del-ann");
+    }
+    if(typeof questModal.showModal==="function"){if(!questModal.open)questModal.showModal();}
+    else questModal.setAttribute("open","");
+  }
+  const qModalClose=$("#qbModalClose"),qModalDone=$("#qbModalDone"),qModalDel=$("#qbModalDel");
+  if(qModalClose)qModalClose.onclick=closeQuestModal;
+  if(qModalDone)qModalDone.onclick=closeQuestModal;
+  if(qModalDel)qModalDel.onclick=async()=>{
+    const id=qModalDel.getAttribute("data-del-ann");if(!id||qModalDel.disabled)return;
+    closeQuestModal();
+    if(!(await confirmSheet("Delete this announcement?")))return;
+    qModalDel.disabled=true;
+    try{
+      await boardApi("/announcements/"+encodeURIComponent(id),{method:"DELETE"});
+      toast("Announcement deleted");
+      await loadBoard(true);
+    }catch(err){qModalDel.disabled=false;toast((err&&err.message)||"Couldn't delete announcement");}
+  };
+  if(questModal)questModal.onclick=e=>{
+    if(e.target!==questModal)return;
+    const r=questModal.getBoundingClientRect();
+    if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
+    closeQuestModal();
+  };
   // NOTE: no touchmove/wheel blockers here. Blocking gestures over the lists
   // made the page feel frozen on mobile (they cover most of the viewport):
   // when a list had nothing to scroll, preventDefault() killed page scrolling
@@ -4703,11 +4799,23 @@ function boardPage(){
     if(raw!==lastJson){
       lastJson=raw;
       clearBoardUnsentTimers();
+      annMap.clear();
       annList.innerHTML=anns.length?anns.map(function(a){
         const id=safeText(a.id||"",100);
         const body=safeText(a.body||"",2000);
-        return '<article class="bd-ann"><div class="bd-ann-top"><span class="bd-ann-name">'+esc(safeText(a.name||"ItzMangaLoL",120)||"ItzMangaLoL")+'</span><span class="bd-badge">Announcement</span>'+boardTimeHtml(a.createdAt)+(admin&&id?'<button class="bd-del" type="button" data-del-ann="'+esc(id)+'" aria-label="Delete announcement">Delete</button>':'')+'</div><div class="bd-ann-body">'+esc(body)+'</div></article>';
-      }).join(""):'<div class="bd-empty">No announcements yet. Check back soon.</div>';
+        const name=safeText(a.name||"ItzMangaLoL",120)||"ItzMangaLoL";
+        const title=annTitleText(body);
+        if(id)annMap.set(id,{title:title,body:body,name:name,createdAt:a.createdAt});
+        return '<article class="qb-note" data-ann-id="'+esc(id)+'">'
+          +'<span class="qb-pin" aria-hidden="true"></span>'
+          +'<button class="qb-open" type="button" data-open-ann="'+esc(id)+'" aria-label="Read announcement: '+esc(title)+'">'
+          +'<img class="qb-mark" src="favicon.png" alt="" width="46" height="46" loading="lazy" decoding="async">'
+          +'<span class="qb-note-title">'+esc(title)+'</span>'
+          +'<span class="btn primary qb-read">Read</span>'
+          +'</button>'
+          +'<div class="qb-meta"><span class="qb-author">'+esc(name)+'</span>'+boardTimeHtml(a.createdAt)+(admin&&id?'<button class="bd-del qb-del" type="button" data-del-ann="'+esc(id)+'" aria-label="Delete announcement">Delete</button>':'')+'</div>'
+          +'</article>';
+      }).join(""):'<div class="bd-empty qb-empty">No announcements yet. Check back soon.</div>';
       const nearBottom=firstRender||(chatList.scrollHeight-chatList.scrollTop-chatList.clientHeight<80);
       chatList.innerHTML=chat.length?chat.map(function(m){
         const id=safeText(m.id||"",100);
@@ -4773,18 +4881,24 @@ function boardPage(){
     }
   }
   annList.addEventListener("click",async e=>{
-    const retry=e.target&&e.target.closest?e.target.closest("[data-bd-retry]"):null;
+    if(!e.target||!e.target.closest)return;
+    const retry=e.target.closest("[data-bd-retry]");
     if(retry){loadBoard(false);return;}
-    const del=e.target&&e.target.closest?e.target.closest("[data-del-ann]"):null;
-    if(!del)return;
-    const id=del.getAttribute("data-del-ann");if(!id)return;
-    if(!(await confirmSheet("Delete this announcement?")))return;
-    del.disabled=true;
-    try{
-      await boardApi("/announcements/"+encodeURIComponent(id),{method:"DELETE"});
-      toast("Announcement deleted");
-      await loadBoard(true);
-    }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete announcement");}
+    const del=e.target.closest("[data-del-ann]");
+    if(del){
+      const id=del.getAttribute("data-del-ann");if(!id)return;
+      if(!(await confirmSheet("Delete this announcement?")))return;
+      del.disabled=true;
+      try{
+        await boardApi("/announcements/"+encodeURIComponent(id),{method:"DELETE"});
+        toast("Announcement deleted");
+        closeQuestModal();
+        await loadBoard(true);
+      }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete announcement");}
+      return;
+    }
+    const card=e.target.closest(".qb-note");
+    if(card){const cid=card.getAttribute("data-ann-id");if(cid)openQuestModal(cid);}
   });
   chatList.addEventListener("click",async e=>{
     const del=e.target&&e.target.closest?e.target.closest("[data-del-chat]"):null;
