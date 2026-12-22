@@ -1987,10 +1987,10 @@ async function mdOf(id,m,maxTitles=6){
   // A known alternate English title can be absent from AniList synonyms and
   // therefore missed by title search. Verify the curated MangaDex ID by
   // requiring a non-empty English chapter feed before saving the mapping.
-  const known=safeId(MD_KNOWN_MATCHES[id]||"");
-  if(known){
-    const verified=await getFeed(known,true).catch(()=>[]);
-    if(verified.length)return found(known);
+  const knownFallback=safeId(MD_KNOWN_MATCHES[id]||"");
+  if(knownFallback){
+    const verified=await getFeed(knownFallback,true).catch(()=>[]);
+    if(verified.length)return found(knownFallback);
   }
   if(ok)mdMiss[missKey]=Date.now();
   return null;
