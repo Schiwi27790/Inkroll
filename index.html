@@ -926,7 +926,7 @@ a.bd-msg-name:hover{text-decoration:underline}
         <span class="brand-text"><span class="brand-word">ItzManga</span><span class="brand-badge">Lol</span></span>
       </a>
       <nav class="hnav" aria-label="Primary">
-        <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Latest Update</span><span class="navdot" hidden></span></button>
+        <button id="nL" class="navlink on" type="button" aria-label="Latest Update" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Latest Update</span><span class="navdot" hidden></span></button>
         <button id="nC" class="navlink navboard" type="button" aria-label="Board" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="navlbl">Board</span></button>
         <button id="nB" class="navlink" type="button" aria-label="Library" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navlbl">Library</span><span class="navdot" hidden></span></button>
         <button id="nH" class="navlink" type="button" aria-label="History" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="navlbl">History</span></button>
@@ -2787,7 +2787,6 @@ async function home(reset=true){
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
     if(!browse.q&&!isMainHome){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
-    if(!browse.q) communitySearchSection("");
     if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); }
   }catch(e){fail(e)}
 }
