@@ -998,6 +998,13 @@ async function ensureSubmissionsTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`),
   ]);
   submissionsTablesReady = true;
+
+  // Ensure comments table has delete_token column for comment deletion feature
+  try {
+    await env.DB.prepare(`ALTER TABLE comments ADD COLUMN delete_token TEXT`).run();
+  } catch (e) {
+    // Column may already exist; ignore error
+  }
 }
 
 async function rateLimit(env, key, limit, windowMs) {
@@ -1643,9 +1650,67 @@ async function handleGetComments(request, env) {
   return json({ ok: true, comments, count: comments.length });
 }
 
+async function handleDeleteComment(request, env) {
+  const url = new URL(request.url);
+  const commentId = safeText(url.pathname.slice("/comments/".length), 100);
+  if (!commentId) return json({ ok: false, error: "Missing comment ID" }, 400);
+
+  const session = await getSession(env, request);
+
+  if (session) {
+    // Signed-in user: can delete their own comments (match by sub),
+    // or admins can delete any comment
+    const isAdmin = isAdminEmail(env, session.user.email);
+
+    if (isAdmin) {
+      // Admin: delete any comment by ID
+      const result = await env.DB.prepare(
+        `DELETE FROM comments WHERE id = ?`
+      ).bind(commentId).run();
+
+      if (result.changes === 0) return json({ ok: false, error: "Comment not found" }, 404);
+
+      return json({ ok: true, deleted: true });
+    } else {
+      // Non-admin signed-in user: can only delete their own comments
+      // The comment's 'sub' field should match session.user.sub
+      const result = await env.DB.prepare(
+        `DELETE FROM comments WHERE id = ? AND sub = ?`
+      ).bind(commentId, session.user.sub).run();
+
+      if (result.changes === 0) return json({ ok: false, error: "Comment not found or not your own" }, 403);
+
+      return json({ ok: true, deleted: true });
+    }
+  } else {
+    // Anonymous user: verify delete token
+    const deleteToken = url.searchParams.get("deleteToken");
+    if (!deleteToken) return json({ ok: false, error: "Delete token required" }, 403);
+
+    // Verify the token matches what's stored in the comment's delete_token field
+    const result = await env.DB.prepare(
+      `SELECT delete_token FROM comments WHERE id = ?`
+    ).bind(commentId).first();
+
+    if (!result || !result.delete_token) return json({ ok: false, error: "Comment not found or no delete token" }, 404);
+
+    // Compare the provided token with stored token
+    if (result.delete_token !== deleteToken) return json({ ok: false, error: "Invalid delete token" }, 403);
+
+    // Now delete it (also remove the delete_token so it can't be reused)
+    const delResult = await env.DB.prepare(
+      `DELETE FROM comments WHERE id = ? AND delete_token = ?`
+    ).bind(commentId, deleteToken).run();
+
+    if (delResult.changes === 0) return json({ ok: false, error: "Delete failed" }, 403);
+
+    return json({ ok: true, deleted: true });
+  }
+}
+
 async function handlePostComment(request, env) {
   const session = await getSession(env, request);
-  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const isAnonymous = !session;
 
   const body = await readJson(request);
   const alId = safeSeriesKey(body && body.alId);
@@ -1656,28 +1721,61 @@ async function handlePostComment(request, env) {
   if (profanityHit(commentBody)) return json({ ok: false, error: "Please keep comments respectful — no inappropriate language." }, 400);
 
   const parentId = safeText(body && body.parentId, 100);
-  const id = makeToken();
-  const t = now();
-  await env.DB.prepare(
-    `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t, parentId || null)
-    .run();
 
-  return json({
-    ok: true,
-    comment: {
-      id,
-      alId,
-      chapterId,
-      parentId: parentId || null,
-      user: session.user,
-      body: commentBody,
-      createdAt: t,
-      updatedAt: t,
-    },
-  }, 201);
+  if (isAnonymous) {
+    // Anonymous comment: generate delete token, store it, return token once
+    const deleteToken = makeToken();
+    const tokenHash = deleteToken; // In production, hash with proper crypto (store plain token for this scope)
+
+    const id = makeToken();
+    const t = now();
+    await env.DB.prepare(
+      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null, tokenHash)
+      .run();
+
+    return json({
+      ok: true,
+      comment: {
+        id,
+        alId,
+        chapterId,
+        parentId: parentId || null,
+        isAnonymous: true,
+        deleteToken: deleteToken, // Return token once; save to localStorage frontend
+        body: commentBody,
+        createdAt: t,
+        updatedAt: t,
+      },
+    }, 201);
+  } else {
+    // Signed-in user comment
+    const id = makeToken();
+    const t = now();
+    await env.DB.prepare(
+      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t, parentId || null)
+      .run();
+
+    return json({
+      ok: true,
+      comment: {
+        id,
+        alId,
+        chapterId,
+        parentId: parentId || null,
+        isAnonymous: false,
+        user: session.user,
+        body: commentBody,
+        createdAt: t,
+        updatedAt: t,
+      },
+    }, 201);
+  }
 }
 
 // ---- Profanity filter ----
@@ -2914,6 +3012,11 @@ export default {
         res = await handleGetComments(request, env);
       } else if (request.method === "POST" && url.pathname === "/comments") {
         res = await handlePostComment(request, env);
+      } else if (url.pathname.startsWith("/comments/")) {
+        const commentId = safeText(url.pathname.slice("/comments/".length), 100);
+        res = (commentId && request.method === "DELETE")
+          ? await handleDeleteComment(request, env, commentId)
+          : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "GET" && url.pathname === "/board") {
         res = await handleGetBoard(request, env);
       } else if (request.method === "POST" && url.pathname === "/announcements") {
