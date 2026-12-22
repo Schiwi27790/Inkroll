@@ -572,9 +572,9 @@ async function handleAdminUpdateRequest(request, env) {
 const MAX_COMMENT_BODY = 2000;
 const DEFAULT_COMMENT_LIMIT = 50;
 
-function safeAlNumStr(v) {
-  const n = Number(String(v ?? "").trim());
-  return Number.isFinite(n) && n > 0 ? String(Math.trunc(n)) : "";
+function safeSeriesKey(v) {
+  const s = String(v ?? "").trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/.test(s) ? s : "";
 }
 
 function safeBody(v) {
@@ -583,7 +583,7 @@ function safeBody(v) {
 
 async function handleGetComments(request, env) {
   const url = new URL(request.url);
-  const alId = safeAlNumStr(url.searchParams.get("alId"));
+  const alId = safeSeriesKey(url.searchParams.get("alId"));
   const chapterId = safeText(url.searchParams.get("chapterId"), 64);
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || DEFAULT_COMMENT_LIMIT), 1), 100);
   const before = safeText(url.searchParams.get("before"), 64);
@@ -594,6 +594,8 @@ async function handleGetComments(request, env) {
   if (chapterId) {
     query += ` AND chapter_id = ?`;
     params.push(chapterId);
+  } else {
+    query += ` AND chapter_id = ''`;
   }
   if (before) {
     query += ` AND created_at < ?`;
@@ -624,7 +626,7 @@ async function handlePostComment(request, env) {
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
 
   const body = await readJson(request);
-  const alId = safeAlNumStr(body && body.alId);
+  const alId = safeSeriesKey(body && body.alId);
   const chapterId = safeText(body && body.chapterId, 64);
   const commentBody = safeBody(body && body.body);
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);

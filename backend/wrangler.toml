@@ -1,4 +1,7 @@
-name = "itzmangalol-backend"
+# Keep a dedicated API worker name: the old "itzmangalol-backend" name is
+# targeted by the Cloudflare static-site Git integration, which overwrote the
+# API script with the repo's static files on every push.
+name = "itzmangalol-api"
 main = "src/index.js"
 compatibility_date = "2026-03-01"
 

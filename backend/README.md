@@ -40,7 +40,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
    ```bash
    wrangler deploy
    ```
-   Note the deployed worker URL, e.g. `https://itzmangalol-backend.<your-subdomain>.workers.dev`
+   Note the deployed worker URL, e.g. `https://itzmangalol-api.<your-subdomain>.workers.dev`
 
 6. Confirm the cron trigger is active (it is defined in `wrangler.toml` as `*/15 * * * *`). In Cloudflare dashboard you can also verify under Worker → Triggers. The cron keeps the `series_latest` cache warm so users see updates without a manual per-series browser check.
 

@@ -862,7 +862,9 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
-const SYNC_API=(localStorage.getItem("itzmangalol_sync_api")||"https://itzmangalol-backend.jaysw020.workers.dev").trim().replace(/\/+$/,"");
+const SYNC_API_DEFAULT="https://itzmangalol-api.jaysw020.workers.dev";
+const SYNC_API_LEGACY="https://itzmangalol-backend.jaysw020.workers.dev";
+const SYNC_API=((()=>{let v="";try{v=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"")}catch(e){}return (!v||v===SYNC_API_LEGACY)?SYNC_API_DEFAULT:v})());
 const MAX_COMMENT_BODY=2000;
 let gUser=null;
 let syncToken="";
@@ -2576,7 +2578,7 @@ async function czReader(slug,cid){
     restoreP=(prevH&&prevH.cid===cid&&Number.isFinite(prevH.p)&&prevH.p>0.01&&prevH.p<0.99)?prevH.p:0;
     userTouched=false;pSaveAt=0;
     $("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
-    initChapterComments(mid,cid);
+    initChapterComments(sl,cid);
     if(canUseLibrary()){
       const hh=(st.hist[sl]&&typeof st.hist[sl]==="object")?st.hist[sl]:{};
       const done=Array.isArray(hh.done)?hh.done.filter(x=>typeof x==="string"):[];

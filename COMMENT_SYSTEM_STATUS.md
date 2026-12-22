@@ -80,7 +80,7 @@ I created two test files:
 **Cause**: Backend API not deployed
 **Fix**:
 - Deploy the backend: `cd backend && npx wrangler deploy`
-- Or check if API is accessible: `curl https://itzmangalol-backend.jaysw020.workers.dev/health`
+- Or check if API is accessible: `curl https://itzmangalol-api.jaysw020.workers.dev/health`
 
 ## Files Modified
 
