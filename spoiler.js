@@ -1,7 +1,7 @@
 (() => {
-  // Gold owner badge style (added via CSS inline for minimal DOM disruption)
-  const style = document.createElement('style');
-  style.textContent = `
+  // --- Gold owner badge (next to ADMIN badge) ---
+  const ownerStyle = document.createElement('style');
+  ownerStyle.textContent = `
     .owner-badge{
       background:#ffbf69;
       color:#111;
@@ -17,7 +17,7 @@
       fill:#fff;vertical-align:middle;
     }
   `;
-  document.head.appendChild(style);
+  document.head.appendChild(ownerStyle);
 
   // Check if current user is the site admin
   const ADMIN_EMAIL = 'itzmangalol.official@gmail.com';
@@ -26,54 +26,70 @@
     return !!(g && String(g.email||'').toLowerCase()===ADMIN_EMAIL.toLowerCase());
   };
 
-  // Wait for chat/announcements to render, then apply owner badges
-  const waitAndApply = () => {
-    // Find all .bd-badge elements that say "Admin"
+  // --- Spoiler/censored reader: ||text|| toggle ---
+  const spoilerStyle = document.createElement('style');
+  spoilerStyle.textContent = `
+    .spoiler{background:#777;border-radius:3px;cursor:pointer}
+    .spoiler span{visibility:hidden}
+    .spoiler.shown{background:#333}
+    .spoiler.shown span{visibility:visible}`;
+  document.head.appendChild(spoilerStyle);
+
+  function applySpoilers() {
+    document.querySelectorAll('.bd-chat-list').forEach(list => {
+      const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(node => {
+        const parts = node.nodeValue.split(/\|\|(.+?)\|\|/);
+        if (parts.length < 2) return;
+        node.replaceWith(...parts.map((part, i) => {
+          if (i % 2 === 0) return part;
+          const box = document.createElement('span');
+          const inner = document.createElement('span');
+          box.className = 'spoiler';
+          inner.textContent = part;
+          box.appendChild(inner);
+          return box;
+        }));
+      });
+    });
+  }
+
+  function applyOwnerBadge() {
     const badges = document.querySelectorAll('.bd-badge');
     badges.forEach(badge => {
       if (badge.textContent.trim() !== 'Admin') return;
-
-      // Only add OWNER badge if current user is the admin
       if (!isAdmin()) return;
-
-      // Don't double-append if OWNER already present
       if (badge.parentElement.querySelector('.owner-badge')) return;
-
-      // Create owner badge span
       const owner = document.createElement('span');
       owner.className = 'owner-badge';
       owner.title = 'Owner account';
       owner.innerHTML = 'OWNER';
-
-      // Insert after the Admin badge within its parent
       const parent = badge.parentElement;
       if (parent && parent.classList.contains('bd-msg-head')) {
-        // For chat messages: insert after badge within msg-head
         parent.insertBefore(owner, badge.nextSibling);
       } else if (parent && parent.classList.contains('bd-ann-top')) {
-        // For announcements: insert after badge within ann-top
         parent.insertBefore(owner, badge.nextSibling);
       } else {
-        // Fallback: just append after badge
         badge.parentElement.insertBefore(owner, badge.nextSibling);
       }
     });
-  };
+  }
 
-  // Run immediately for already-rendered content
-  waitAndApply();
+  // Run both applicators
+  applySpoilers();
+  applyOwnerBadge();
 
-  // Observe for new content ( MutationObserver )
-  const observer = new MutationObserver(() => {
-    // Debounce: run once per tick
-    waitAndApply();
-  });
+  // Re-apply on DOM changes
+  new MutationObserver(() => {
+    applySpoilers();
+    applyOwnerBadge();
+  })
+  .observe(document.body, { childList: true, subtree: true });
 
-  // Observe body for child changes (covers re-renders from loadBoard)
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: false,
-    characterData: false
+  // Click-to-reveal for spoilers
+  document.addEventListener('click', e => {
+    e.target.closest('.spoiler')?.classList.add('shown');
   });
 })();
