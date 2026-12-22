@@ -1587,7 +1587,7 @@ const api=async p=>{
   // If the Cloudflare proxy itself is unreachable, retry the public MangaDex API
   // directly. MangaDex supports browser CORS; this keeps chapter reading available
   // during a proxy/network edge failure instead of surfacing a generic "Failed to fetch".
-  if(lastError && !/MangaDex returned \\d+/.test(String(lastError.message||lastError))){
+  if(lastError && !/MangaDex returned \d+/.test(String(lastError.message||lastError))){
     const directCtl=new AbortController(),directTm=setTimeout(()=>directCtl.abort(),20000);
     try{
       const direct=await fetch("https://api.mangadex.org"+p,{
@@ -3605,7 +3605,8 @@ async function reader(mid,cid,sourceHint=""){
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
   clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
   try{
-    const m=await alMedia(mid);
+    // AniList metadata is helpful but must not block reading an already-matched chapter.
+    const m=await alMedia(mid).catch(()=>cachedMedia(mid)||favAsMedia(st.fav[mid]||{}));
     const pref=storedSrc(mid);
     let md=await mdOf(mid,m).catch(()=>null);
     let czId=safeId((st.cz||{})[mid]||"");
