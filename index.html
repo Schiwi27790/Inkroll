@@ -92,12 +92,19 @@ header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);bac
 .brand-tile:hover{transform:scale(1.05)}
 .brand-logo{display:block;height:32px;width:auto;max-width:100%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));transition:transform .12s ease}
 .brand-logo:hover{transform:scale(1.02)}
-.hnav{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0;flex-wrap:nowrap}
-.iconbtn{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mute);transition:background .16s,color .16s,border-color .16s,transform .12s}
+.hnav{display:flex;align-items:center;gap:4px;margin-left:12px;min-width:0;flex-wrap:nowrap}
+.hactions{display:flex;align-items:center;gap:4px;margin-left:auto;min-width:0}
+.navlink{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--mute);font:600 14px/1 var(--body);white-space:nowrap;transition:color .16s,background .16s}
+.navlink:hover{color:var(--ink);background:var(--paper)}
+.navlink.on{color:var(--acc)}
+.navlink svg{width:24px;height:24px;flex-shrink:0;stroke-width:1.75}
+.navdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);flex-shrink:0}
+.navdot[hidden]{display:none!important}
+.iconbtn{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mute);transition:background .16s,color .16s,border-color .16s,transform .12s}
 .iconbtn:hover{background:var(--paper);color:var(--ink);border-color:var(--line)}
 .iconbtn:active{transform:translateY(1px)}
 .iconbtn.on{background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc);border-color:color-mix(in srgb,var(--acc) 30%,var(--line))}
-.iconbtn svg{width:20px;height:20px}
+.iconbtn svg{width:24px;height:24px;stroke-width:1.75}
 .i-moon{display:none}
 :root[data-theme=light] .i-sun{display:none}
 :root[data-theme=light] .i-moon{display:block}
@@ -117,10 +124,37 @@ header.searching .searchbar{display:flex}
 .txtbtn:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .txtbtn.muted{color:var(--mute)}
 .txtbtn.muted:hover{background:var(--line);color:var(--ink)}
-#authBtn{width:auto;min-width:40px;max-width:160px;padding:0 10px;gap:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:12px;font-weight:700;border-radius:12px}
-#authBtn:hover{border-color:var(--line2);background:var(--paper2)}
-#authBtn .av{width:22px;height:22px;border-radius:999px;object-fit:cover;background:var(--paper);flex-shrink:0;border:1px solid var(--line2)}
+#authBtn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:44px;min-height:44px;max-width:110px;padding:0 8px;gap:6px;border:0;background:transparent;color:var(--ink);font:700 13px/1 var(--body);border-radius:999px}
+#authBtn:hover{background:var(--paper)}
+#authBtn.signed-in{border-radius:999px;border:0;background:transparent;padding:0}
+#authBtn .av{width:32px;height:32px;border-radius:999px;object-fit:cover;background:var(--paper2);flex-shrink:0;border:1px solid var(--line2);display:grid;place-items:center;font:700 13px/1 var(--body);color:var(--ink)}
 #authBtn .al{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sq.navsearch .navlbl{display:inline}
+/* Bottom tab bar (mobile) */
+.tabbar{display:none}
+.tab{position:relative;flex:1 1 0;min-width:44px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:0;background:transparent;color:var(--mute);font:600 11px/1.15 var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tab svg{width:24px;height:24px;stroke-width:1.75}
+.tab .fill{display:none}
+.tab.active{color:var(--acc)}
+.tab.active .out{display:none}
+.tab.active .fill{display:block}
+.tab .navdot{position:absolute;top:7px;left:calc(50% + 8px);margin:0}
+/* Account menu */
+.acct-backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.acct-backdrop[hidden]{display:none}
+.acct-menu{position:fixed;z-index:41;display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);top:calc(62px + env(safe-area-inset-top));right:max(16px,calc((100vw - 1200px)/2 + 10px));width:232px}
+.acct-menu[hidden]{display:none}
+.acct-id{display:flex;align-items:center;gap:10px;padding:6px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line);min-width:0}
+.acct-id>span:last-child{display:flex;flex-direction:column;min-width:0}
+.acct-id b{font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-id small{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-av{width:36px;height:36px;border-radius:50%;overflow:hidden;flex-shrink:0;display:grid;place-items:center;background:var(--paper2);border:1px solid var(--line2);font:700 13px/1 var(--body);color:var(--ink)}
+.acct-av img{width:100%;height:100%;object-fit:cover;display:block}
+.acct-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 14px/1.2 var(--body);text-align:left;text-decoration:none;cursor:pointer}
+.acct-item svg{width:24px;height:24px;flex-shrink:0;color:var(--mute);stroke-width:1.75}
+.acct-item:hover,.acct-item:focus-visible{background:var(--paper2);outline:none}
+.acct-item.danger,.acct-item.danger svg{color:#e5484d}
+.acct-item[hidden]{display:none}
 
 /* ---------- Buy Me a Coffee ---------- */
 .iconbtn.bmc{color:#f2c40a}
@@ -550,36 +584,31 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   .footcols{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 32px}
 }
 
-@media(max-width:640px){
-  .hwrap{padding:8px 10px}
-  .hrow{gap:6px;min-height:40px}
+@media(max-width:767px){
+  body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  .hwrap{padding:6px 10px}
+  .hrow{gap:6px;min-height:44px}
   .brand{gap:0}
   .brand-logo{display:none}
   .brand-tile{display:block}
-  .hnav{gap:4px}
-  .iconbtn{width:36px;height:36px}
-  .iconbtn svg{width:19px;height:19px}
-  #authBtn{min-width:36px;max-width:76px;padding:0 8px;gap:5px;font-size:10px}
-  #authBtn .av{width:20px;height:20px}
+  .hnav{display:none}
+  .hactions{gap:2px}
+  .navsearch{width:44px;padding:0}
+  #sq.navsearch .navlbl{display:none}
+  #authBtn{max-width:96px;padding:0 12px;font-size:13px}
+  #authBtn.signed-in{padding:0}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:39;padding:2px 4px env(safe-area-inset-bottom);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:saturate(120%) blur(14px);backdrop-filter:saturate(120%) blur(14px);border-top:1px solid var(--line)}
+  body.in-reader .tabbar{display:none}
+  .acct-menu{top:auto;left:0;right:0;bottom:0;width:auto;border-radius:18px 18px 0 0;border-left:0;border-right:0;border-bottom:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgba(0,0,0,.35)}
+  .acct-item{min-height:52px}
   .sechd-r{flex-wrap:wrap;justify-content:flex-end}
   .rail{padding:6px 8px 10px;margin:-6px -8px 0}
   .hero-in{grid-template-columns:96px minmax(0,1fr);padding:14px}
 }
 @media(max-width:380px){
-  .hwrap{padding:8px 8px}
-  .hrow{gap:4px;min-height:36px}
-  .hnav{gap:3px}
-  .iconbtn{width:34px;height:34px}
-  .iconbtn svg{width:18px;height:18px}
+  .hwrap{padding:6px 8px}
   .brand-tile{width:32px;height:32px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
-  #authBtn{min-width:34px;max-width:60px;padding:0 6px}
-  #authBtn .av{width:18px;height:18px}
-}
-@media(max-width:340px){
-  .hnav{gap:2px}
-  .iconbtn{width:30px;height:30px}
-  .iconbtn svg{width:17px;height:17px}
-  #authBtn{max-width:52px}
+  #authBtn{max-width:86px;padding:0 10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -601,25 +630,40 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <img class="brand-logo" src="assets/logos/itzmangalol-logo.svg" alt="ItzMangaLoL" width="1328" height="343" decoding="async">
       </div>
       <nav class="hnav" aria-label="Primary">
-        <button id="sq" class="iconbtn" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></button>
-        <button id="nL" class="iconbtn on" type="button" aria-label="Browse" title="Browse" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></button>
-        <button id="nB" class="iconbtn" type="button" aria-label="Your Library" title="Your Library" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>
-        <button id="nH" class="iconbtn" type="button" aria-label="Reading history" title="Reading history" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg></button>
-        <button id="setBtn" class="iconbtn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-        <button id="authBtn" class="iconbtn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
-        <a id="bmcBtn" class="iconbtn bmc" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" aria-label="Buy Me a Coffee" title="Buy Me a Coffee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg></a>
+        <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Explore</span></button>
+        <button id="nB" class="navlink" type="button" aria-label="Library" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navlbl">Library</span><span class="navdot" hidden></span></button>
+        <button id="nH" class="navlink" type="button" aria-label="History" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="navlbl">History</span></button>
       </nav>
+      <div class="hactions">
+        <button id="sq" class="navlink navsearch" type="button" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg><span class="navlbl">Search</span></button>
+        <button id="authBtn" class="avatar-btn" type="button" aria-haspopup="dialog" aria-controls="authModal" aria-label="Login or register" title="Login / Register"><span class="al" id="authBtnLabel">Sign in</span></button>
+      </div>
     </div>
     <div class="searchbar">
       <div class="searchbox">
-        <span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>
+        <span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg></span>
         <input id="q" type="search" placeholder="Search manga, manhwa, manhua" autocomplete="off" enterkeyhint="search" aria-label="Search series">
-        <button id="qc" type="button" aria-label="Clear search" title="Clear" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <button id="qc" type="button" aria-label="Clear search" title="Clear" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
       <button id="scancel" class="txtbtn muted" type="button">Cancel</button>
     </div>
   </div>
 </header>
+<div id="acctBackdrop" class="acct-backdrop" hidden></div>
+<div id="accountMenu" class="acct-menu" role="menu" aria-label="Account menu" hidden>
+  <div class="acct-id"><span class="acct-av" id="acctAv"></span><span><b id="acctName"></b><small id="acctEmail"></small></span></div>
+  <button id="setBtn" class="acct-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+  <button id="menuAdmin" class="acct-item" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Admin</button>
+  <a id="bmcBtn" class="acct-item" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>Buy me a coffee</a>
+  <button id="menuSignOut" class="acct-item danger" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sign out</button>
+</div>
+<nav class="tabbar" aria-label="Primary">
+  <button class="tab" id="tab-home" data-tab="L" type="button" aria-label="Home"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button>
+  <button class="tab" id="tab-search" data-tab="S" type="button" aria-label="Search"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="currentColor"/><path d="m21 21-4.35-4.35"/></svg><span>Search</span></button>
+  <button class="tab" id="tab-library" data-tab="B" type="button" aria-label="Library"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navdot" hidden></span><span>Library</span></button>
+  <button class="tab" id="tab-history" data-tab="H" type="button" aria-label="History"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/><polyline points="12 7 12 12 15.2 13.8" stroke="var(--bg)"/></svg><span>History</span></button>
+  <button class="tab" id="tab-profile" data-tab="P" type="button" aria-label="Profile"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2z"/></svg><span>Profile</span></button>
+</nav>
 <dialog id="authModal" class="panel" closedby="any" aria-labelledby="authTitle">
   <div id="authSignedOut">
     <h3 id="authTitle">Login / Register</h3>
@@ -1094,6 +1138,7 @@ function mergeLibraryKeepSettings(lib){
 }
 const save=()=>{
   writeSettingsLocal();
+  syncLibDot();
   if(!canUseLibrary()) return;
   try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
@@ -2600,12 +2645,14 @@ async function czSeries(slug){
 const rdEl=$("#rd");let ht;
 const openReader=()=>{
   rdEl.classList.add("show");rdEl.classList.remove("hid");
+  try{document.body.classList.add("in-reader")}catch(e){}
   const fab=document.getElementById("reqFab");if(fab)fab.style.display="none";
   if(typeof rdEl.showModal==="function"){if(!rdEl.open)rdEl.showModal();}
   else rdEl.setAttribute("open","");
 };
 const closeReader=()=>{
   rdEl.classList.remove("show");rdEl.classList.add("hid");
+  try{document.body.classList.remove("in-reader")}catch(e){}
   const fab=document.getElementById("reqFab");if(fab)fab.style.display="";
   if(typeof rdEl.close==="function"&&rdEl.open)rdEl.close();
   else rdEl.removeAttribute("open");
@@ -2867,18 +2914,50 @@ addEventListener("keydown",e=>{
 // ---- Router & header ----
 let view="home",tm;
 function syncClear(){const b=$("#qc");if(b)b.hidden=!$("#q").value}
+function syncLibDot(){
+  let has=false;
+  try{has=!!(st&&st.upd&&Object.keys(st.upd).length)}catch(e){}
+  document.querySelectorAll(".navdot").forEach(d=>{if(has)d.removeAttribute("hidden");else d.setAttribute("hidden","")});
+}
+function setNav(k){
+  ["L","B","H"].forEach(x=>{const b=$("#n"+x);if(!b)return;b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
+  [["L","home"],["B","library"],["H","history"]].forEach(([x,id])=>{const t=$("#tab-"+id);if(!t)return;const on=x===k;t.classList.toggle("active",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
+  if(k!=="S"){const ts=$("#tab-search");if(ts)ts.classList.remove("active")}
+  if(k!=="P"){const tp=$("#tab-profile");if(tp)tp.classList.remove("active")}
+}
+function closeAccountMenu(){
+  const m=$("#accountMenu"),bd=$("#acctBackdrop");if(m)m.hidden=true;if(bd)bd.hidden=true;
+  const tp=$("#tab-profile");if(tp)tp.classList.remove("active");
+  const ab=$("#authBtn");if(ab)ab.setAttribute("aria-expanded","false");
+}
+function openAccountMenu(){
+  const m=$("#accountMenu");if(!m||!gUser)return;
+  const adminItem=$("#menuAdmin");if(adminItem)adminItem.hidden=!isAdminUser();
+  const av=$("#acctAv"),nm=$("#acctName"),em=$("#acctEmail");
+  if(av){av.innerHTML="";if(gUser.picture){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=safeImg(gUser.picture,"");av.appendChild(img)}else{av.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase()}}
+  if(nm)nm.textContent=safeText((st.nickname||"").trim()||gUser.name||"Google user",80);
+  if(em)em.textContent=safeText(gUser.email||"",120);
+  const bd=$("#acctBackdrop");if(bd)bd.hidden=false;
+  m.hidden=false;const tp=$("#tab-profile");if(tp)tp.classList.add("active");
+  const ab=$("#authBtn");if(ab)ab.setAttribute("aria-expanded","true");
+}
+function toggleAccountMenu(){
+  const m=$("#accountMenu");if(!m)return;if(m.hidden)openAccountMenu();else closeAccountMenu();
+}
 function toggleSearch(){
   const open=!header.classList.contains("searching");
-  if(open){header.classList.add("searching");const q=$("#q");q.focus();try{q.select()}catch(e){}}
+  const ts=$("#tab-search");
+  if(open){header.classList.add("searching");if(ts)ts.classList.add("active");const q=$("#q");q.focus();try{q.select()}catch(e){}}
   else{
-    const had=!!$("#q").value.trim();header.classList.remove("searching");
+    const had=!!$("#q").value.trim();header.classList.remove("searching");if(ts)ts.classList.remove("active");
     if(had){$("#q").value="";syncClear();if(view==="home"){home()}else location.hash="#/"}
   }
 }
 function route(){
   clearFail();alStaleNoted=false;
   const h=location.hash.slice(1)||"/",p=h.split("/").map(x=>{try{return decodeURIComponent(x)}catch(e){return ""}});
-  const setNav=k=>["L","B","H"].forEach(x=>{const b=$("#n"+x);b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
+  syncLibDot();
+  closeAccountMenu();
   if(p[1]==="r"){
     const raw=p[2]||"",cid=safeId(p[3]),mid=safeAl(raw);
     if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid);return}
@@ -2916,6 +2995,11 @@ $("#nL").onclick=()=>{
 };
 $("#nB").onclick=()=>{location.hash="#/saved"};
 $("#nH").onclick=()=>{location.hash="#/history"};
+const tabHome=$("#tab-home");if(tabHome)tabHome.onclick=()=>$("#nL").click();
+const tabSearch=$("#tab-search");if(tabSearch)tabSearch.onclick=()=>$("#sq").click();
+const tabLibrary=$("#tab-library");if(tabLibrary)tabLibrary.onclick=()=>$("#nB").click();
+const tabHistory=$("#tab-history");if(tabHistory)tabHistory.onclick=()=>$("#nH").click();
+const tabProfile=$("#tab-profile");if(tabProfile)tabProfile.onclick=()=>{if(gUser)toggleAccountMenu();else openAuth()};
 $("#q").oninput=()=>{syncClear();clearTimeout(tm);tm=setTimeout(()=>{const h=location.hash;if(h&&h!=="#/"&&h!=="#"){location.hash="#/"}else{view="home";home()}},400)};
 $("#q").addEventListener("keydown",e=>{
   if(e.key==="Escape"){e.preventDefault();toggleSearch()}
@@ -3077,7 +3161,7 @@ function renderSettings(){
   if(dn)dn.textContent=signedIn?"Clearing history or library affects your account and syncs to your other devices.":"Sign in to import, export, or clear library data.";
   const randBtn=$("#setRand");if(randBtn)randBtn.innerHTML=IC.dice+" Random";
 }
-const setBtn=$("#setBtn");if(setBtn)setBtn.onclick=openSettings;
+const setBtn=$("#setBtn");if(setBtn)setBtn.onclick=()=>{closeAccountMenu();openSettings()};
 const setClose=$("#setClose");if(setClose)setClose.onclick=closeSettings;
 if(settingsModal)settingsModal.addEventListener("click",e=>{
   if(e.target!==settingsModal) return;
@@ -3474,10 +3558,12 @@ function renderAuth(){
   const note=$("#authNote");
   const modal=$("#authModal");
   if(modal) modal.setAttribute("aria-labelledby", gUser ? "authTitleIn" : "authTitle");
+  btn.classList.toggle("signed-in",!!gUser);
   if(gUser){
     if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
-    const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent=safeText((st.nickname||"").trim()||gUser.name||gUser.email||"Account",24); btn.appendChild(span);
-    btn.title="Account"; btn.setAttribute("aria-label","Account");
+    else{const fb=document.createElement("span"); fb.className="av"; fb.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase(); btn.appendChild(fb);}
+    btn.title="Account"; btn.setAttribute("aria-label","Account menu"); btn.setAttribute("aria-haspopup","menu"); btn.setAttribute("aria-controls","accountMenu"); btn.setAttribute("aria-expanded","false");
+    const adminItem=$("#menuAdmin"); if(adminItem) adminItem.hidden=!isAdminUser();
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="none";
     if(inn) inn.style.display="block";
@@ -3488,7 +3574,9 @@ function renderAuth(){
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {
     const span=document.createElement("span"); span.className="al"; span.id="authBtnLabel"; span.textContent="Sign in"; btn.appendChild(span);
-    btn.title="Login / Register"; btn.setAttribute("aria-label","Login or register");
+    btn.title="Login / Register"; btn.setAttribute("aria-label","Login or register"); btn.setAttribute("aria-haspopup","dialog"); btn.setAttribute("aria-controls","authModal"); btn.removeAttribute("aria-expanded");
+    const adminItem=$("#menuAdmin"); if(adminItem) adminItem.hidden=true;
+    closeAccountMenu();
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="block";
     if(inn) inn.style.display="none";
@@ -3508,6 +3596,7 @@ function closeAuth(){
 function setActiveUser(next, token=""){
   clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);
   pendingAdultAction=null;
+  closeAccountMenu();
   gUser=next||null;
   syncToken=token||"";
   storeKey=storeKeyFor(gUser);
@@ -3609,7 +3698,10 @@ function initGoogleAuth(){
     box.innerHTML='<div class="msg" style="padding:8px 0;text-align:left">Could not initialize Google sign-in. Check the OAuth Client ID and authorized JavaScript origin.</div>';
   }
 }
-const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
+const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=()=>{if(gUser)toggleAccountMenu();else openAuth()};
+const menuSignOut=$("#menuSignOut"); if(menuSignOut) menuSignOut.onclick=()=>{closeAccountMenu();const b=$("#authLogout");if(b)b.click()};
+const menuAdmin=$("#menuAdmin"); if(menuAdmin) menuAdmin.onclick=()=>{closeAccountMenu();openSettings();setTimeout(()=>{const s=$("#adminSection");if(s&&s.scrollIntoView)try{s.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){s.scrollIntoView()}},60)};
+const acctBackdrop=$("#acctBackdrop"); if(acctBackdrop) acctBackdrop.onclick=closeAccountMenu;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
 const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdminPanel("account logout"); setActiveUser(null,""); closeAuth();};
