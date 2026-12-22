@@ -12,6 +12,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 - Collects reader series requests from the floating "Request" button (`POST /requests`, public)
 - Lets the admin review requests in-app (`GET /admin/requests`, `POST /admin/requests` — only the official admin Gmail, set via the `ADMIN_EMAIL` var)
 - Serves the public Board (`GET /board`) with admin announcements (`POST /announcements`, `DELETE /announcements/:id`) and signed-in community chat (`POST /chat`, `DELETE /chat/:id`)
+- Deleted chat messages show as an "unsent" placeholder for 10 seconds, then disappear; board display names follow each user's current nickname from their settings
 - Supports logout (`POST /auth/logout`)
 
 ## Setup (Cloudflare)

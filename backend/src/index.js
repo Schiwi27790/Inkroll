@@ -1617,6 +1617,7 @@ const MAX_CHAT_BODY = 300;
 const BOARD_ANNOUNCEMENTS_LIMIT = 20;
 const BOARD_CHAT_LIMIT = 80;
 const CHAT_COOLDOWN_MS = 2000;
+const CHAT_UNSENT_MS = 10000;
 let boardTablesReady = false;
 
 async function ensureBoardTables(env) {
@@ -1642,46 +1643,95 @@ async function ensureBoardTables(env) {
       picture TEXT NOT NULL DEFAULT '',
       body TEXT NOT NULL,
       created_at INTEGER NOT NULL,
+      deleted_at INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
     )`
   ).run();
   await env.DB.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC)"
   ).run();
+  // Existing deployments created chat_messages before deleted_at existed.
+  try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN deleted_at INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   boardTablesReady = true;
+}
+
+// Resolve current nicknames (from per-user settings) for a list of user subs so
+// board/chat display names follow nickname changes instead of a stale snapshot.
+async function boardNicknameMap(env, subs) {
+  const map = new Map();
+  const unique = [...new Set((subs || []).map((s) => safeText(s, 128)).filter(Boolean))];
+  if (!unique.length) return map;
+  try {
+    await ensureSettingsTable(env);
+    const placeholders = unique.map(() => "?").join(",");
+    const res = await env.DB.prepare(
+      `SELECT sub, data FROM user_settings WHERE sub IN (${placeholders})`
+    ).bind(...unique).all();
+    for (const row of res && res.results ? res.results : []) {
+      let nick = "";
+      try {
+        const parsed = JSON.parse(row.data || "{}");
+        if (parsed && typeof parsed.nickname === "string") nick = parsed.nickname.trim();
+      } catch {}
+      if (nick) map.set(safeText(row.sub, 128), nick.slice(0, 40));
+    }
+  } catch {}
+  return map;
+}
+
+async function boardNickname(env, sub) {
+  const map = await boardNicknameMap(env, [sub]);
+  return map.get(safeText(sub, 128)) || "";
 }
 
 // Public: announcements + recent chat messages (marks own/admin messages when signed in).
 async function handleGetBoard(request, env) {
   await ensureBoardTables(env);
   const session = await getSession(env, request);
+  const tNow = now();
+  const cutoff = tNow - CHAT_UNSENT_MS;
   const annRows = await env.DB.prepare(
-    "SELECT id, name, body, created_at FROM announcements ORDER BY created_at DESC, id DESC LIMIT ?"
+    "SELECT id, sub, name, body, created_at FROM announcements ORDER BY created_at DESC, id DESC LIMIT ?"
   ).bind(BOARD_ANNOUNCEMENTS_LIMIT).all();
   const chatRows = await env.DB.prepare(
-    `SELECT c.id, c.sub, c.name, c.picture, c.body, c.created_at, u.public_id, u.email
+    `SELECT c.id, c.sub, c.name, c.picture, c.body, c.created_at, c.deleted_at, u.public_id, u.email
      FROM chat_messages c LEFT JOIN users u ON u.sub = c.sub
+     WHERE (c.deleted_at = 0 OR c.deleted_at > ?)
      ORDER BY c.created_at DESC, c.id DESC LIMIT ?`
-  ).bind(BOARD_CHAT_LIMIT).all();
-  const announcements = (annRows && annRows.results ? annRows.results : []).map((r) => ({
+  ).bind(cutoff, BOARD_CHAT_LIMIT).all();
+  const annList = annRows && annRows.results ? annRows.results : [];
+  const chatListRows = chatRows && chatRows.results ? chatRows.results : [];
+  const nicknames = await boardNicknameMap(env, [
+    ...annList.map((r) => r.sub),
+    ...chatListRows.map((r) => r.sub),
+  ]);
+  const announcements = annList.map((r) => ({
     id: safeText(r.id),
-    name: safeText(r.name || "ItzMangaLoL", 120),
+    name: safeText(nicknames.get(safeText(r.sub, 128)) || r.name || "ItzMangaLoL", 120) || "ItzMangaLoL",
     body: safeText(r.body, MAX_ANNOUNCEMENT_BODY),
     createdAt: Number(r.created_at || 0),
   }));
-  const chat = (chatRows && chatRows.results ? chatRows.results : [])
+  const chat = chatListRows
     .slice()
     .reverse()
-    .map((r) => ({
-      id: safeText(r.id),
-      name: safeText(r.name || "Reader", 120),
-      picture: safeText(r.picture || "", 500),
-      publicId: safeText(r.public_id || "", 80),
-      admin: isAdminEmail(env, r.email || ""),
-      mine: !!(session && safeText(r.sub, 128) === session.user.sub),
-      body: safeText(r.body, MAX_CHAT_BODY),
-      createdAt: Number(r.created_at || 0),
-    }));
+    .map((r) => {
+      const deletedAt = Number(r.deleted_at || 0);
+      const deleted = deletedAt > 0;
+      return {
+        id: safeText(r.id),
+        name: safeText(nicknames.get(safeText(r.sub, 128)) || r.name || "Reader", 120) || "Reader",
+        picture: safeText(r.picture || "", 500),
+        publicId: safeText(r.public_id || "", 80),
+        admin: isAdminEmail(env, r.email || ""),
+        mine: !!(session && safeText(r.sub, 128) === session.user.sub),
+        body: deleted ? "" : safeText(r.body, MAX_CHAT_BODY),
+        createdAt: Number(r.created_at || 0),
+        deleted,
+        deletedAt,
+        unsentMs: deleted ? Math.max(0, CHAT_UNSENT_MS - (tNow - deletedAt)) : 0,
+      };
+    })
+    .filter((m) => !m.deleted || m.unsentMs > 0);
   return json({ ok: true, announcements, chat });
 }
 
@@ -1697,7 +1747,8 @@ async function handlePostAnnouncement(request, env) {
   await ensureBoardTables(env);
   const id = makeToken();
   const t = now();
-  const name = safeText(session.user.name || "ItzMangaLoL", 120) || "ItzMangaLoL";
+  const nick = await boardNickname(env, session.user.sub);
+  const name = safeText(nick || session.user.name || "ItzMangaLoL", 120) || "ItzMangaLoL";
   await env.DB.prepare(
     "INSERT INTO announcements (id, sub, name, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
   ).bind(id, session.user.sub, name, text, t, t).run();
@@ -1730,8 +1781,11 @@ async function handlePostChat(request, env) {
   if (last && t - Number(last.created_at || 0) < CHAT_COOLDOWN_MS) {
     return json({ ok: false, error: "Slow down a moment before sending again." }, 429);
   }
+  // Housekeeping: remove expired "unsent" tombstones on write.
+  try { await env.DB.prepare("DELETE FROM chat_messages WHERE deleted_at > 0 AND deleted_at <= ?").bind(t - CHAT_UNSENT_MS).run(); } catch {}
   const id = makeToken();
-  const name = safeText(session.user.name || "Reader", 120) || "Reader";
+  const nick = await boardNickname(env, session.user.sub);
+  const name = safeText(nick || session.user.name || "Reader", 120) || "Reader";
   const picture = safeText(session.user.picture || "", 500);
   await env.DB.prepare(
     "INSERT INTO chat_messages (id, sub, name, picture, body, created_at) VALUES (?, ?, ?, ?, ?, ?)"
@@ -1752,18 +1806,27 @@ async function handlePostChat(request, env) {
 }
 
 // Signed-in users: delete own message; admin can delete any message.
+// The message turns into an "unsent" tombstone for 10 seconds, then disappears.
 async function handleDeleteChat(request, env, id) {
   const session = await getSession(env, request);
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
   await ensureBoardTables(env);
-  const row = await env.DB.prepare("SELECT sub FROM chat_messages WHERE id = ?").bind(id).first();
+  const row = await env.DB.prepare("SELECT sub, deleted_at FROM chat_messages WHERE id = ?").bind(id).first();
   if (!row) return json({ ok: false, error: "Not found" }, 404);
   const admin = isAdminEmail(env, session.user.email);
   if (!admin && safeText(row.sub, 128) !== session.user.sub) {
     return json({ ok: false, error: "Forbidden" }, 403);
   }
-  await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?").bind(id).run();
-  return json({ ok: true });
+  const t = now();
+  const prevDeletedAt = Number(row.deleted_at || 0);
+  const deletedAt = prevDeletedAt > 0 ? prevDeletedAt : t;
+  await env.DB.prepare("UPDATE chat_messages SET deleted_at = ?, body = '' WHERE id = ?").bind(deletedAt, id).run();
+  try { await env.DB.prepare("DELETE FROM chat_messages WHERE deleted_at > 0 AND deleted_at <= ?").bind(t - CHAT_UNSENT_MS).run(); } catch {}
+  return json({
+    ok: true,
+    deletedAt,
+    unsentMs: Math.max(0, CHAT_UNSENT_MS - (t - deletedAt)),
+  });
 }
 
 export default {

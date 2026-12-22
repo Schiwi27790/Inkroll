@@ -175,6 +175,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   picture TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL,
+  deleted_at INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 

@@ -746,7 +746,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .bd-sec:first-of-type{margin-top:0}
 .bd-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bd-refresh{padding:8px 12px;font-size:12px;border-color:var(--line2);background:var(--paper)}
-.bd-list{display:grid;gap:10px}
+.bd-list{display:grid;gap:10px;max-height:min(52vh,480px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .bd-ann{padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
 .bd-ann-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
 .bd-ann-name{font:700 13px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
@@ -763,6 +763,8 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 a.bd-msg-name:hover{text-decoration:underline}
 .bd-msg-time{color:var(--mute2);font-size:11px;white-space:nowrap}
 .bd-msg-body{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:14px;line-height:1.5}
+.bd-unsent-msg{opacity:.72}
+.bd-unsent{color:var(--mute);font-style:italic;font-size:13px}
 .bd-del{margin-left:auto;border:0;background:transparent;color:var(--mute2);font:600 11px/1 var(--body);padding:5px 7px;border-radius:7px;flex-shrink:0;transition:color .14s,background .14s}
 .bd-del:hover{color:#ff6b5e;background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .bd-chat-list{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
@@ -1066,7 +1068,7 @@ a.bd-msg-name:hover{text-decoration:underline}
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-s</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-t</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -4405,7 +4407,7 @@ async function loadChapterPages(subId, chapterId, container){
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-s").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-t").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
@@ -4515,8 +4517,9 @@ function initChapterComments(alId,chapterId){
   if(authBtn) authBtn.onclick=function(){openAuth()};
 }
 // ---- Board: announcements + community chat ----
-let boardPollTimer=null;
-function stopBoardPolling(){if(boardPollTimer){clearInterval(boardPollTimer);boardPollTimer=null;}}
+let boardPollTimer=null,boardUnsentTimers=[];
+function clearBoardUnsentTimers(){boardUnsentTimers.forEach(clearTimeout);boardUnsentTimers=[];}
+function stopBoardPolling(){if(boardPollTimer){clearInterval(boardPollTimer);boardPollTimer=null;}clearBoardUnsentTimers();}
 function boardApi(path,opts={}){return syncEnabled()?syncRequest(path,opts):syncRequestPublic(path,opts);}
 function boardTimeHtml(ms){
   const ts=Number(ms)||0;
@@ -4556,10 +4559,15 @@ function boardPage(){
   let loading=false,pendingReload=false,pendingScroll=false,lastJson="",firstRender=true,hasData=false;
   function renderBoardData(data,forceScroll){
     const anns=Array.isArray(data.announcements)?data.announcements:[];
-    const chat=Array.isArray(data.chat)?data.chat:[];
+    const nowMs=Date.now();
+    // Drop "unsent" tombstones that already expired, so stale renders never linger.
+    const chat=(Array.isArray(data.chat)?data.chat:[]).filter(function(m){
+      return !(m&&m.deleted&&Number(m.deletedAt)&&nowMs-Number(m.deletedAt)>=10000);
+    });
     let raw="";try{raw=JSON.stringify([anns,chat])}catch(e){raw=String(Date.now())}
     if(raw!==lastJson){
       lastJson=raw;
+      clearBoardUnsentTimers();
       annList.innerHTML=anns.length?anns.map(function(a){
         const id=safeText(a.id||"",100);
         const body=safeText(a.body||"",2000);
@@ -4579,9 +4587,24 @@ function boardPage(){
         const nameHtml=(pid&&!mine)
           ?'<a class="bd-msg-name" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>'
           :'<span class="bd-msg-name">'+esc(name)+'</span>';
+        if(m.deleted){
+          return '<div class="bd-msg bd-unsent-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head"><span class="bd-msg-name">'+esc(name)+'</span>'+boardTimeHtml(m.createdAt)+'</div><div class="bd-msg-body bd-unsent">This message was unsent</div></div></div>';
+        }
         const canDel=!!(id&&(mine||admin));
-        return '<div class="bd-msg">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
+        return '<div class="bd-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
       }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
+      // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
+      chat.forEach(function(m){
+        const mid=safeText(m&&m.id||"",100);
+        const left=Number(m&&m.unsentMs)||0;
+        if(m&&m.deleted&&mid&&left>0){
+          const sel='[data-chat-id="'+String(m.id).replace(/["\\]/g,"")+'"]';
+          boardUnsentTimers.push(setTimeout(function(){
+            const el=chatList.querySelector(sel);
+            if(el)el.remove();
+          },Math.min(30000,left+300)));
+        }
+      });
       if(firstRender||forceScroll||nearBottom)chatList.scrollTop=chatList.scrollHeight;
       firstRender=false;
     }else if(forceScroll){
@@ -4636,7 +4659,7 @@ function boardPage(){
     del.disabled=true;
     try{
       await boardApi("/chat/"+encodeURIComponent(id),{method:"DELETE"});
-      toast("Message deleted");
+      toast("Message unsent");
       await loadBoard(true);
     }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete message");}
   });
