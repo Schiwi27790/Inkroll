@@ -4808,7 +4808,7 @@ async function loadComments(alId,chapterId,listSelector){
       var initial=(Array.from(nm.trim())[0]||"U").toUpperCase();
       var def='<span class="comment-avatar comment-avatar-default" aria-hidden="true">'+esc(initial)+'</span>';
       var avatar = pic
-        ? ('<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">') + def
+        ? '<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">'
         : def;
       var pid = c.user && c.user.publicId ? String(c.user.publicId) : "";
       var mine = !!(pid && myProfilePublicId && pid === myProfilePublicId);
