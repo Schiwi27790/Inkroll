@@ -2189,7 +2189,7 @@ async function getCzFeed(id,fresh){
     }catch(e){}
     if(!cs)cs=safeText(rc.slug,160);
     if(!ms||!cs||!/^[a-z0-9][a-z0-9._-]{0,199}$/i.test(ms)||!/^[a-z0-9][a-z0-9._-]{0,199}$/i.test(cs))continue;
-    const at=safeText(rc.updated_at||"",40);
+    const at=safeText(rc.created_at||rc.published_at||rc.uploaded_at||rc.release_date||rc.updated_at||"",40);
     out.push({id:cid,ch:ch||"?",t:"",full:name||("Chapter "+(ch||"?")),pages:0,at,grp:"Comizy",src:"cz",slug:cs,mangaSlug:ms,versions:[{id:cid,pages:0,grp:"Comizy",at}]});
   }
   // Chapter lists must follow chapter number, not upload/update time.
@@ -2365,7 +2365,7 @@ function recHTML(){
 // ---- New-chapter updates for followed/saved series ----
 let chkBusy=false,chkDone=0,chkTotal=0,updInfo={checked:0,matched:0,picked:0,source:""},updDiag=[];
 let updStatus="idle",updError="",updMemAt=0,updMemSig="";
-const UPD_ITEM_TTL=5*60*1000;
+const UPD_ITEM_TTL=3*60*1000;
 const updLatestCache=new Map();
 const chkLabel=()=>chkTotal?`Checking… ${chkDone}/${chkTotal}`:"Checking…";
 const setChkProgress=()=>{const k=$("#uck");if(k&&chkBusy)k.textContent=chkLabel()};
