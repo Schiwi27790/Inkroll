@@ -728,15 +728,21 @@ async function handleUpdatesPost(request, env) {
       const bad = results.filter(x => x.error);
       if (!good.length) { failed++; failedIds.push(String(alId)); return; }
       matched++;
-      const merged = [], seen = new Set();
+      const merged = [];
       for (const entry of good) for (const chapter of (entry.result.latest || [])) {
-        const key = String(chapter.ch || chapter.cid || "");
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
         merged.push({ ...chapter, src: entry.src });
       }
+      // Sort before deduping: when the same chapter exists on both providers,
+      // retain the copy with the newest actual release timestamp.
       merged.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
-      if (merged.length) updates[String(alId)] = merged.slice(0, 12);
+      const seen = new Set();
+      const newestFirst = merged.filter(chapter => {
+        const key = String(chapter.ch || chapter.cid || "");
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      if (newestFirst.length) updates[String(alId)] = newestFirst.slice(0, 12);
       if (bad.length) { failed++; failedIds.push(String(alId)); }
     }));
   }
@@ -792,13 +798,15 @@ async function handleUpdatesGet(request, env) {
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
+        // Newest timestamp wins when both providers contain the same chapter.
+        merged.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
         const seen = new Set();
         updates[alKey] = merged.filter(ch => {
           const key = String(ch.ch || ch.cid || "");
           if (!key || seen.has(key)) return false;
           seen.add(key);
           return true;
-        }).sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || "")).slice(0, 12);
+        }).slice(0, 12);
         newest = Math.max(newest, at);
       }
     }
