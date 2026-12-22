@@ -3903,12 +3903,20 @@ function renderUserProfile(profile, previewAsOther){
   const sub=document.createElement("div"); sub.className="pf-sub"; sub.textContent = profile.memberSince ? ("Member since "+new Date(profile.memberSince).toLocaleDateString()) : "Member";
   meta.append(name,sub); hero.append(av,meta); wrap.appendChild(hero);
 
-  const isOwner = !!profile.isOwner && !previewAsOther;
+  const realOwner = !!profile.isOwner;
+  const isOwner = realOwner && !previewAsOther;
   const priv = normalizeProfilePrivacy(profile.privacy);
 
   if(profile.private && !isOwner){
     const box=document.createElement("div"); box.className="pf-lock"; box.textContent="This profile is private.";
-    wrap.appendChild(box); $c.innerHTML=""; $c.appendChild(wrap); return;
+    wrap.appendChild(box);
+    if(previewAsOther && realOwner){
+      const actions=document.createElement("div"); actions.className="up-inline"; actions.style.marginTop="12px";
+      const back=document.createElement("button"); back.className="btn ghost"; back.type="button"; back.textContent="Back to my view";
+      back.onclick=async()=>{ try{ const fresh=await profileApi("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam())); renderUserProfile(fresh.profile||profile,false); }catch(e){ toast("Couldn't load profile."); } };
+      actions.appendChild(back); wrap.appendChild(actions);
+    }
+    $c.innerHTML=""; $c.appendChild(wrap); return;
   }
 
   const tabs=document.createElement("div"); tabs.className="pf-tabs";
@@ -3990,7 +3998,7 @@ function renderUserProfile(profile, previewAsOther){
     const preview=document.createElement("button"); preview.className="btn ghost"; preview.type="button"; preview.textContent=previewAsOther?"Back to my view":"Preview as others";
     preview.onclick=async()=>{
       if(!previewAsOther){ // simulate others: hide sections per toggles
-        const simulated={...profile,isOwner:false,private:!priv.showProfile,history:priv.showHistory?profile.history:null,library:priv.showLibrary?profile.library:null,stats:priv.showStats?profile.stats:null,privacy:priv};
+        const simulated={...profile,isOwner:true,private:!priv.showProfile,history:priv.showHistory?profile.history:null,library:priv.showLibrary?profile.library:null,stats:priv.showStats?profile.stats:null,privacy:priv};
         renderUserProfile(simulated,true);
       } else {
         const fresh=await profileApi("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()));
