@@ -2450,7 +2450,7 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
     const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if(chNum && checkedCids.has(chNum[1]))continue;
     checkedCids.add(chNum?chNum[1]:cid);
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||""};
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&c.src==="cz"?"cz":"md"};
     picks.push(item);
   }
   return picks;
@@ -2514,39 +2514,23 @@ function announceUpdToast(meta){
   return fresh.length;
 }
 async function resolveUpdateItems(favEntries){
-  const items=[],missing=[];
+  const items=[],unmatched=[];
   let dirty=false;
-  for(const [alKey,f] of favEntries){
-    const al=safeAl(alKey)||safeId(alKey);if(!al)continue;
-    const pref=storedSrc(al),cz=safeId((st.cz||{})[al]||""),md=storedMd(al);
-    if(pref==="cz"&&cz){items.push({al:+al,src:"cz",cz});continue}
-    if(md){items.push({al:+al,src:"md",md});continue}
-    if(cz){items.push({al:+al,src:"cz",cz});continue}
-    missing.push([al,f]);
-  }
   const deadline=Date.now()+25000;
-  const resolved=new Set();
-  for(let i=0;i<missing.length;i+=4){
+  for(let i=0;i<favEntries.length;i+=4){
     if(Date.now()>deadline)break;
-    await Promise.all(missing.slice(i,i+4).map(async([al,f])=>{
+    await Promise.all(favEntries.slice(i,i+4).map(async([alKey,f])=>{
+      const al=safeAl(alKey)||safeId(alKey);if(!al)return;
+      // AniList is the canonical series identity; resolve both reading sources independently.
       const m=cachedMedia(al)||favAsMedia(f);
-      const pref=storedSrc(al);
-      let md="",cz=safeId((st.cz||{})[al]||"");
-      if(pref==="cz"){
-        if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-        if(cz){items.push({al:+al,src:"cz",cz});resolved.add(al);return}
-      }
-      try{md=await mdOf(al,m,3)}catch(e){}
-      if(md){items.push({al:+al,src:"md",md});resolved.add(al);return}
+      let md=storedMd(al),cz=safeId((st.cz||{})[al]||"");
+      if(!md){try{md=await mdOf(al,m,3)}catch(e){}}
       if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-      if(cz){items.push({al:+al,src:"cz",cz});resolved.add(al);if(!pref){st.src=st.src||{};st.src[al]="cz";dirty=true}}
+      if(md||cz)items.push({al:+al,src:"both",md:md||"",cz:cz||""});
+      else unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
     }));
   }
   if(dirty)save();
-  // Titles we could not match to a chapter source yet (not attempted because of
-  // the time budget, or no MangaDex/Comizy match) are reported instead of being
-  // silently skipped, so the user can see they still need attention.
-  const unmatched=missing.filter(([al])=>!resolved.has(al)).map(([al,f])=>({al,t:safeText((f&&f.t)||"",120)}));
   return {items,unmatched};
 }
 async function serverCheckUpdates(force){
@@ -2576,80 +2560,33 @@ async function clientCheckUpdates(force){
   st.mdal=(st.mdal&&typeof st.mdal==="object")?st.mdal:{};
   st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
   for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
-  const items=Object.entries(st.fav).filter(([a,f])=>{
-    const id=safeAl(a)||safeId(a);
-    return id&&f&&typeof f==="object";
-  });
+  const items=Object.entries(st.fav).filter(([a,f])=>{const id=safeAl(a)||safeId(a);return id&&f&&typeof f==="object"});
   chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0,source:"browser"};updDiag=[];updStatus="loading";updRow();
-  const deadline=Date.now()+90000;
-  let okCount=0,failedCount=0,lastErr=null;
-  const cachedList=async(key,loader)=>{
-    const hit=updLatestCache.get(key);
-    if(!force&&hit&&Date.now()-hit.at<UPD_ITEM_TTL)return hit.list;
-    const list=await loader();
-    updLatestCache.set(key,{at:Date.now(),list});
-    return list;
-  };
-  const pickOne=async ([alKey,f])=>{
+  const deadline=Date.now()+90000;let okCount=0,failedCount=0,lastErr=null;
+  const cachedList=async(key,loader)=>{const hit=updLatestCache.get(key);if(!force&&hit&&Date.now()-hit.at<UPD_ITEM_TTL)return hit.list;const list=await loader();updLatestCache.set(key,{at:Date.now(),list});return list};
+  const pickOne=async([alKey,f])=>{
     const a=safeAl(alKey)||safeId(alKey);if(!a)return;
-    const mediaOf=()=>cachedMedia(a)||favAsMedia(f);
-    let src=storedSrc(a),mdId=storedMd(a),czId=safeId((st.cz||{})[a]||"");
-    if(src==="cz"&&!czId){
-      try{const cm=await czMatch(a,mediaOf());if(cm){czId=cm.id;st.cz=st.cz||{};st.cz[a]=czId}}catch(e){}
-    }
-    if(!mdId&&src!=="cz")mdId=await mdOf(a,mediaOf(),3).catch(()=>null);
-    if(src==="cz"&&!czId)src="";
-    if(!src){
-      if(mdId)src="md";
-      else if(czId){src="cz";st.src=st.src||{};st.src[a]="cz"}
-      else{
-        try{
-          const cm=await czMatch(a,mediaOf());
-          if(cm){czId=cm.id;src="cz";st.cz=st.cz||{};st.cz[a]=czId;st.src=st.src||{};st.src[a]="cz"}
-        }catch(e){}
-      }
-    }
-    if(!src||(src==="md"&&!mdId)||(src==="cz"&&!czId)){updDiag.push({t:f.t,s:"No MangaDex or Comizy match"});return}
-    updInfo.matched++;
-    const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a];
-    if(src==="cz"){
-      try{
-        const key=contentScopeKey()+"|cz|"+czId;
-        const list=await cachedList(key,async()=>{
-          const feed=await getCzFeed(czId,true);
-          return feed.slice(-30).reverse().map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:""}));
-        });
-        const picked=pickUnreadCh(list,f,st.hist[a],ls,dis);
-        if(picked.length){st.upd[a]={...picked[0],src:"cz"};updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked[0].ch+" (Comizy)"})}
-        else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
-        okCount++;
-      }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"Comizy request failed"})}
-      return;
-    }
-    try{
-      const key=contentScopeKey()+"|md|"+mdId;
-      const list=await cachedList(key,async()=>{
-        const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${ratingQuery()}`);
-        const raw=Array.isArray(r.data)?r.data:[];
-        const out=[];
-        for(const c of raw){
-          const at=(c&&c.attributes)||{},ext=safeExternal(at.externalUrl);
-          if(!ext&&!at.pages)continue;
-          out.push({cid:safeId(c.id),ch:at.chapter,at:at.readableAt||at.publishAt||"",url:ext});
-        }
-        return out;
-      });
-      const picked=pickUnreadCh(list,f,st.hist[a],ls,dis);
-      if(picked.length){st.upd[a]=picked[0];updInfo.picked++;updDiag.push({t:f.t,s:"Ch. "+picked[0].ch+(picked[0].url?" (external)":"")})}
-      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
-      okCount++;
-    }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"MangaDex request failed"})}
+    const media=cachedMedia(a)||favAsMedia(f);let mdId=storedMd(a),czId=safeId((st.cz||{})[a]||"");
+    if(!mdId)mdId=await mdOf(a,media,3).catch(()=>null);
+    if(!czId){try{const cm=await czMatch(a,media);if(cm){czId=cm.id;st.cz=st.cz||{};st.cz[a]=czId}}catch(e){}}
+    if(!mdId&&!czId){updDiag.push({t:f.t,s:"No MangaDex or Comizy match"});return}
+    updInfo.matched++;const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a],jobs=[];
+    if(mdId)jobs.push(cachedList(contentScopeKey()+"|md|"+mdId,async()=>{
+      const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${ratingQuery()}`);
+      return (Array.isArray(r.data)?r.data:[]).map(c=>{const at=c.attributes||{},ext=safeExternal(at.externalUrl);return{cid:safeId(c.id),ch:at.chapter,at:at.readableAt||at.publishAt||"",url:ext,src:"md",pages:at.pages}}).filter(c=>c.cid&&c.ch!=null&&(c.url||c.pages));
+    }).then(list=>({src:"md",list})));
+    if(czId)jobs.push(cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
+      const feed=await getCzFeed(czId,true);return feed.slice(-30).reverse().map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
+    }).then(list=>({src:"cz",list})));
+    const results=await Promise.allSettled(jobs),all=[];
+    for(const result of results){if(result.status==="fulfilled")all.push(...result.value.list);else{failedCount++;lastErr=result.reason}}
+    if(!all.length){if(results.every(r=>r.status==="rejected"))updDiag.push({t:f.t,s:"Both chapter sources failed"});else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}return}
+    const picks=pickUnreadCh(all.sort((x,y)=>isoMs(y.at)-isoMs(x.at)),f,st.hist[a],ls,dis);
+    if(picks.length){st.upd[a]=picks[0];updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" ("+picks[0].src+")"})}
+    else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}
+    okCount++;
   };
-  for(let i=0;i<items.length;i+=8){
-    if(Date.now()>deadline)break;
-    await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));
-    updRow();
-  }
+  for(let i=0;i<items.length;i+=8){if(Date.now()>deadline)break;await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));updRow()}
   for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
   if(items.length&&okCount===0&&failedCount>0)throw lastErr||new Error("Couldn't reach chapter sources.");
   st.chkAt=Date.now();save();syncLibDot();
