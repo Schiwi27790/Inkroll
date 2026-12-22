@@ -22,7 +22,7 @@ function corsHeaders(env, request) {
   const allowOrigin = list.includes(origin) ? origin : list[0];
   return {
     "access-control-allow-origin": allowOrigin,
-    "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
+    "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "access-control-allow-headers": "Content-Type,Authorization",
     "access-control-max-age": "86400",
     vary: "Origin",
@@ -136,6 +136,7 @@ function normalizeLibrary(input) {
     upd: src.upd && typeof src.upd === "object" ? src.upd : {},
     lastSeen: src.lastSeen && typeof src.lastSeen === "object" ? src.lastSeen : {},
     dismissed: src.dismissed && typeof src.dismissed === "object" ? src.dismissed : {},
+    announced: Array.isArray(src.announced) ? src.announced.map((x) => safeText(x, 120)).filter(Boolean).slice(-300) : [],
     chk: typeof src.chk === "string" ? src.chk.slice(0, 60) : "",
     chkAt: Number.isFinite(Number(src.chkAt)) ? Number(src.chkAt) : 0,
     nickname: typeof src.nickname === "string" ? src.nickname.slice(0, 40) : "",
@@ -157,6 +158,7 @@ function normalizeLibrary(input) {
     lib.hist = trimObj(lib.hist, 1000);
     lib.fav = trimObj(lib.fav, 2000);
     lib.upd = trimObj(lib.upd, 500);
+    lib.announced = Array.isArray(lib.announced) ? lib.announced.slice(-300) : [];
   }
   return lib;
 }
@@ -202,6 +204,54 @@ function normalizeRatingList(input) {
   return list.length ? list : ["safe", "suggestive"];
 }
 
+function normalizeProfilePrivacy(input) {
+  const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  return {
+    showProfile: src.showProfile === true,
+    showHistory: src.showHistory === true,
+    showLibrary: src.showLibrary === true,
+    showStats: src.showStats === true,
+  };
+}
+
+let usersPublicIdReady = false;
+function makePublicId() {
+  // opaque, URL-safe, not derived from email/sub
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let out = "u_";
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  for (const b of bytes) out += chars[b % chars.length];
+  return out;
+}
+async function ensureUsersPublicId(env) {
+  if (usersPublicIdReady) return;
+  try { await env.DB.prepare("ALTER TABLE users ADD COLUMN public_id TEXT").run(); } catch {}
+  try { await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_users_public_id ON users(public_id)").run(); } catch {}
+  usersPublicIdReady = true;
+}
+async function ensurePublicIdForSub(env, sub) {
+  await ensureUsersPublicId(env);
+  const row = await env.DB.prepare("SELECT public_id FROM users WHERE sub = ?").bind(String(sub)).first();
+  let pid = row && row.public_id ? safeText(row.public_id, 80) : "";
+  if (pid && /^[a-z0-9_]{8,80}$/.test(pid)) return pid;
+  pid = makePublicId();
+  await env.DB.prepare("UPDATE users SET public_id = ? WHERE sub = ? AND (public_id IS NULL OR public_id = '')").bind(pid, String(sub)).run();
+  const row2 = await env.DB.prepare("SELECT public_id FROM users WHERE sub = ?").bind(String(sub)).first();
+  return safeText((row2 && row2.public_id) || pid, 80);
+}
+async function getUserByPublicId(env, publicId) {
+  await ensureUsersPublicId(env);
+  const pid = safeText(publicId, 80);
+  if (!/^[a-z0-9_]{8,80}$/.test(pid)) return null;
+  return await env.DB.prepare("SELECT sub, name, picture, created_at, public_id FROM users WHERE public_id = ?").bind(pid).first();
+}
+function isAdultRatedSeries(meta) {
+  // conservative: treat explicit mature labels as adult for others' profiles
+  const hay = [meta && meta.status, meta && meta.contentRating, meta && meta.rating, meta && meta.type, meta && meta.t].map(v => String(v||"").toLowerCase()).join(" ");
+  if (/(pornographic|erotica|hentai|nsfw|18\+|adult)/.test(hay)) return true;
+  return false;
+}
+
 function normalizeSettings(input) {
   const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   const home = [];
@@ -238,6 +288,7 @@ function normalizeSettings(input) {
     fit: src.fit === true,
     saver: src.saver === true,
     autoCheck: src.autoCheck !== false,
+    profilePrivacy: normalizeProfilePrivacy(src.profilePrivacy),
   };
 }
 
@@ -252,6 +303,124 @@ async function getSettingsRow(env, sub) {
   } catch {
     return null;
   }
+}
+
+async function handleGetProfilePrivacy(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+  const settings = (await getSettingsRow(env, session.user.sub)) || normalizeSettings({});
+  const publicId = await ensurePublicIdForSub(env, session.user.sub);
+  return json({ ok: true, publicId, profilePrivacy: normalizeProfilePrivacy(settings.profilePrivacy) }, 200, request, env);
+}
+
+async function handlePatchProfilePrivacy(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+  const body = await readJson(request);
+  const src = body && typeof body === "object" ? body : {};
+  // validate booleans only
+  for (const k of ["showProfile","showHistory","showLibrary","showStats"]) {
+    if (k in src && typeof src[k] !== "boolean") return json({ ok:false, error:"Invalid field: "+k }, 400, request, env);
+  }
+  const current = (await getSettingsRow(env, session.user.sub)) || normalizeSettings({});
+  const nextPrivacy = normalizeProfilePrivacy({ ...(current.profilePrivacy||{}), ...src });
+  const next = normalizeSettings({ ...current, profilePrivacy: nextPrivacy });
+  await ensureSettingsTable(env);
+  await env.DB.prepare(
+    `INSERT INTO user_settings (sub, data, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(sub) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`
+  ).bind(session.user.sub, JSON.stringify(next), now()).run();
+  const publicId = await ensurePublicIdForSub(env, session.user.sub);
+  return json({ ok: true, publicId, profilePrivacy: next.profilePrivacy }, 200, request, env);
+}
+
+async function handleGetPublicProfile(request, env, publicId) {
+  // rate limit signed-out viewers per IP
+  const session = await getSession(env, request);
+  if (!session) {
+    const ip = (request.headers.get("CF-Connecting-IP") || request.headers.get("x-forwarded-for") || "anon").split(",")[0].trim().slice(0,80);
+    const rl = await rateLimit(env, "profile:"+ip, 60, 60 * 1000); // 60/min per IP
+    if (!rl.ok) return json({ ok:false, error:"Too many requests. Try again shortly." }, 429, request, env);
+  }
+  const user = await getUserByPublicId(env, publicId);
+  if (!user) return json({ ok:false, error:"Not found" }, 404, request, env);
+  const settings = (await getSettingsRow(env, user.sub)) || normalizeSettings({});
+  const privacy = normalizeProfilePrivacy(settings.profilePrivacy);
+  const isOwner = !!(session && session.user && session.user.sub === user.sub);
+  const base = {
+    ok: true,
+    profile: {
+      publicId: safeText(user.public_id, 80),
+      displayName: safeText(user.name || "User", 120),
+      avatar: safeText(user.picture || "", 500),
+      memberSince: Number(user.created_at) || null,
+      isOwner,
+      privacy,
+    }
+  };
+  if (!privacy.showProfile && !isOwner) {
+    base.profile.private = true;
+    base.profile.privacy = { showProfile:false, showHistory:false, showLibrary:false, showStats:false };
+    return json(base, 200, request, env);
+  }
+
+  const libRow = await env.DB.prepare("SELECT data FROM libraries WHERE sub = ?").bind(user.sub).first();
+  let lib = null;
+  try { lib = libRow && libRow.data ? normalizeLibrary(JSON.parse(libRow.data)) : normalizeLibrary({}); } catch { lib = normalizeLibrary({}); }
+
+  const url = new URL(request.url);
+  const ratings = normalizeRatingList(url.searchParams.get("ratings"));
+  const visibleRating = (meta) => {
+    if (isOwner) return true; // owner sees everything on own profile
+    // others NEVER see erotica/pornographic
+    if (isAdultRatedSeries(meta)) return false;
+    // respect viewer content filter when a rating is present
+    const r = String((meta && (meta.contentRating || meta.rating)) || "").toLowerCase();
+    if (r && ["safe","suggestive","erotica","pornographic"].includes(r)) return ratings.includes(r);
+    return true;
+  };
+
+  if (privacy.showStats || isOwner) {
+    const fav = lib.fav && typeof lib.fav === "object" ? lib.fav : {};
+    const hist = lib.hist && typeof lib.hist === "object" ? lib.hist : {};
+    const favKeys = Object.keys(fav).filter(k => fav[k] && typeof fav[k] === "object" && visibleRating(fav[k]));
+    const histKeys = Object.keys(hist).filter(k => hist[k] && typeof hist[k] === "object" && visibleRating(hist[k]));
+    let chaptersRead = 0;
+    for (const k of histKeys) {
+      const h = hist[k];
+      const done = Array.isArray(h && h.done) ? h.done.length : 0;
+      const doneCh = Array.isArray(h && h.doneCh) ? h.doneCh.length : 0;
+      chaptersRead += Math.max(done, doneCh, (h && h.ch && h.ch !== "?") ? 1 : 0);
+    }
+    base.profile.stats = { chaptersRead, seriesFollowed: favKeys.length, seriesRead: histKeys.length };
+  } else {
+    base.profile.stats = null;
+  }
+
+  if (privacy.showLibrary || isOwner) {
+    const fav = lib.fav && typeof lib.fav === "object" ? lib.fav : {};
+    const items = Object.entries(fav).filter(([,v]) => v && typeof v === "object" && visibleRating(v))
+      .map(([id,v]) => ({ id: safeText(id,120), title: safeText(v.t||v.title||"Untitled",160), cover: safeText(v.cover||"",500), status: safeText(v.status||"",30) }))
+      .slice(-60).reverse();
+    base.profile.library = items;
+  } else {
+    base.profile.library = null;
+  }
+
+  if (privacy.showHistory || isOwner) {
+    const hist = lib.hist && typeof lib.hist === "object" ? lib.hist : {};
+    const page = Math.max(0, Math.min(20, Number(url.searchParams.get("page")||0) || 0)); // simple page index
+    const limit = 20;
+    const all = Object.entries(hist).filter(([,v]) => v && typeof v === "object" && visibleRating(v))
+      .map(([id,v]) => ({ id: safeText(id,120), title: safeText(v.t||v.title||"Untitled",160), cover: safeText(v.cover||"",500), chapter: safeText(v.ch||"",20), at: Number(v.at||0)||0 }))
+      .sort((a,b)=>b.at-a.at);
+    const start = page * limit;
+    base.profile.history = { items: all.slice(start, start+limit), page, hasMore: start+limit < all.length, total: all.length };
+  } else {
+    base.profile.history = null;
+  }
+
+  return json(base, 200, request, env);
 }
 
 async function handleGetSettings(request, env) {
@@ -319,8 +488,9 @@ async function handleAuthGoogle(request, env) {
     }
   }
 
+  const publicId = await ensurePublicIdForSub(env, user.sub);
   const settings = await getSettingsRow(env, user.sub);
-  return json({ ok: true, token, user, library, settings });
+  return json({ ok: true, token, user: { ...user, publicId }, library, settings });
 }
 
 async function handleGetLibrary(request, env) {
@@ -716,9 +886,646 @@ async function handleAdminUpdateRequest(request, env) {
   return json({ ok: true, id, status });
 }
 
-// ---- Comments ----
-const MAX_COMMENT_BODY = 2000;
-const DEFAULT_COMMENT_LIMIT = 50;
+// ---- Community submissions (user uploads, admin-reviewed) ----
+const SUB_TYPES = ["manga", "manhwa", "manhua", "comic"];
+const SUB_WORK_STATUS = ["ongoing", "completed"];
+const SUB_RATINGS = ["safe", "suggestive", "erotica", "pornographic"];
+const SUB_STATUSES = ["pending", "approved", "rejected", "changes_requested"];
+const SUB_MAX_PENDING_PER_USER = 3;
+const SUB_MAX_FILES_PER_MIN = 20;
+const SUB_MAX_PAGE_BYTES = 5 * 1024 * 1024;
+const SUB_MAX_COVER_BYTES = 2 * 1024 * 1024;
+const SUB_MAX_PAGES_PER_CHAPTER = 100;
+const SUB_MAX_TITLE = 120;
+const SUB_MAX_ALT = 200;
+const SUB_MAX_DESC = 4000;
+const SUB_MAX_NOTE = 1000;
+const SUB_MAX_GENRES = 20;
+let submissionsTablesReady = false;
+
+function escText(v, max = 200) { return safeText(v, max).trim(); } // raw text; UI renders via textContent (no double-escaping)
+function safeEnum(v, list, fallback) { const s = String(v ?? "").trim().toLowerCase(); return list.includes(s) ? s : fallback; }
+function safeId(v) { const s = String(v ?? "").trim(); return /^[A-Za-z0-9_-]{10,80}$/.test(s) ? s : ""; }
+function safeChapterNum(v) { const s = String(v ?? "").trim().slice(0, 20); return /^[0-9]+(?:\.[0-9]+)?$/.test(s) ? s : ""; }
+function normalizeGenres(input) {
+  const arr = Array.isArray(input) ? input : typeof input === "string" ? input.split(",") : [];
+  const out = [];
+  for (const g of arr) { const v = escText(g, 30); if (v && !out.includes(v)) out.push(v); if (out.length >= SUB_MAX_GENRES) break; }
+  return out;
+}
+function parseGenresJson(v) { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a.map((x)=>safeText(x,30)).filter(Boolean) : []; } catch { return []; } }
+function makeId(prefix = "") { return prefix + makeToken().slice(0, 24); }
+
+async function ensureSubmissionsTables(env) {
+  if (submissionsTablesReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS submissions (
+      id TEXT PRIMARY KEY, sub TEXT NOT NULL, user_name TEXT NOT NULL DEFAULT '', user_picture TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL, alt_titles TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+      type TEXT NOT NULL DEFAULT 'manga', work_status TEXT NOT NULL DEFAULT 'ongoing', genres TEXT NOT NULL DEFAULT '[]',
+      content_rating TEXT NOT NULL DEFAULT 'safe', cover_key TEXT NOT NULL DEFAULT '', rights_confirmed INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending', admin_note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      reviewed_at INTEGER NOT NULL DEFAULT 0, reviewed_by TEXT NOT NULL DEFAULT '')`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_submissions_sub ON submissions(sub)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status, updated_at DESC)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_chapters (
+      id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, number TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_sub_chapters_sub ON sub_chapters(submission_id, created_at ASC)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_pages (
+      id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, chapter_id TEXT NOT NULL, idx INTEGER NOT NULL,
+      r2_key TEXT NOT NULL, content_type TEXT NOT NULL DEFAULT 'image/webp', size INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_sub_pages_chapter ON sub_pages(chapter_id, idx ASC)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_reports (
+      id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, reporter_sub TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_sub_reports_submission ON sub_reports(submission_id, created_at DESC)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`),
+  ]);
+  submissionsTablesReady = true;
+}
+
+async function rateLimit(env, key, limit, windowMs) {
+  const t = now();
+  // prune old buckets opportunistically (older than 1 hour)
+  try { if ((t % 20) === 0) await env.DB.prepare("DELETE FROM sub_rate_limits WHERE window_start < ?").bind(t - 60 * 60 * 1000).run(); } catch {}
+  const row = await env.DB.prepare("SELECT count, window_start FROM sub_rate_limits WHERE key = ?").bind(key).first();
+  if (!row || (t - Number(row.window_start || 0)) > windowMs) {
+    await env.DB.prepare(`INSERT INTO sub_rate_limits (key,count,window_start) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET count=excluded.count, window_start=excluded.window_start`).bind(key, 1, t).run();
+    return { ok: true, remaining: limit - 1 };
+  }
+  const count = Number(row.count || 0);
+  if (count >= limit) return { ok: false, remaining: 0 };
+  await env.DB.prepare("UPDATE sub_rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
+  return { ok: true, remaining: limit - count - 1 };
+}
+
+function sniffImageType(bytes) {
+  // bytes: Uint8Array
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { ext: "jpg", mime: "image/jpeg" };
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return { ext: "png", mime: "image/png" };
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return { ext: "webp", mime: "image/webp" };
+  return null;
+}
+
+async function readUploadFile(request, maxBytes) {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared && declared > maxBytes + 65536) return { error: "File too large" }; // cheap reject before buffering
+  const ct = (request.headers.get("content-type") || "").toLowerCase();
+  let buf, name = "upload";
+  if (ct.includes("multipart/form-data")) {
+    const form = await request.formData();
+    const file = form.get("file") || form.get("cover") || form.get("image");
+    if (!file || typeof file.arrayBuffer !== "function") return { error: "Missing file" };
+    name = safeText(file.name || "upload", 120);
+    if (typeof file.size === "number" && file.size > maxBytes) return { error: "File too large" };
+    buf = new Uint8Array(await file.arrayBuffer());
+  } else {
+    const ab = await request.arrayBuffer();
+    if (ab.byteLength > maxBytes) return { error: "File too large" };
+    buf = new Uint8Array(ab);
+  }
+  if (!buf || !buf.length) return { error: "Empty file" };
+  if (buf.length > maxBytes) return { error: "File too large" };
+  const kind = sniffImageType(buf);
+  if (!kind) return { error: "Only jpg, png, webp images are allowed" };
+  return { buf, name, ...kind };
+}
+
+function requireR2(env) {
+  if (!env.UPLOADS) throw new Error("R2 binding UPLOADS is not configured (see backend/wrangler.toml)");
+}
+
+function publicUploadUrl(key) { return "/uploads/" + key.split("/").map(encodeURIComponent).join("/"); }
+
+function subRowToApi(r, opts = {}) {
+  const out = {
+    id: safeText(r.id),
+    userId: safeText(r.sub),
+    userName: escText(r.user_name, 120),
+    userPicture: safeText(r.user_picture || "", 500),
+    title: escText(r.title, SUB_MAX_TITLE),
+    altTitles: escText(r.alt_titles, SUB_MAX_ALT),
+    description: escText(r.description, SUB_MAX_DESC),
+    type: safeEnum(r.type, SUB_TYPES, "manga"),
+    workStatus: safeEnum(r.work_status, SUB_WORK_STATUS, "ongoing"),
+    genres: parseGenresJson(r.genres),
+    contentRating: safeEnum(r.content_rating, SUB_RATINGS, "safe"),
+    coverKey: safeText(r.cover_key || "", 300),
+    coverUrl: r.cover_key ? (opts.signedCoverUrl || publicUploadUrl(safeText(r.cover_key, 300))) : "",
+    rightsConfirmed: Number(r.rights_confirmed) === 1,
+    status: safeEnum(r.status, SUB_STATUSES, "pending"),
+    adminNote: escText(r.admin_note, SUB_MAX_NOTE),
+    createdAt: Number(r.created_at || 0),
+    updatedAt: Number(r.updated_at || 0),
+    reviewedAt: Number(r.reviewed_at || 0),
+  };
+  if (opts.includeReviewer) out.reviewedBy = escText(r.reviewed_by, 120);
+  if (opts.chapterCount != null) out.chapterCount = Number(opts.chapterCount || 0);
+  return out;
+}
+
+async function getSubmission(env, id) {
+  await ensureSubmissionsTables(env);
+  const row = await env.DB.prepare("SELECT * FROM submissions WHERE id = ?").bind(id).first();
+  return row || null;
+}
+
+function canOwnerEdit(status) { return status === "pending" || status === "changes_requested" || status === "rejected" || status === "approved"; }
+
+function normalizeSubmissionInput(body, { partial = false } = {}) {
+  const src = body && typeof body === "object" ? body : {};
+  const out = {};
+  const has = (k) => Object.prototype.hasOwnProperty.call(src, k);
+  if (!partial || has("title")) out.title = safeText(src.title, SUB_MAX_TITLE).trim();
+  if (!partial || has("altTitles")) out.altTitles = safeText(src.altTitles, SUB_MAX_ALT).trim();
+  if (!partial || has("description")) out.description = safeText(src.description, SUB_MAX_DESC).trim();
+  if (!partial || has("type")) out.type = safeEnum(src.type, SUB_TYPES, "manga");
+  if (!partial || has("workStatus")) out.workStatus = safeEnum(src.workStatus, SUB_WORK_STATUS, "ongoing");
+  if (!partial || has("genres")) out.genres = normalizeGenres(src.genres);
+  if (!partial || has("contentRating")) out.contentRating = safeEnum(src.contentRating, SUB_RATINGS, "safe");
+  if (!partial || has("rightsConfirmed")) out.rightsConfirmed = src.rightsConfirmed === true;
+  return out;
+}
+
+function validateSubmissionInput(input, { partial = false } = {}) {
+  if (!partial || "title" in input) { if (!input.title || input.title.length < 2) return "Title is required"; }
+  if (!partial || "rightsConfirmed" in input) { if (!input.rightsConfirmed) return "You must confirm you own or have permission to publish this work"; }
+  return null;
+}
+
+// ---- Submissions: user endpoints ----
+async function handleCreateSubmission(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  await ensureSubmissionsTables(env);
+  const body = await readJson(request);
+  const input = normalizeSubmissionInput(body, { partial: false });
+  const err = validateSubmissionInput(input, { partial: false });
+  if (err) return json({ ok: false, error: err }, 400);
+  const pendingCountRow = await env.DB.prepare("SELECT COUNT(*) AS c FROM submissions WHERE sub = ? AND status = 'pending'").bind(session.user.sub).first();
+  if (Number(pendingCountRow && pendingCountRow.c || 0) >= SUB_MAX_PENDING_PER_USER) {
+    return json({ ok: false, error: "You already have " + SUB_MAX_PENDING_PER_USER + " pending submissions. Wait for review." }, 429);
+  }
+  const id = makeId("sub_");
+  const t = now();
+  await env.DB.prepare(`INSERT INTO submissions (id,sub,user_name,user_picture,title,alt_titles,description,type,work_status,genres,content_rating,cover_key,rights_confirmed,status,admin_note,created_at,updated_at,reviewed_at,reviewed_by)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, 'pending','',?,?,0,'')`)
+    .bind(id, session.user.sub, escText(session.user.name,120), safeText(session.user.picture||"",500), input.title, input.altTitles, input.description, input.type, input.workStatus, JSON.stringify(input.genres), input.contentRating, "", input.rightsConfirmed ? 1 : 0, t, t)
+    .run();
+  const row = await getSubmission(env, id);
+  return json({ ok: true, submission: subRowToApi(row) }, 201);
+}
+
+async function handlePatchSubmission(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  const curStatus = safeEnum(row.status, SUB_STATUSES, "pending");
+  if (!(curStatus === "pending" || curStatus === "changes_requested" || curStatus === "rejected")) {
+    return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  }
+  const body = await readJson(request);
+  const input = normalizeSubmissionInput(body, { partial: true });
+  // merge
+  const merged = {
+    title: "title" in input ? input.title : safeText(row.title, SUB_MAX_TITLE),
+    altTitles: "altTitles" in input ? input.altTitles : safeText(row.alt_titles, SUB_MAX_ALT),
+    description: "description" in input ? input.description : safeText(row.description, SUB_MAX_DESC),
+    type: "type" in input ? input.type : safeEnum(row.type, SUB_TYPES, "manga"),
+    workStatus: "workStatus" in input ? input.workStatus : safeEnum(row.work_status, SUB_WORK_STATUS, "ongoing"),
+    genres: "genres" in input ? input.genres : parseGenresJson(row.genres),
+    contentRating: "contentRating" in input ? input.contentRating : safeEnum(row.content_rating, SUB_RATINGS, "safe"),
+    rightsConfirmed: "rightsConfirmed" in input ? input.rightsConfirmed : Number(row.rights_confirmed) === 1,
+  };
+  const err = validateSubmissionInput(merged, { partial: false });
+  if (err) return json({ ok: false, error: err }, 400);
+  const t = now();
+  // editing after rejection/changes returns to pending for review
+  const nextStatus = (curStatus === "approved") ? "pending" : "pending";
+  await env.DB.prepare(`UPDATE submissions SET title=?, alt_titles=?, description=?, type=?, work_status=?, genres=?, content_rating=?, rights_confirmed=?, status='pending', admin_note='', updated_at=?, reviewed_at=0, reviewed_by='' WHERE id=?`)
+    .bind(merged.title, merged.altTitles, merged.description, merged.type, merged.workStatus, JSON.stringify(merged.genres), merged.contentRating, merged.rightsConfirmed ? 1 : 0, t, id).run();
+  const updated = await getSubmission(env, id);
+  return json({ ok: true, submission: subRowToApi(updated) });
+}
+
+async function handleMySubmissions(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  await ensureSubmissionsTables(env);
+  const rows = await env.DB.prepare(
+    `SELECT s.*, (SELECT COUNT(*) FROM sub_chapters c WHERE c.submission_id=s.id) AS chapter_count
+     FROM submissions s WHERE s.sub = ? ORDER BY s.updated_at DESC LIMIT 100`
+  ).bind(session.user.sub).all();
+  const items = (rows && rows.results ? rows.results : []).map((r) => subRowToApi(r, { chapterCount: r.chapter_count }));
+  return json({ ok: true, submissions: items });
+}
+
+async function handleGetSubmission(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  const isOwner = safeText(row.sub) === session.user.sub;
+  const isAdmin = isAdminEmail(env, session.user.email);
+  const status = safeEnum(row.status, SUB_STATUSES, "pending");
+  if (!isOwner && !isAdmin && status !== "approved") return json({ ok: false, error: "Forbidden" }, 403);
+  const chRows = await env.DB.prepare(`SELECT c.id,c.number,c.title,c.status,c.created_at,c.updated_at,
+      (SELECT COUNT(*) FROM sub_pages p WHERE p.chapter_id=c.id) AS page_count
+      FROM sub_chapters c WHERE c.submission_id=? ORDER BY CAST(c.number AS REAL) ASC, c.created_at ASC`).bind(id).all();
+  const chapters = (chRows && chRows.results ? chRows.results : []).map((c) => ({
+    id: safeText(c.id), number: safeText(c.number, 20), title: escText(c.title, 120),
+    status: safeEnum(c.status, ["pending","approved"], "pending"), pageCount: Number(c.page_count || 0),
+    createdAt: Number(c.created_at || 0), updatedAt: Number(c.updated_at || 0),
+  }));
+  return json({ ok: true, submission: subRowToApi(row, { includeReviewer: isAdmin, chapterCount: chapters.length }), chapters });
+}
+async function handleUploadCover(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const rl = await rateLimit(env, "upload:" + session.user.sub, SUB_MAX_FILES_PER_MIN, 60_000);
+  if (!rl.ok) return json({ ok: false, error: "Too many uploads. Please wait a minute." }, 429);
+  requireR2(env);
+  const up = await readUploadFile(request, SUB_MAX_COVER_BYTES);
+  if (up.error) return json({ ok: false, error: up.error }, 400);
+  const key = `subs/${id}/cover-${makeToken().slice(0,16)}.${up.ext}`;
+  await env.UPLOADS.put(key, up.buf, { httpMetadata: { contentType: up.mime, cacheControl: "public, max-age=31536000, immutable" } });
+  // delete old cover (best-effort)
+  const oldKey = safeText(row.cover_key || "", 300);
+  if (oldKey && oldKey.startsWith(`subs/${id}/`)) { try { await env.UPLOADS.delete(oldKey); } catch {} }
+  const t = now();
+  await env.DB.prepare("UPDATE submissions SET cover_key=?, updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(key, t, id).run();
+  return json({ ok: true, coverKey: key, coverUrl: publicUploadUrl(key) });
+}
+
+async function handleCreateChapter(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const body = await readJson(request);
+  const number = safeChapterNum(body && body.number);
+  const title = escText(body && body.title, 120);
+  if (!number) return json({ ok: false, error: "Chapter number is required (e.g. 1 or 1.5)" }, 400);
+  const exists = await env.DB.prepare("SELECT id FROM sub_chapters WHERE submission_id=? AND number=?").bind(id, number).first();
+  if (exists) return json({ ok: false, error: "Chapter " + number + " already exists" }, 409);
+  const cid = makeId("ch_");
+  const t = now();
+  await env.DB.prepare("INSERT INTO sub_chapters (id,submission_id,number,title,status,created_at,updated_at) VALUES (?,?,?,?, 'pending',?,?)")
+    .bind(cid, id, number, title, t, t).run();
+  await env.DB.prepare("UPDATE submissions SET updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(t, id).run();
+  return json({ ok: true, chapter: { id: cid, number, title, status: "pending", pageCount: 0, createdAt: t, updatedAt: t } }, 201);
+}
+
+async function handleDeleteChapter(request, env, id, chapterRef) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const chapterId = await resolveChapterId(env, id, chapterRef);
+  const ch = chapterId ? { id: chapterId } : null;
+  if (!ch) return json({ ok: false, error: "Chapter not found" }, 404);
+  // delete pages from R2
+  const pages = await env.DB.prepare("SELECT r2_key FROM sub_pages WHERE chapter_id=? AND submission_id=?").bind(chapterId, id).all();
+  requireR2(env);
+  for (const p of (pages && pages.results ? pages.results : [])) {
+    const k = safeText(p.r2_key, 300);
+    if (k.startsWith(`subs/${id}/`)) { try { await env.UPLOADS.delete(k); } catch {} }
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sub_pages WHERE chapter_id=? AND submission_id=?").bind(chapterId, id),
+    env.DB.prepare("DELETE FROM sub_chapters WHERE id=? AND submission_id=?").bind(chapterId, id),
+    env.DB.prepare("UPDATE submissions SET updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(now(), id),
+  ]);
+  return json({ ok: true });
+}
+
+async function resolveChapterId(env, submissionId, chapterIdOrNum) {
+  const asId = safeId(chapterIdOrNum);
+  if (asId) {
+    const ch = await env.DB.prepare("SELECT id FROM sub_chapters WHERE id=? AND submission_id=?").bind(asId, submissionId).first();
+    if (ch) return safeText(ch.id);
+  }
+  const num = safeChapterNum(chapterIdOrNum);
+  if (num) {
+    const ch = await env.DB.prepare("SELECT id FROM sub_chapters WHERE submission_id=? AND number=?").bind(submissionId, num).first();
+    if (ch) return safeText(ch.id);
+  }
+  return "";
+}
+
+async function handleUploadPage(request, env, id, chapterRef) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const chapterId = await resolveChapterId(env, id, chapterRef);
+  const ch = chapterId ? { id: chapterId } : null;
+  if (!ch) return json({ ok: false, error: "Chapter not found" }, 404);
+  const cntRow = await env.DB.prepare("SELECT COUNT(*) AS c, COALESCE(MAX(idx), -1) AS m FROM sub_pages WHERE chapter_id=?").bind(chapterId).first();
+  const count = Number(cntRow && cntRow.c || 0);
+  if (count >= SUB_MAX_PAGES_PER_CHAPTER) return json({ ok: false, error: "Max " + SUB_MAX_PAGES_PER_CHAPTER + " pages per chapter" }, 400);
+  const rl = await rateLimit(env, "upload:" + session.user.sub, SUB_MAX_FILES_PER_MIN, 60_000);
+  if (!rl.ok) return json({ ok: false, error: "Too many uploads. Please wait a minute." }, 429);
+  requireR2(env);
+  const up = await readUploadFile(request, SUB_MAX_PAGE_BYTES);
+  if (up.error) return json({ ok: false, error: up.error }, 400);
+  const nextIdx = Number(cntRow && cntRow.m != null ? cntRow.m : -1) + 1;
+  const key = `subs/${id}/${chapterId}/${String(nextIdx).padStart(4,"0")}-${makeToken().slice(0,10)}.${up.ext}`;
+  await env.UPLOADS.put(key, up.buf, { httpMetadata: { contentType: up.mime, cacheControl: "public, max-age=31536000, immutable" } });
+  const pid = makeId("pg_");
+  const t = now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sub_pages (id,submission_id,chapter_id,idx,r2_key,content_type,size,created_at) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(pid, id, chapterId, nextIdx, key, up.mime, up.buf.length, t),
+    env.DB.prepare("UPDATE sub_chapters SET updated_at=? WHERE id=?").bind(t, chapterId),
+    env.DB.prepare("UPDATE submissions SET updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(t, id),
+  ]);
+  return json({ ok: true, page: { id: pid, idx: nextIdx, key, url: publicUploadUrl(key), size: up.buf.length } }, 201);
+}
+
+async function handleDeletePage(request, env, id, chapterRef, pageId) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const chapterId = await resolveChapterId(env, id, chapterRef);
+  if (!chapterId) return json({ ok: false, error: "Chapter not found" }, 404);
+  const pg = await env.DB.prepare("SELECT id,r2_key FROM sub_pages WHERE id=? AND chapter_id=? AND submission_id=?").bind(pageId, chapterId, id).first();
+  if (!pg) return json({ ok: false, error: "Page not found" }, 404);
+  requireR2(env);
+  const k = safeText(pg.r2_key, 300);
+  if (k.startsWith(`subs/${id}/`)) { try { await env.UPLOADS.delete(k); } catch {} }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sub_pages WHERE id=?").bind(pageId),
+    env.DB.prepare("UPDATE submissions SET updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(now(), id),
+  ]);
+  // reindex remaining pages to keep dense order
+  const remaining = await env.DB.prepare("SELECT id FROM sub_pages WHERE chapter_id=? ORDER BY idx ASC, created_at ASC").bind(chapterId).all();
+  const stmts = [];
+  let i = 0;
+  for (const r of (remaining && remaining.results ? remaining.results : [])) { stmts.push(env.DB.prepare("UPDATE sub_pages SET idx=? WHERE id=?").bind(i++, safeText(r.id))); }
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+async function handleReorderPages(request, env, id, chapterRef) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  if (safeText(row.sub) !== session.user.sub) return json({ ok: false, error: "Forbidden" }, 403);
+  if (!canOwnerEdit(safeEnum(row.status, SUB_STATUSES, "pending"))) return json({ ok: false, error: "This submission can no longer be edited" }, 400);
+  const chapterId = await resolveChapterId(env, id, chapterRef);
+  if (!chapterId) return json({ ok: false, error: "Chapter not found" }, 404);
+  const body = await readJson(request);
+  const order = Array.isArray(body && body.order) ? body.order.map(safeId).filter(Boolean) : [];
+  if (!order.length) return json({ ok: false, error: "Missing order" }, 400);
+  const rows = await env.DB.prepare("SELECT id FROM sub_pages WHERE chapter_id=? AND submission_id=?").bind(chapterId, id).all();
+  const ids = new Set((rows && rows.results ? rows.results : []).map(r => safeText(r.id)));
+  if (order.length !== ids.size || order.some(x => !ids.has(x))) return json({ ok: false, error: "Order must include every page exactly once" }, 400);
+  const stmts = order.map((pid, idx) => env.DB.prepare("UPDATE sub_pages SET idx=? WHERE id=? AND chapter_id=?").bind(idx, pid, chapterId));
+  stmts.push(env.DB.prepare("UPDATE submissions SET updated_at=?, status='pending', admin_note='', reviewed_at=0, reviewed_by='' WHERE id=?").bind(now(), id));
+  await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+// ---- Submissions: admin endpoints ----
+async function requireAdmin(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return { error: json({ ok: false, error: "Unauthorized" }, 401) };
+  if (!isAdminEmail(env, session.user.email)) return { error: json({ ok: false, error: "Forbidden" }, 403) };
+  return { session };
+}
+
+async function handleAdminListSubmissions(request, env) {
+  const auth = await requireAdmin(request, env); if (auth.error) return auth.error;
+  await ensureSubmissionsTables(env);
+  const url = new URL(request.url);
+  const status = safeEnum(url.searchParams.get("status") || "pending", ["pending","approved","rejected","changes_requested","all"], "pending");
+  const q = status === "all"
+    ? `SELECT s.*, (SELECT COUNT(*) FROM sub_chapters c WHERE c.submission_id=s.id) AS chapter_count,
+        (SELECT COUNT(*) FROM sub_reports r WHERE r.submission_id=s.id) AS report_count
+       FROM submissions s ORDER BY s.updated_at DESC LIMIT 200`
+    : `SELECT s.*, (SELECT COUNT(*) FROM sub_chapters c WHERE c.submission_id=s.id) AS chapter_count,
+        (SELECT COUNT(*) FROM sub_reports r WHERE r.submission_id=s.id) AS report_count
+       FROM submissions s WHERE s.status=? ORDER BY s.updated_at DESC LIMIT 200`;
+  const stmt = status === "all" ? env.DB.prepare(q) : env.DB.prepare(q).bind(status);
+  const rows = await stmt.all();
+  const items = (rows && rows.results ? rows.results : []).map((r) => {
+    const it = subRowToApi(r, { includeReviewer: true, chapterCount: r.chapter_count });
+    it.reportCount = Number(r.report_count || 0);
+    return it;
+  });
+  // pending count for badge
+  const pc = await env.DB.prepare("SELECT COUNT(*) AS c FROM submissions WHERE status='pending'").first();
+  return json({ ok: true, submissions: items, pendingCount: Number(pc && pc.c || 0) });
+}
+
+async function handleAdminGetSubmission(request, env, id) {
+  const auth = await requireAdmin(request, env); if (auth.error) return auth.error;
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  const chRows = await env.DB.prepare(`SELECT c.id,c.number,c.title,c.status,c.created_at,c.updated_at FROM sub_chapters c WHERE c.submission_id=? ORDER BY CAST(c.number AS REAL) ASC, c.created_at ASC`).bind(id).all();
+  const chapters = [];
+  for (const c of (chRows && chRows.results ? chRows.results : [])) {
+    const pRows = await env.DB.prepare("SELECT id,idx,r2_key,content_type,size FROM sub_pages WHERE chapter_id=? ORDER BY idx ASC").bind(safeText(c.id)).all();
+    const pages = (pRows && pRows.results ? pRows.results : []).map((p) => ({ id: safeText(p.id), idx: Number(p.idx||0), key: safeText(p.r2_key,300), url: publicUploadUrl(safeText(p.r2_key,300)), contentType: safeText(p.content_type,60), size: Number(p.size||0) }));
+    chapters.push({ id: safeText(c.id), number: safeText(c.number,20), title: escText(c.title,120), status: safeEnum(c.status,["pending","approved"],"pending"), pageCount: pages.length, pages, createdAt:Number(c.created_at||0), updatedAt:Number(c.updated_at||0) });
+  }
+  const repRows = await env.DB.prepare("SELECT id, reason, created_at FROM sub_reports WHERE submission_id=? ORDER BY created_at DESC LIMIT 50").bind(id).all();
+  const reports = (repRows && repRows.results ? repRows.results : []).map(r => ({ id: safeText(r.id), reason: escText(r.reason, 500), createdAt: Number(r.created_at||0) }));
+  return json({ ok: true, submission: subRowToApi(row, { includeReviewer: true, chapterCount: chapters.length }), chapters, reports });
+}
+
+async function handleAdminReviewSubmission(request, env, id) {
+  const auth = await requireAdmin(request, env); if (auth.error) return auth.error;
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  const body = await readJson(request);
+  const action = safeEnum(body && body.action, ["approve","reject","changes","unpublish"], "");
+  const note = escText(body && body.note, SUB_MAX_NOTE);
+  if (!action) return json({ ok: false, error: "Invalid action" }, 400);
+  if ((action === "reject" || action === "changes") && !note) return json({ ok: false, error: "A note/reason is required" }, 400);
+  if (action === "approve") {
+    const ch = await env.DB.prepare("SELECT COUNT(*) AS c FROM sub_chapters WHERE submission_id=?").bind(id).first();
+    if (Number(ch && ch.c || 0) < 1) return json({ ok: false, error: "Cannot approve a series with no chapters" }, 400);
+  }
+  const statusMap = { approve: "approved", reject: "rejected", changes: "changes_requested", unpublish: "changes_requested" };
+  const newStatus = statusMap[action];
+  const t = now();
+  await env.DB.prepare("UPDATE submissions SET status=?, admin_note=?, reviewed_at=?, reviewed_by=?, updated_at=? WHERE id=?")
+    .bind(newStatus, note, t, safeText(auth.session.user.email,200), t, id).run();
+  if (action === "approve") {
+    await env.DB.prepare("UPDATE sub_chapters SET status='approved', updated_at=? WHERE submission_id=?").bind(t, id).run();
+  }
+  const updated = await getSubmission(env, id);
+  return json({ ok: true, submission: subRowToApi(updated, { includeReviewer: true }) });
+}
+
+async function handleAdminDeleteSubmission(request, env, id) {
+  const auth = await requireAdmin(request, env); if (auth.error) return auth.error;
+  const row = await getSubmission(env, id);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  // delete R2 objects under prefix
+  requireR2(env);
+  let cursor = undefined;
+  do {
+    const listed = await env.UPLOADS.list({ prefix: `subs/${id}/`, cursor, limit: 500 });
+    const keys = (listed.objects || []).map(o => o.key);
+    if (keys.length) await Promise.all(keys.map(k => env.UPLOADS.delete(k).catch(()=>{})));
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sub_pages WHERE submission_id=?").bind(id),
+    env.DB.prepare("DELETE FROM sub_chapters WHERE submission_id=?").bind(id),
+    env.DB.prepare("DELETE FROM sub_reports WHERE submission_id=?").bind(id),
+    env.DB.prepare("DELETE FROM submissions WHERE id=?").bind(id),
+  ]);
+  return json({ ok: true, deleted: id });
+}
+
+async function handleAdminDeleteReport(request, env, id, reportId) {
+  const auth = await requireAdmin(request, env); if (auth.error) return auth.error;
+  await ensureSubmissionsTables(env);
+  await env.DB.prepare("DELETE FROM sub_reports WHERE id=? AND submission_id=?").bind(reportId, id).run();
+  return json({ ok: true });
+}
+
+// ---- Public/community endpoints ----
+async function handlePublicSubmissions(request, env) {
+  await ensureSubmissionsTables(env);
+  const url = new URL(request.url);
+  const q = safeText(url.searchParams.get("q"), 120).trim().toLowerCase();
+  const type = safeEnum(url.searchParams.get("type") || "", ["","manga","manhwa","manhua","comic"], "");
+  const genre = safeText(url.searchParams.get("genre"), 40).trim().toLowerCase();
+  const sort = safeEnum(url.searchParams.get("sort") || "updated", ["updated","new","title"], "updated");
+  // enforce content filter server-side (query), default safe+suggestive
+  const allowed = new Set(normalizeRatingList(url.searchParams.get("ratings")));
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 60), 1), 100);
+  const offset = Math.min(Math.max(Number(url.searchParams.get("offset") || 0), 0), 5000);
+
+  let sql = `SELECT s.*, (SELECT COUNT(*) FROM sub_chapters c WHERE c.submission_id=s.id AND c.status='approved') AS chapter_count
+             FROM submissions s WHERE s.status='approved'`;
+  const params = [];
+  if (type) { sql += " AND s.type=?"; params.push(type); }
+  // rating filter
+  const ratingList = [...allowed];
+  sql += ` AND s.content_rating IN (${ratingList.map(()=>"?").join(",")})`;
+  params.push(...ratingList);
+  if (q) { sql += " AND (LOWER(s.title) LIKE ? OR LOWER(s.alt_titles) LIKE ?)"; params.push(`%${q}%`, `%${q}%`); }
+  if (genre) { sql += " AND LOWER(s.genres) LIKE ?"; params.push(`%${genre}%`); }
+  sql += sort === "title" ? " ORDER BY LOWER(s.title) ASC" : (sort === "new" ? " ORDER BY s.created_at DESC" : " ORDER BY s.updated_at DESC");
+  sql += " LIMIT ? OFFSET ?"; params.push(limit, offset);
+  const rows = await env.DB.prepare(sql).bind(...params).all();
+  const items = (rows && rows.results ? rows.results : []).map(r => subRowToApi(r, { chapterCount: r.chapter_count }));
+  return json({ ok: true, submissions: items });
+}
+
+async function handlePublicSubmission(request, env, id) {
+  const row = await getSubmission(env, id);
+  if (!row || safeEnum(row.status, SUB_STATUSES, "pending") !== "approved") return json({ ok: false, error: "Not found" }, 404);
+  // enforce rating filter on detail too
+  const url = new URL(request.url);
+  const allowed = new Set(normalizeRatingList(url.searchParams.get("ratings")));
+  const rating = safeEnum(row.content_rating, SUB_RATINGS, "safe");
+  if (!allowed.has(rating)) return json({ ok: false, error: "Not found" }, 404);
+  const chRows = await env.DB.prepare(`SELECT c.id,c.number,c.title,c.created_at,c.updated_at,(SELECT COUNT(*) FROM sub_pages p WHERE p.chapter_id=c.id) AS page_count
+    FROM sub_chapters c WHERE c.submission_id=? AND c.status='approved' ORDER BY CAST(c.number AS REAL) ASC, c.created_at ASC`).bind(id).all();
+  const chapters = (chRows && chRows.results ? chRows.results : []).map((c) => ({
+    id: safeText(c.id), number: safeText(c.number,20), title: escText(c.title,120), pageCount: Number(c.page_count||0),
+    createdAt: Number(c.created_at||0), updatedAt: Number(c.updated_at||0),
+  }));
+  return json({ ok: true, submission: subRowToApi(row, { chapterCount: chapters.length }), chapters });
+}
+
+async function handlePublicChapterPages(request, env, id, chapterNumOrId) {
+  const row = await getSubmission(env, id);
+  if (!row || safeEnum(row.status, SUB_STATUSES, "pending") !== "approved") return json({ ok: false, error: "Not found" }, 404);
+  const url = new URL(request.url);
+  const allowed = new Set(normalizeRatingList(url.searchParams.get("ratings")));
+  const rating = safeEnum(row.content_rating, SUB_RATINGS, "safe");
+  if (!allowed.has(rating)) return json({ ok: false, error: "Not found" }, 404);
+  const num = safeChapterNum(chapterNumOrId);
+  let ch = null;
+  if (num) {
+    ch = await env.DB.prepare("SELECT id,number,title FROM sub_chapters WHERE submission_id=? AND number=? AND status='approved'").bind(id, num).first();
+  }
+  if (!ch) {
+    const cid = safeId(chapterNumOrId);
+    if (cid) ch = await env.DB.prepare("SELECT id,number,title FROM sub_chapters WHERE submission_id=? AND id=? AND status='approved'").bind(id, cid).first();
+  }
+  if (!ch) return json({ ok: false, error: "Not found" }, 404);
+  const pRows = await env.DB.prepare("SELECT id,idx,r2_key,content_type FROM sub_pages WHERE chapter_id=? ORDER BY idx ASC").bind(safeText(ch.id)).all();
+  const pages = (pRows && pRows.results ? pRows.results : []).map((p) => ({ id: safeText(p.id), idx: Number(p.idx||0), url: publicUploadUrl(safeText(p.r2_key,300)) }));
+  return json({ ok: true, submissionId: id, chapter: { id: safeText(ch.id), number: safeText(ch.number,20), title: escText(ch.title,120) }, pages });
+}
+
+async function handleReportSubmission(request, env, id) {
+  const row = await getSubmission(env, id);
+  if (!row || safeEnum(row.status, SUB_STATUSES, "pending") !== "approved") return json({ ok: false, error: "Not found" }, 404);
+  // allow anon reports but rate limit by IP-ish token
+  const ip = safeText(request.headers.get("CF-Connecting-IP") || "anon", 80);
+  const rl = await rateLimit(env, "report:" + ip + ":" + id, 5, 60 * 60 * 1000);
+  if (!rl.ok) return json({ ok: false, error: "Too many reports. Try later." }, 429);
+  const body = await readJson(request);
+  const reason = escText(body && body.reason, 500);
+  if (!reason || reason.length < 3) return json({ ok: false, error: "Please provide a reason" }, 400);
+  await ensureSubmissionsTables(env);
+  // optional session
+  let reporter = "";
+  try { const s = await getSession(env, request); reporter = s ? safeText(s.user.sub,128) : ""; } catch {}
+  await env.DB.prepare("INSERT INTO sub_reports (id,submission_id,reporter_sub,reason,created_at) VALUES (?,?,?,?,?)")
+    .bind(makeId("rep_"), id, reporter, reason, now()).run();
+  return json({ ok: true });
+}
+
+// Serve stored images. Pending files only to owner/admin; approved public.
+// No session tokens in URLs (leak risk): clients must fetch with Authorization and use a blob URL.
+async function handleServeUpload(request, env, keyParts) {
+  requireR2(env);
+  const key = keyParts.map((p) => decodeURIComponent(p)).join("/");
+  // basic traversal guard
+  if (!key.startsWith("subs/") || key.includes("..")) return json({ ok: false, error: "Not found" }, 404);
+  const parts = key.split("/");
+  const subId = safeId(parts[1] || "");
+  if (!subId) return json({ ok: false, error: "Not found" }, 404);
+  const row = await getSubmission(env, subId);
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  const status = safeEnum(row.status, SUB_STATUSES, "pending");
+  if (status !== "approved") {
+    // only owner or admin (Authorization header only; no token in URL)
+    const session = await getSession(env, request);
+    const isOwner = session && safeText(row.sub) === session.user.sub;
+    const isAdmin = session && isAdminEmail(env, session.user.email);
+    if (!isOwner && !isAdmin) return json({ ok: false, error: "Not found" }, 404);
+  }
+  const obj = await env.UPLOADS.get(key);
+  if (!obj) return json({ ok: false, error: "Not found" }, 404);
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set("etag", obj.httpEtag);
+  if (!headers.get("content-type")) headers.set("content-type", "application/octet-stream");
+  headers.set("cache-control", status === "approved" ? "public, max-age=31536000, immutable" : "private, max-age=0, no-store");
+  headers.set("x-content-type-options", "nosniff");
+  return new Response(obj.body, { status: 200, headers });
+}
+
+
+
 
 function safeSeriesKey(v) {
   const s = String(v ?? "").trim();
@@ -737,19 +1544,20 @@ async function handleGetComments(request, env) {
   const before = safeText(url.searchParams.get("before"), 64);
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
 
-  let query = `SELECT id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at FROM comments WHERE al_id = ?`;
+  let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id
+               FROM comments c LEFT JOIN users u ON u.sub = c.sub WHERE c.al_id = ?`;
   const params = [alId];
   if (chapterId) {
-    query += ` AND chapter_id = ?`;
+    query += ` AND c.chapter_id = ?`;
     params.push(chapterId);
   } else {
-    query += ` AND chapter_id = ''`;
+    query += ` AND c.chapter_id = ''`;
   }
   if (before) {
-    query += ` AND created_at < ?`;
+    query += ` AND c.created_at < ?`;
     params.push(before);
   }
-  query += ` ORDER BY created_at DESC LIMIT ?`;
+  query += ` ORDER BY c.created_at DESC LIMIT ?`;
   params.push(limit);
 
   const rows = await env.DB.prepare(query).bind(...params).all();
@@ -758,7 +1566,7 @@ async function handleGetComments(request, env) {
     alId: safeText(r.al_id),
     chapterId: safeText(r.chapter_id || ""),
     user: {
-      sub: safeText(r.sub),
+      publicId: safeText(r.public_id || "", 80),
       name: safeText(r.name, 120),
       picture: safeText(r.picture || "", 500),
     },
@@ -843,6 +1651,90 @@ export default {
         res = await handleLogout(request, env);
       } else if (request.method === "GET" && url.pathname === "/admin/registration-count") {
         res = await handleAdminGetRegistrationCount(request, env);
+      } else if (request.method === "GET" && url.pathname === "/users/me/profile-privacy") {
+        res = await handleGetProfilePrivacy(request, env);
+      } else if (request.method === "PATCH" && url.pathname === "/users/me/profile-privacy") {
+        res = await handlePatchProfilePrivacy(request, env);
+      } else if (request.method === "GET" && url.pathname.startsWith("/users/") && url.pathname.endsWith("/profile")) {
+        const parts = url.pathname.split("/").filter(Boolean); // [users, :publicId, profile]
+        res = parts.length === 3 ? await handleGetPublicProfile(request, env, parts[1]) : json({ ok:false, error:"Not found" }, 404);
+
+      // ---- Community submissions ----
+      } else if (request.method === "POST" && url.pathname === "/submissions") {
+        res = await handleCreateSubmission(request, env);
+      } else if (request.method === "GET" && url.pathname === "/submissions/mine") {
+        res = await handleMySubmissions(request, env);
+      } else if (request.method === "GET" && url.pathname === "/submissions/public") {
+        res = await handlePublicSubmissions(request, env);
+      } else if (url.pathname.startsWith("/submissions/")) {
+        const parts = url.pathname.split("/").filter(Boolean); // [submissions, :id, ...]
+        const sid = safeId(parts[1] || "");
+        if (!sid) { res = json({ ok:false, error:"Not found" }, 404); }
+        else if (parts.length === 2 && request.method === "GET") {
+          // Owner/admin get full detail (incl pending); others get public approved view.
+          const authz = request.headers.get("Authorization") || "";
+          if (authz) {
+            const detail = await handleGetSubmission(request, env, sid);
+            // If forbidden/not found for this user, fall back to public approved view.
+            if (detail.status === 403 || detail.status === 404) res = await handlePublicSubmission(request, env, sid);
+            else res = detail;
+          } else {
+            res = await handlePublicSubmission(request, env, sid);
+          }
+        } else if (parts.length === 2 && request.method === "PATCH") {
+          res = await handlePatchSubmission(request, env, sid);
+        } else if (parts.length === 3 && parts[2] === "cover" && request.method === "POST") {
+          res = await handleUploadCover(request, env, sid);
+        } else if (parts.length === 3 && parts[2] === "detail" && request.method === "GET") {
+          res = await handleGetSubmission(request, env, sid); // owner/admin full detail
+        } else if (parts.length === 3 && parts[2] === "chapters" && request.method === "GET") {
+          res = await handleGetSubmission(request, env, sid); // owner/admin chapter manager view
+        } else if (parts.length === 3 && parts[2] === "chapters" && request.method === "POST") {
+          res = await handleCreateChapter(request, env, sid);
+        } else if (parts.length === 4 && parts[2] === "chapters" && request.method === "DELETE") {
+          res = await handleDeleteChapter(request, env, sid, parts[3]);
+        } else if (parts.length === 5 && parts[2] === "chapters" && parts[4] === "pages" && request.method === "POST") {
+          res = await handleUploadPage(request, env, sid, parts[3]);
+        } else if (parts.length === 5 && parts[2] === "chapters" && parts[4] === "reorder" && request.method === "POST") {
+          res = await handleReorderPages(request, env, sid, parts[3]);
+        } else if (parts.length === 6 && parts[2] === "chapters" && parts[4] === "pages" && request.method === "DELETE") {
+          res = await handleDeletePage(request, env, sid, parts[3], safeId(parts[5]));
+        } else if (parts.length === 5 && parts[2] === "chapters" && parts[4] === "pages" && request.method === "GET") {
+          // public chapter pages: /submissions/:id/chapters/:number/pages
+          res = await handlePublicChapterPages(request, env, sid, parts[3]);
+        } else if (parts.length === 3 && parts[2] === "report" && request.method === "POST") {
+          res = await handleReportSubmission(request, env, sid);
+        } else {
+          res = json({ ok:false, error:"Not found" }, 404);
+        }
+
+      // ---- Admin: submissions ----
+      } else if (request.method === "GET" && url.pathname === "/admin/submissions") {
+        res = await handleAdminListSubmissions(request, env);
+      } else if (url.pathname.startsWith("/admin/submissions/")) {
+        const parts = url.pathname.split("/").filter(Boolean); // [admin, submissions, :id, ...]
+        const sid = safeId(parts[2] || "");
+        if (!sid) { res = json({ ok:false, error:"Not found" }, 404); }
+        else if (parts.length === 3 && request.method === "GET") {
+          res = await handleAdminGetSubmission(request, env, sid);
+        } else if (parts.length === 4 && parts[3] === "review" && request.method === "POST") {
+          res = await handleAdminReviewSubmission(request, env, sid);
+        } else if (parts.length === 4 && parts[3] === "unpublish" && request.method === "POST") {
+          const body = await readJson(request);
+          const note = escText(body && body.note, SUB_MAX_NOTE) || "Unpublished by admin";
+          res = await handleAdminReviewSubmission(new Request(request.url, {method:'POST', headers: request.headers, body: JSON.stringify({action:'unpublish', note}) }), env, sid);
+        } else if (parts.length === 3 && request.method === "DELETE") {
+          res = await handleAdminDeleteSubmission(request, env, sid);
+        } else if (parts.length === 5 && parts[3] === "reports" && request.method === "DELETE") {
+          res = await handleAdminDeleteReport(request, env, sid, safeId(parts[4]));
+        } else {
+          res = json({ ok:false, error:"Not found" }, 404);
+        }
+
+      // ---- Public upload file serving (approved public; pending owner/admin only) ----
+      } else if (request.method === "GET" && url.pathname.startsWith("/uploads/")) {
+        const keyParts = url.pathname.replace(/^\/uploads\//, "").split("/").filter(Boolean);
+        res = await handleServeUpload(request, env, keyParts);
       } else {
         res = json({ ok: false, error: "Not found" }, 404);
       }

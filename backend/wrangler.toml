@@ -27,3 +27,10 @@ crons = []
 binding = "DB"
 database_name = "itzmangalol-db"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# R2 bucket for community upload images (covers/pages). Create with:
+#   npx wrangler r2 bucket create itzmangalol-uploads
+# Then deploy. Pending files are served via Worker auth; approved are public via /uploads/*.
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "itzmangalol-uploads"

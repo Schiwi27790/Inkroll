@@ -3,9 +3,12 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT,
   name TEXT,
   picture TEXT,
+  public_id TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_users_public_id ON users(public_id);
 
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
@@ -77,3 +80,80 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE INDEX IF NOT EXISTS idx_comments_al_id ON comments(al_id);
 CREATE INDEX IF NOT EXISTS idx_comments_al_created ON comments(al_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_comments_chapter ON comments(al_id, chapter_id, created_at DESC);
+
+-- Community uploads: user-submitted series + chapters + pages (reviewed by admin).
+CREATE TABLE IF NOT EXISTS submissions (
+  id TEXT PRIMARY KEY,
+  sub TEXT NOT NULL,
+  user_name TEXT NOT NULL DEFAULT '',
+  user_picture TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  alt_titles TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'manga',
+  work_status TEXT NOT NULL DEFAULT 'ongoing',
+  genres TEXT NOT NULL DEFAULT '[]',
+  content_rating TEXT NOT NULL DEFAULT 'safe',
+  cover_key TEXT NOT NULL DEFAULT '',
+  rights_confirmed INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  admin_note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  reviewed_at INTEGER NOT NULL DEFAULT 0,
+  reviewed_by TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_submissions_sub ON submissions(sub);
+CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_submissions_created ON submissions(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS sub_chapters (
+  id TEXT PRIMARY KEY,
+  submission_id TEXT NOT NULL,
+  number TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sub_chapters_sub ON sub_chapters(submission_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS sub_pages (
+  id TEXT PRIMARY KEY,
+  submission_id TEXT NOT NULL,
+  chapter_id TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  r2_key TEXT NOT NULL,
+  content_type TEXT NOT NULL DEFAULT 'image/webp',
+  size INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE,
+  FOREIGN KEY (chapter_id) REFERENCES sub_chapters(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sub_pages_chapter ON sub_pages(chapter_id, idx ASC);
+
+-- Reports on published community series.
+CREATE TABLE IF NOT EXISTS sub_reports (
+  id TEXT PRIMARY KEY,
+  submission_id TEXT NOT NULL,
+  reporter_sub TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sub_reports_submission ON sub_reports(submission_id, created_at DESC);
+
+-- Rate limit buckets for community uploads/reports.
+CREATE TABLE IF NOT EXISTS sub_rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  window_start INTEGER NOT NULL
+);
+
+

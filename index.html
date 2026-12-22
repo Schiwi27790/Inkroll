@@ -625,6 +625,91 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   #authBtn{max-width:86px;padding:0 10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* My uploads */
+.up-wrap{max-width:980px;margin:0 auto;padding:6px 4px 40px}
+.up-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.up-head h2{margin:0;font:700 clamp(22px,4vw,30px)/1.1 var(--serif)}
+.up-head p{margin:6px 0 0;color:var(--mute);font-size:13px}
+.up-list{display:grid;gap:10px}
+.up-card{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
+.up-cover{width:64px;aspect-ratio:2/3;border-radius:10px;object-fit:cover;background:var(--paper2);flex:0 0 auto}
+.up-body{min-width:0;flex:1}
+.up-title{font:700 15px/1.25 var(--body);margin:0 0 4px;word-break:break-word}
+.up-meta{color:var(--mute);font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
+.up-note{margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--ink);font-size:12px;white-space:pre-wrap}
+.up-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font:700 11px/1 var(--ui);border:1px solid var(--line2)}
+.chip.pending{color:#b7791f;background:rgba(183,121,31,.1)}
+.chip.approved{color:#1f8f5f;background:rgba(31,143,95,.1)}
+.chip.rejected{color:#d45a4a;background:rgba(212,90,74,.1)}
+.chip.changes_requested{color:#6b7fd7;background:rgba(107,127,215,.12)}
+.up-form{display:grid;gap:14px;max-width:760px}
+.up-field{display:grid;gap:6px}
+.up-field label,.up-field .up-label{font:600 13px/1.2 var(--body)}
+.up-field input[type=text],.up-field input[type=number],.up-field textarea,.up-field select{width:100%;padding:12px 13px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);color:var(--ink);font:500 14px/1.4 var(--body)}
+.up-field textarea{min-height:120px;resize:vertical}
+.up-field small{color:var(--mute);font-size:12px}
+.up-check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink)}
+.up-check input{margin-top:3px}
+.up-row{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+@media(max-width:640px){.up-row{grid-template-columns:1fr}.up-cover{width:56px}}
+.up-chapter{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--paper);display:grid;gap:10px}
+.up-ch-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.up-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.up-page{border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--paper2);position:relative}
+.up-page img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:var(--paper2)}
+.up-page .up-page-bar{display:flex;gap:4px;padding:6px;justify-content:space-between}
+.up-page button{border:0;background:transparent;color:var(--ink);font:700 11px/1 var(--ui);padding:4px;cursor:pointer}
+.up-progress{height:6px;background:var(--paper3);border-radius:999px;overflow:hidden}
+.up-progress > i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.up-err{color:#d45a4a;font-size:12px;white-space:pre-wrap}
+.up-muted{color:var(--mute);font-size:13px}
+.up-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.comment-userlink{display:inline-flex;color:inherit;text-decoration:none}
+.comment-name-link{text-decoration:none}
+.comment-name-link:hover .comment-name,.comment-name-link:hover{text-decoration:underline}
+.pf-wrap{max-width:980px;margin:0 auto;padding:6px 4px 40px}
+.pf-hero{display:flex;gap:14px;align-items:center;margin:8px 0 16px}
+.pf-av{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--paper2);border:1px solid var(--line);flex:0 0 auto;display:grid;place-items:center;overflow:hidden}
+.pf-av img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-name{margin:0;font:800 clamp(22px,4vw,30px)/1.1 var(--serif);word-break:break-word}
+.pf-sub{color:var(--mute);font-size:13px;margin-top:4px}
+.pf-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.pf-tab{padding:9px 14px;border-radius:999px;border:1px solid var(--line2);background:var(--paper);color:var(--ink);font:700 12px/1 var(--ui);cursor:pointer}
+.pf-tab.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.pf-panel{min-height:120px}
+.pf-lock{padding:24px 16px;border:1px dashed var(--line2);border-radius:16px;color:var(--mute);text-align:center;background:var(--paper)}
+.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+@media(max-width:420px){.pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pf-hero{align-items:flex-start}.pf-av{width:60px;height:60px}}
+.pf-card{display:block;text-decoration:none;color:inherit;min-width:0}
+.pf-card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--paper2);display:block;border:1px solid var(--line)}
+.pf-card .t{margin-top:8px;font:600 13px/1.3 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pf-card .m{margin-top:3px;color:var(--mute);font-size:11px}
+.pf-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pf-stat{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);text-align:center}
+.pf-stat b{display:block;font:800 24px/1 var(--serif);color:var(--ink)}
+.pf-stat span{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.pf-priv{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
+.pf-priv h3{margin:0 0 6px;font:700 16px/1.2 var(--body)}
+.pf-priv p{margin:0 0 10px;color:var(--mute);font-size:12px}
+.pf-toggle{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pf-toggle label{font-size:14px;color:var(--ink)}
+.pf-skel{height:14px;border-radius:8px;background:var(--paper3);margin:8px 0}
+.adm-sub-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper2);display:grid;gap:8px}
+.adm-sub-top{display:flex;gap:10px;align-items:flex-start}
+.adm-sub-cover{width:52px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;background:var(--paper3);flex:0 0 auto}
+.adm-sub-name{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.adm-sub-meta{color:var(--mute);font-size:12px;margin-top:2px;line-height:1.45}
+.adm-sub-acts{display:flex;gap:6px;flex-wrap:wrap}
+.adm-sub-acts .btn{padding:6px 10px;font-size:11px;box-shadow:none}
+.subrev-meta{display:grid;gap:6px;font-size:13px;color:var(--ink);margin-bottom:12px}
+.subrev-meta b{color:var(--mute);font-weight:600}
+.subrev-cover{width:140px;max-width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--paper2);border:1px solid var(--line)}
+.subrev-chapter{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:var(--paper2)}
+.subrev-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:8px}
+.subrev-pages img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--paper3);border:1px solid var(--line)}
+.subrev-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.subrev-note{width:100%;min-height:90px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);font:500 14px/1.4 var(--body);margin-top:10px}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -668,7 +753,9 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 <div id="accountMenu" class="acct-menu" role="menu" aria-label="Account menu" hidden>
   <div class="acct-id"><span class="acct-av" id="acctAv"></span><span><b id="acctName"></b><small id="acctEmail"></small></span></div>
   <button id="setBtn" class="acct-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
-  <button id="menuAdmin" class="acct-item" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Admin</button>
+  <button id="menuUploads" class="acct-item" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M4 17v2h16v-2"/></svg>My uploads</button>
+  <button id="menuProfile" class="acct-item" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Profile</button>
+  <button id="menuAdmin" class="acct-item" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Admin<span id="adminDot" style="display:none;width:8px;height:8px;border-radius:50%;background:#e05a4f;margin-left:auto;flex:0 0 auto"></span></button>
   <a id="bmcBtn" class="acct-item" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>Buy me a coffee</a>
   <button id="menuSignOut" class="acct-item danger" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sign out</button>
 </div>
@@ -821,6 +908,11 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
         <button class="btn save" id="admRefresh" type="button">Refresh</button>
       </div>
       <div id="adminReqList" class="admreqs"></div>
+      <div class="set-row" style="margin-top:14px">
+        <div><strong>Submissions</strong><small>Community uploads awaiting review. Approve, request changes, or reject.</small></div>
+        <div class="up-inline"><span id="admSubPending" class="chip pending" style="display:none">0 pending</span><select id="admSubStatus" class="btn ghost" style="padding:8px 10px"><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="changes_requested">Changes requested</option></select><button class="btn save" id="admSubRefresh" type="button">Refresh</button></div>
+      </div>
+      <div id="adminSubList" class="admreqs"></div>
     </section>
     <section class="set-section">
       <h4>Support</h4>
@@ -835,6 +927,13 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
     <button id="infoClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
   </div>
   <div id="infoBody" class="info-body"></div>
+</dialog>
+<dialog id="subReviewModal" class="panel info-panel" closedby="any" aria-labelledby="subReviewTitle">
+  <div class="set-head">
+    <h3 id="subReviewTitle">Submission review</h3>
+    <button id="subReviewClose" class="sqbtn" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  </div>
+  <div id="subReviewBody" class="info-body"></div>
 </dialog>
 <main id="app"></main>
 <dialog id="requestModal" class="panel req-panel" closedby="any" aria-labelledby="reqTitle">
@@ -984,7 +1083,7 @@ const storeKeyFor=user=>(user&&user.sub)?`library:${safeText(user.sub,128)}`:`li
 const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.sub,128):"guest");
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
-function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[]};}
+function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
 function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
@@ -1032,15 +1131,17 @@ function normalizeSettings(raw){
   if(typeof raw.origin==="string"&&/^(|JP|KR|CN)$/.test(raw.origin))base.origin=raw.origin;
   base.homeSections=normalizeHomeSections(raw.homeSections);
   base.hiddenSections=normalizeHiddenSections(raw.hiddenSections);
+  base.profilePrivacy=normalizeProfilePrivacy(raw.profilePrivacy);
   return base;
 }
 function applySettingsToState(raw){
   const s=normalizeSettings(raw);
   st.ratings=s.ratings;st.adultConfirmed=s.adultConfirmed;st.theme=s.theme;st.mode=s.mode;st.fit=s.fit;
   st.saver=s.saver;st.autoCheck=s.autoCheck;st.origin=s.origin;st.homeSections=s.homeSections;st.hiddenSections=s.hiddenSections;
+  st.profilePrivacy=normalizeProfilePrivacy(s.profilePrivacy);
 }
 function settingsSnapshot(){
-  return {ratings:normalizeRatings(st.ratings),adultConfirmed:st.adultConfirmed===true,theme:themePref(),mode:st.mode==="paged"?"paged":"scroll",fit:!!st.fit,saver:!!st.saver,autoCheck:st.autoCheck!==false,origin:st.origin||"",homeSections:normalizeHomeSections(st.homeSections),hiddenSections:normalizeHiddenSections(st.hiddenSections)};
+  return {ratings:normalizeRatings(st.ratings),adultConfirmed:st.adultConfirmed===true,theme:themePref(),mode:st.mode==="paged"?"paged":"scroll",fit:!!st.fit,saver:!!st.saver,autoCheck:st.autoCheck!==false,origin:st.origin||"",homeSections:normalizeHomeSections(st.homeSections),hiddenSections:normalizeHiddenSections(st.hiddenSections),profilePrivacy:normalizeProfilePrivacy(st.profilePrivacy)};
 }
 function normalizeState(raw){
   const base=defaultState();
@@ -1057,6 +1158,7 @@ function normalizeState(raw){
     if(raw.upd&&typeof raw.upd==="object")base.upd=raw.upd;
     if(raw.lastSeen&&typeof raw.lastSeen==="object")base.lastSeen=raw.lastSeen;
     if(raw.dismissed&&typeof raw.dismissed==="object")base.dismissed=raw.dismissed;
+    if(Array.isArray(raw.announced)){base.announced=raw.announced.map(x=>safeText(x,120)).filter(Boolean).slice(-300);base._announcedHydrated=true;}
     if(typeof raw.chk==="string")base.chk=raw.chk.slice(0,40);
     if(Number.isFinite(raw.chkAt))base.chkAt=raw.chkAt;
     if(typeof raw.nickname==="string")base.nickname=raw.nickname.slice(0,40);
@@ -1181,7 +1283,10 @@ const save=()=>{
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const safeId=v=>/^[A-Za-z0-9-]{1,80}$/.test(String(v??""))?String(v):"";
+const safeId=v=>/^[A-Za-z0-9:._-]{1,100}$/.test(String(v??""))?String(v):"";
+const isCommunityId=v=>/^community:[A-Za-z0-9_-]{10,80}$/.test(String(v??""));
+const communitySubId=v=>{const m=String(v??"").match(/^community:([A-Za-z0-9_-]{10,80})$/); return m?m[1]:"";};
+const asSeriesId=v=>{const s=String(v??""); if(isCommunityId(s)) return s; return safeAl(s)||safeId(s)||"";};
 const safeAl=v=>/^\d{1,12}$/.test(String(v??""))?String(v):"";
 const safeNum=v=>{const n=parseInt(v,10);return Number.isFinite(n)&&n>=0?n:0};
 const safeText=(v,max=300)=>String(v??"").slice(0,max);
@@ -1195,10 +1300,12 @@ function safeExternal(url){
   }catch(e){return ""}
 }
 let toastTm=null;
-function toast(msg){
+function toast(msg,opts){
   const el=$("#toast");if(!el)return;
   el.textContent=safeText(msg,140);el.classList.add("show");
-  clearTimeout(toastTm);toastTm=setTimeout(()=>el.classList.remove("show"),2200);
+  el.onclick = (opts && typeof opts.onClick==="function") ? ()=>{try{opts.onClick()}catch(e){};el.classList.remove("show");} : null;
+  el.style.pointerEvents = (opts && opts.onClick) ? "auto" : "none";
+  clearTimeout(toastTm);toastTm=setTimeout(()=>el.classList.remove("show"),3000);
 }
 async function copyText(txt){
   try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt);return true}}catch(e){}
@@ -1304,7 +1411,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
   </article>`;
 }
 function savedCard(id,x,kind,resume=false){
-  const sid=safeAl(id)||safeId(id);if(!sid||!x||typeof x!=="object")return"";
+  const sid=asSeriesId(id);if(!sid||!x||typeof x!=="object")return"";
   const t=safeText(x.t,160)||"Untitled";const cover=x.cover||"";
   const ch=safeText(x.ch??"",20).trim();
   const isHist=kind==="hist";
@@ -1313,7 +1420,7 @@ function savedCard(id,x,kind,resume=false){
   const left=isHist?"Reading":(ch?status:"");
   const right=isHist?agoMs(x.at):"";
   const cid=safeId(x.cid);
-  const href=(isHist&&resume&&cid)?`#/r/${sid}/${cid}`:`#/m/${sid}`;
+  const href=(isHist&&resume&&cid)?`#/r/${encodeURIComponent(sid)}/${encodeURIComponent(cid)}`:`#/m/${encodeURIComponent(sid)}`;
   return posterCard({href,id:sid,t,cover,badge,ch,left,right});
 }
 function railHTML(kind,ids){
@@ -2001,6 +2108,8 @@ function pickUnreadCh(list,f,h,ls,dismissed){
   }
   return picked||extPick;
 }
+function updAnnounceId(a,u){const id=safeAl(a)||safeId(a)||String(a||"");const cid=safeId(u&&u.cid);return (id&&cid)?(id+":"+cid):"";}
+function currentFeedIds(){return updList().map(({id,u})=>updAnnounceId(id,u)).filter(Boolean)}
 function applyServerUpdates(updates,meta){
   st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
   const seen=new Set(),keep=new Set((meta&&Array.isArray(meta.failedIds)?meta.failedIds:[]).map(String));
@@ -2025,6 +2134,29 @@ function applyServerUpdates(updates,meta){
   }
   for(const a of Object.keys(st.upd))if(!st.fav[a]||!seen.has(a))delete st.upd[a];
   return {picked,matched};
+}
+function announceUpdToast(meta){
+  // Only toast for genuinely new, not-yet-announced feed items. Never on failed/cache-hit/no-change.
+  if(!meta||!meta.ok)return 0;
+  if(meta.failedIds&&meta.failedIds.length&&meta.picked===0)return 0;
+  if(meta.source==="cache")return 0;
+  const ids=currentFeedIds();
+  const announced=new Set(capAnnounced(st.announced));
+  const isFirstSeed=!st._announcedHydrated && !announced.size && !safeNum(st.chkAt);
+  if(isFirstSeed){
+    // First load on this device/account: seed silently, no toast.
+    st.announced=capAnnounced([...(st.announced||[]),...ids]);
+    st._announcedHydrated=true;
+    save();
+    return 0;
+  }
+  st._announcedHydrated=true;
+  const fresh=ids.filter(id=>!announced.has(id));
+  if(!fresh.length)return 0;
+  st.announced=capAnnounced([...(st.announced||[]),...fresh]);
+  save();
+  toast(`${fresh.length} new chapter${fresh.length===1?"":"s"} found`, {onClick:()=>{const el=document.getElementById("sec-upd")||document.getElementById("upd"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"});}});
+  return fresh.length;
 }
 async function resolveUpdateItems(favEntries){
   const items=[],missing=[];
@@ -2174,7 +2306,7 @@ async function checkUpdates(force){
         if(j&&j.ok){
           const res=applyServerUpdates(j.updates||{},{cached:!!j.cached,failedIds:j.failedIds||[]});
           if(j.failed>0&&res.matched===0&&res.picked===0)throw new Error("Couldn't reach the chapter sources.");
-          updInfo={checked:safeNum(j.checked)||favKeys.length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server"};
+          updInfo={checked:safeNum(j.checked)||favKeys.length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server",failedIds:Array.isArray(j.failedIds)?j.failedIds:[]};
           st.chkAt=Date.now();save();ok=true;
         }
       }catch(e){console.warn("Server update check failed, falling back to browser",e);err=e}
@@ -2195,8 +2327,22 @@ async function checkUpdates(force){
   }
   chkBusy=false;chkDone=0;chkTotal=0;updRow();
   if(ok){
-    if(updInfo.picked)toast(`${updInfo.picked} new chapter${updInfo.picked===1?"":"s"} found`);
-    else if(force)toast("No new chapters found");
+    // Toast only truly-new chapter IDs (not announced before). Seed silently on first device/login/migration.
+    const hadAnnounced = Array.isArray(st.announced) && st.announced.length>0;
+    if(!st._announcedHydrated && !hadAnnounced){
+      // first load / new device / migration: seed current feed silently
+      st.announced = capAnnounced(currentFeedIds());
+      st._announcedHydrated = true;
+      save();
+    } else {
+      st._announcedHydrated = true;
+      const meta = {ok:true, failedIds: updInfo.failedIds||[], picked: updInfo.picked||0, source: updInfo.source||""};
+      if(!window.__updToastThisLoad){
+        const n = announceUpdToast(meta);
+        if(n>0) window.__updToastThisLoad = true;
+      }
+      // no toast on zero new / failed / cache-hit / unchanged (spec).
+    }
   }
 }
 function autoUpdates(){
@@ -2275,7 +2421,8 @@ async function home(reset=true){
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
     if(!browse.q){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
-    if(browse.q)czSearchSection(browse.q);
+    if(!browse.q) communitySearchSection("");
+    if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); }
   }catch(e){fail(e)}
 }
 async function czSearchSection(q){
@@ -2295,6 +2442,28 @@ async function czSearchSection(q){
     const g=sec.querySelector("#czgrid");if(g)g.innerHTML=cards.join("");
   }catch(e){}
 }
+async function communitySearchSection(q){
+  const query=safeText(String(q||"").trim(),120);
+  const sec=document.createElement("section");
+  sec.className="section";sec.id="commsec";sec.hidden=true;
+  sec.innerHTML=`<div class="sechead"><div><h2 class="sec-title">Community uploads</h2><p class="sec-sub">Series shared by the community (reviewed by admin)</p></div></div><div class="grid" id="commgrid"></div>`;
+  const exp=app.querySelector("[data-explore]");
+  const cz=document.getElementById("czsec");
+  const anchor = cz && cz.parentNode ? cz : (exp||null);
+  if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor.nextSibling); else app.appendChild(sec);
+  try{
+    const url = SYNC_API+"/submissions/public?ratings="+encodeURIComponent(ratingParam())+(query?"&q="+encodeURIComponent(query):"");
+    const r=await fetch(url,{credentials:"omit",cache:"no-store"});
+    const j=await r.json().catch(()=>null);
+    if(!sec.isConnected) return;
+    if(query && browse.q!==query) return;
+    const items=(j&&Array.isArray(j.submissions))?j.submissions:[];
+    const cards=items.map(communityCard).filter(Boolean);
+    if(!cards.length) return;
+    sec.hidden=false;
+    const g=sec.querySelector("#commgrid"); if(g) g.innerHTML=cards.join("");
+  }catch(e){}
+}
 
 // ---- Saved / history ----
 let sf="",sSort="recent";
@@ -2311,7 +2480,7 @@ function exportLibrary(){
 }
 function shelf(kind){
   const isFav=kind==="fav",o=(isFav?st.fav:st.hist)||{};
-  let ids=Object.keys(o).map(id=>safeAl(id)||safeId(id)).filter((id,i,a)=>id&&a.indexOf(id)===i);
+  let ids=Object.keys(o).map(id=>asSeriesId(id)).filter((id,i,a)=>id&&a.indexOf(id)===i);
   if(!isFav)ids=ids.filter(id=>o[id]&&typeof o[id]==="object").sort((a,b)=>safeInt(o[b].at)-safeInt(o[a].at));
   else{
     ids=ids.filter(id=>o[id]&&typeof o[id]==="object");
@@ -2483,6 +2652,38 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
   if(czFeed.length)return "cz";
   if(mdFeed.length)return "md";
   return "";
+}
+function normalizeCommunityId(id){
+  const s=String(id||"");
+  if(isCommunityId(s)) return s;
+  const bare=communitySubId("community:"+s);
+  return bare?("community:"+bare):"";
+}
+async function fetchCommunityPublic(id,ratings){
+  const sid=communitySubId(id); if(!sid) throw new Error("Not found");
+  const r=await fetch(SYNC_API+"/submissions/"+encodeURIComponent(sid)+"?ratings="+encodeURIComponent((ratings||ratingParam())),{credentials:"omit",cache:"no-store"});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||"Not found");
+  return j;
+}
+async function fetchCommunityChapterPages(id, chapterNum, ratings){
+  const sid=communitySubId(id); if(!sid) throw new Error("Not found");
+  const r=await fetch(SYNC_API+"/submissions/"+encodeURIComponent(sid)+"/chapters/"+encodeURIComponent(String(chapterNum))+"/pages?ratings="+encodeURIComponent((ratings||ratingParam())),{credentials:"omit",cache:"no-store"});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||"Chapter not found");
+  return j;
+}
+function communityCoverUrl(sub){
+  const u=safeText(sub&&sub.coverUrl,500); if(!u) return "";
+  return u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u);
+}
+function communityCard(sub){
+  const sid=communitySubId("community:"+(sub&&sub.id||"")) || safeText(sub&&sub.id,80);
+  const id="community:"+sid;
+  const t=safeText(sub&&sub.title,160)||"Untitled";
+  const cover=communityCoverUrl(sub);
+  const chCount=Number(sub&&sub.chapterCount||0);
+  return posterCard({href:"#/m/"+encodeURIComponent(id),id,t,cover,badge:"Community",left:safeText(sub&&sub.type||"Manga",20),right:chCount?(chCount+" ch"):""});
 }
 async function series(id){
   id=safeAl(id);if(!id){location.hash="#/";return}
@@ -2681,6 +2882,67 @@ async function series(id){
 }
 
 // ---- Comizy-only series (not on AniList / MangaDex) ----
+async function communitySeries(id){
+  const sid=communitySubId(id); if(!sid){location.hash="#/";return}
+  view="series";loading();window.scrollTo(0,0);
+  try{
+    const j=await fetchCommunityPublic(id, ratingParam());
+    const sub=j.submission||{}; const chapters=Array.isArray(j.chapters)?j.chapters:[];
+    const title=safeText(sub.title,160)||"Untitled"; const cover=communityCoverUrl(sub);
+    const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null; const fv=!!st.fav[id];
+    const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
+    const readCh=new Set((h&&Array.isArray(h.doneCh)?h.doneCh:[]).filter(x=>typeof x==="string"));
+    const isRead=c=>read.has(String(c.id))||(readCh.size>0&&!!chKey(c.number)&&readCh.has(chKey(c.number)));
+    const desc=safeText(sub.description||"",900)||"No description.";
+    const first=chapters[0], hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"", cont=(h&&(chapters.find(c=>String(c.id)===String(h.cid))||(hKey?chapters.find(c=>chKey(c.number)===hKey):null)))||first;
+    const metaLine=[safeText(sub.type,20),safeText(sub.workStatus,20),safeText(sub.contentRating,20)].filter(Boolean).map(esc).join(" · ");
+    const tagsHtml=(Array.isArray(sub.genres)?sub.genres:[]).map(g=>`<span>${esc(safeText(g,40))}</span>`).join("");
+    const chsHtml=chapters.length?`<div class="chs">${[...chapters].reverse().map(c=>{const rd=isRead(c);return `<button class="ch${rd?" read":""}" type="button" data-comm-ch="${esc(String(c.number))}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(safeText(c.number,20))}</span>${c.title?`<span class="cht">${esc(safeText(c.title,80))}</span>`:""}<em>${Number(c.pageCount||0)?(Number(c.pageCount||0)+" pages"):""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No chapters yet</h3><p>This community series has no published chapters yet.</p></div>`;
+    const statsHtml=`<div class="hero-stats"><div><b>${chapters.length}</b><span>Chapters</span></div><div><b>Community</b><span>Source</span></div></div>`;
+    document.title=safeText(title,80)+" – ItzMangaLoL";
+    app.innerHTML=`<div class="series">
+      <button class="rdback" id="bk" type="button" aria-label="Go back" title="Go back">${IC.arrowL}</button>
+      <div class="hero">
+        ${cover?`<img class="hero-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}
+        <div class="hero-in">
+          <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cover?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cover)}">`:""}</div>
+          <div class="hero-info"><h1>${esc(safeText(title,160))} <span class="srcbadge" style="vertical-align:middle">Community</span></h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${tagsHtml?`<div class="chips">${tagsHtml}</div>`:""}</div>
+          <p class="hero-desc">${esc(desc)}</p>
+          ${statsHtml}
+          <div class="hero-actions">
+            ${cont?`<button class="btn primary" id="go" type="button">${IC.play}${h?"Continue Ch. "+esc(safeText(cont.number,20)):"Start reading"}</button>`:""}
+            <button class="btn save${fv?" on":""}" id="sv" type="button" aria-pressed="${fv}">${fv?IC.bookmarkFill:IC.bookmark}${fv?"Saved":"Save"}</button>
+            <button class="btn ghost" id="reportCom" type="button" title="Report">Report</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-block" id="commChapters">
+        <div class="block-head"><h2>Chapters</h2><span class="sub">${chapters.length?`${chapters.length} chapters`:"No chapters yet"}</span></div>
+        ${chsHtml}
+      </div>
+      <div class="comments-block" id="commentsBlock">
+        <div class="block-head"><h2>Comments</h2></div>
+        <div id="commentsWrap" class="comments"><p class="muted">Loading comments…</p></div>
+      </div>
+    </div>`;
+    $("#bk").onclick=()=>{if(history.length>1)history.back();else location.hash="#/"};
+    const go=$("#go"); if(go&&cont) go.onclick=()=>location.hash="#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(String(cont.number));
+    app.querySelectorAll("[data-comm-ch]").forEach(btn=>btn.onclick=()=>location.hash="#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(btn.getAttribute("data-comm-ch")));
+    const sv=$("#sv"); if(sv) sv.onclick=()=>{
+      if(st.fav[id]){delete st.fav[id]; if(st.upd)delete st.upd[id];}
+      else { st.fav[id]={t:title,cover,kind:"community",communityId:sid,status:safeText(sub.workStatus,30)||"Community",since:new Date().toISOString()}; st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle"; }
+      save(); const on=!!st.fav[id]; sv.className="btn save"+(on?" on":""); sv.setAttribute("aria-pressed",String(on)); sv.innerHTML=(on?IC.bookmarkFill:IC.bookmark)+(on?"Saved":"Save"); toast(on?"Saved to your library":"Removed from your library");
+    };
+    const rp=$("#reportCom"); if(rp) rp.onclick=async()=>{
+      const reason=prompt("Report this series. What's wrong?"); if(!reason||!reason.trim()) return;
+      try{ const r=await fetch(SYNC_API+"/submissions/"+encodeURIComponent(sid)+"/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.trim().slice(0,500)}),credentials:"omit"});
+        const j=await r.json().catch(()=>null); if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||"Report failed"); toast("Report sent. Thanks."); }
+      catch(e){ toast(e.message||"Couldn't send report."); }
+    };
+    initComments(id,"");
+  }catch(e){ console.error(e); fail(e); }
+}
+
 async function czSeries(slug){
   const sl=safeText(String(slug||"").replace(/^\/+|\/+$/g,""),120);
   if(!CZ_SLUGOK(sl)){location.hash="#/";return}
@@ -2782,6 +3044,50 @@ function applyRestore(){
   const max=pg.scrollHeight-pg.clientHeight;
   if(max>0){pg.scrollTop=Math.round(restoreP*max);setProg(restoreP)}
 }
+async function communityReader(id,cid){
+  const sid=communitySubId(id); cid=safeId(cid); if(!sid||!cid){location.hash="#/";return}
+  openReader(); restoreP=0;userTouched=false;setProg(0);
+  const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
+  $("#rt").textContent="";$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
+  try{
+    const j=await fetchCommunityChapterPages(id, cid, ratingParam());
+    const subId=communitySubId(id);
+    // fetch series detail for title + chapter list
+    const dj=await fetchCommunityPublic(id, ratingParam());
+    const sub=dj.submission||{}; const chapters=Array.isArray(dj.chapters)?dj.chapters:[];
+    const pages=(Array.isArray(j.pages)?j.pages:[]).map(p=>{const u=safeText(p.url,500); return u?(u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u)):"";}).filter(Boolean);
+    if(!pages.length) throw new Error("No pages");
+    const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
+    const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
+    rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx};
+    $("#rt").textContent=`${safeText(sub.title,120)} – Ch ${curNum||"?"}`;
+    const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
+    $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+      <div class="chapter-comments" id="chapterComments">
+        <h3 class="section-title">Chapter Comments</h3>
+        <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
+        ${gUser
+          ? `<div class="comment-composer"><textarea id="chapterCommentBody" placeholder="Write a comment…" maxlength="${MAX_COMMENT_BODY}"></textarea><button class="btn primary" id="chapterCommentPost" type="button">Post</button></div>`
+          : `<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="chapterCommentAuth" type="button">Login / Register</button></div>`}
+      </div>`;
+    const prevH=(canUseLibrary()&&st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null;
+    restoreP=(prevH&&String(prevH.cid)===String(curNum)&&Number.isFinite(prevH.p)&&prevH.p>0.01&&prevH.p<0.99)?prevH.p:0;
+    userTouched=false;pSaveAt=0; $("#pg").scrollTop=0;idx=0;modeUI();$("#pg").focus();poke();
+    initChapterComments(id,String(curNum));
+    if(canUseLibrary()){
+      const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:{};
+      const done=Array.isArray(h.done)?h.done.filter(x=>typeof x==="string"):[];
+      const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
+      const key=curNum&&curNum!=="?"?chKey(curNum):"";
+      Object.assign(h,{t:safeText(sub.title,120),cover:communityCoverUrl(sub),ch:curNum||safeText(h.ch||"?",20),cid:String(curNum),at:Date.now(),p:restoreP,kind:"community",communityId:subId,done:[...new Set([...done,String(curNum)])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
+      st.hist[id]=h; st.lastSeen=st.lastSeen||{};st.lastSeen[id]={cid:String(curNum),ch:curNum,at:Date.now()}; save();
+    }
+    showP();requestAnimationFrame(applyRestore);
+    const realIdx=rdr.idx; const hasPrev=realIdx>0; const hasNext=realIdx>=0 && realIdx < chapters.length-1;
+    $("#pv").disabled=!hasPrev; $("#nx").disabled=!hasNext;
+  }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter.</div>'}
+}
+
 async function reader(mid,cid){
   mid=safeAl(mid);cid=safeId(cid);if(!mid||!cid){location.hash="#/";return}
   openReader();
@@ -2971,7 +3277,7 @@ function showP(){
 function chap(d){
   if(!rdr)return;
   const n=rdr.idx>=0?rdr.feed[rdr.idx+d]:(d>0?rdr.feed[rdr.ins+d-1]:rdr.feed[rdr.ins+d]);
-  if(n)location.hash="#/r/"+rdr.mid+"/"+n.id;
+  if(n)location.hash="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(n.id));
 }
 function step(d){
   if(!rdr)return;
@@ -2985,8 +3291,8 @@ function step(d){
   }
 }
 $("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
-$("#vr").onclick=()=>{if(!rdr||rdr.versions.length<2)return;const nv=rdr.versions[(rdr.vIdx+1)%rdr.versions.length];if(nv&&safeId(nv.id))location.hash="#/r/"+rdr.mid+"/"+nv.id};
-$("#x").onclick=()=>{if(rdr&&rdr.mid)location.hash="#/m/"+rdr.mid;else location.hash="#/"};
+$("#vr").onclick=()=>{if(!rdr||rdr.versions.length<2)return;const nv=rdr.versions[(rdr.vIdx+1)%rdr.versions.length];if(nv&&safeId(nv.id))location.hash="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(nv.id))};
+$("#x").onclick=()=>{if(rdr&&rdr.mid)location.hash="#/m/"+encodeURIComponent(String(rdr.mid));else location.hash="#/"};
 $("#md").onclick=()=>{st.mode=st.mode==="paged"?"scroll":"paged";save();idx=0;restoreP=0;modeUI()};
 $("#wd").onclick=()=>{st.fit=!st.fit;save();modeUI()};
 $("#pg").onclick=e=>{const x=e.clientX/innerWidth;if(st.mode==="paged"&&(x<.33||x>.67)){step(x>.5?1:-1);return}rdEl.classList.contains("hid")?poke():hideBar()};
@@ -3037,6 +3343,7 @@ function closeAccountMenu(){
 function openAccountMenu(){
   const m=$("#accountMenu");if(!m||!gUser)return;
   const adminItem=$("#menuAdmin");if(adminItem)adminItem.hidden=!isAdminUser();
+  if(isAdminUser()) refreshAdminPendingDot();
   const av=$("#acctAv"),nm=$("#acctName"),em=$("#acctEmail");
   if(av){av.innerHTML="";if(gUser.picture){const img=document.createElement("img");img.alt="";img.referrerPolicy="no-referrer";img.src=safeImg(gUser.picture,"");av.appendChild(img)}else{av.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase()}}
   if(nm)nm.textContent=safeText((st.nickname||"").trim()||gUser.name||"Google user",80);
@@ -3064,6 +3371,7 @@ function route(){
   closeAccountMenu();
   if(p[1]==="r"){
     const raw=p[2]||"",cid=safeId(p[3]),mid=safeAl(raw);
+    if(isCommunityId(raw)&&cid){header.classList.remove("searching");view="reader";communityReader(raw,cid);return}
     if(mid&&cid){header.classList.remove("searching");view="reader";reader(mid,cid);return}
     if(cid&&CZ_SLUGOK(raw)){header.classList.remove("searching");view="reader";czReader(raw,cid);return}
     location.hash="#/";return;
@@ -3071,6 +3379,7 @@ function route(){
   closeReader();rdr=null;
   if(p[1]==="m"){
     const raw=p[2]||"",mid=safeAl(raw);
+    if(isCommunityId(raw)){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";communitySeries(raw);return}
     if(mid){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";series(mid);return}
     if(CZ_SLUGOK(raw)){header.classList.remove("searching");view="series";document.title="ItzMangaLoL – Read manga & manhwa";czSeries(raw);return}
     location.hash="#/";return;
@@ -3083,6 +3392,9 @@ function route(){
   }
   if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – ItzMangaLoL";window.scrollTo(0,0);shelf("fav");return}
   if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – ItzMangaLoL";window.scrollTo(0,0);shelf("hist");return}
+  if(p[1]==="my-uploads"){header.classList.remove("searching");view="uploads";setNav("");document.title="My uploads – ItzMangaLoL";window.scrollTo(0,0);myUploadsPage();return}
+  if(p[1]==="upload"){header.classList.remove("searching");view="upload";setNav("");document.title="New series – ItzMangaLoL";window.scrollTo(0,0);uploadFormPage(safeId(p[2]||""));return}
+  if(p[1]==="user"){header.classList.remove("searching");view="user";setNav("");document.title="Profile – ItzMangaLoL";window.scrollTo(0,0);userProfilePage(safeText(p[2]||"",80));return}
   view="home";setNav("L");document.title=homeTitle;
   if($("#q").value.trim())header.classList.add("searching");else header.classList.remove("searching");
   window.scrollTo(0,0);home();
@@ -3125,7 +3437,7 @@ const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
   renderSettings();
-  if(isAdminUser()){loadAdminRequests();loadAdminStats(true);}
+  if(isAdminUser()){loadAdminRequests();loadAdminStats(true);loadAdminSubmissions();refreshAdminPendingDot();}
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
@@ -3383,9 +3695,9 @@ app.addEventListener("click",e=>{
   const b=e.target.closest?e.target.closest("[data-fav]"):null;if(!b||!app.contains(b))return;
   e.preventDefault();
   if(!canUseLibrary()){openAuth();return}
-  const id=safeAl(b.dataset.fav)||safeId(b.dataset.fav);if(!id)return;
+  const id=asSeriesId(b.dataset.fav);if(!id)return;
   if(st.fav[id]){delete st.fav[id];if(st.upd)delete st.upd[id]}
-  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"",""),since:new Date().toISOString()};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle"}
+  else{const m=cardMeta[id]||{};st.fav[id]={t:safeText(m.t||"Untitled",160),cover:safeImg(m.cover||"",""),since:new Date().toISOString(),...(isCommunityId(id)?{kind:"community",communityId:communitySubId(id),status:"Community"}:{})};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle"}
   save();
   toast(st.fav[id]?"Saved to your library":"Removed from your library");
   const on=!!st.fav[id],lab=on?"Remove from saved":"Save series";
@@ -3521,6 +3833,471 @@ async function sendRequest(){
 }
 const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
 
+// ---- Community uploads (Phase 2) ----
+function upStatusLabel(s){return ({pending:"Pending",approved:"Approved",rejected:"Rejected",changes_requested:"Changes requested"})[s]||"Pending"}
+function upEscChip(s){const k=safeText(s,30)||"pending";return `<span class="chip ${esc(k)}">${esc(upStatusLabel(k))}</span>`}
+async function upApi(path,opts={}){
+  if(!syncEnabled()){openAuth();throw new Error("Sign in to use uploads")}
+  return await syncRequest(path,opts);
+}
+const _upBlobUrls=new Set();
+function upTrackBlobUrl(u){ if(u && String(u).startsWith("blob:")) _upBlobUrls.add(u); return u; }
+function upRevokeBlobs(){ for(const u of _upBlobUrls){ try{URL.revokeObjectURL(u)}catch(e){} } _upBlobUrls.clear(); }
+async function upFetchBlobUrl(url){
+  // Pending previews: fetch with Authorization header, return blob URL (no token in URL).
+  if(!url) return "";
+  const abs = url.startsWith("http") ? url : (SYNC_API + (url.startsWith("/")?"":"/") + url);
+  const r = await fetch(abs,{headers:{"Authorization":"Bearer "+syncToken},credentials:"omit",cache:"no-store"});
+  if(!r.ok) throw new Error("Couldn't load image");
+  const b = await r.blob();
+  return upTrackBlobUrl(URL.createObjectURL(b));
+}
+function upSetText(el,txt){el.textContent = txt == null ? "" : String(txt)}
+function upClear(el){while(el.firstChild)el.removeChild(el.firstChild)}
+
+let myProfilePublicId="";
+async function fetchMyProfilePrivacy(){
+  const j=await upApi("/users/me/profile-privacy",{method:"GET"});
+  myProfilePublicId=safeText(j.publicId||"",80);
+  return normalizeProfilePrivacy(j.profilePrivacy||{});
+}
+function normalizeProfilePrivacy(src){
+  const p=src&&typeof src==="object"?src:{};
+  return {showProfile:p.showProfile===true,showHistory:p.showHistory===true,showLibrary:p.showLibrary===true,showStats:p.showStats===true};
+}
+function profileLink(publicId){ return "#/user/"+encodeURIComponent(String(publicId||"")); }
+
+async function userProfilePage(publicId, opts={}){
+  upRevokeBlobs();
+  const $c=$("#content"); if(!$c) return;
+  const pid=safeText(publicId,80);
+  $c.innerHTML=`<div class="pf-wrap"><div class="pf-skel" style="width:40%;height:24px"></div><div class="pf-skel" style="width:70%"></div><div class="pf-skel" style="width:55%"></div></div>`;
+  try{
+    const j=await syncRequestPublic("/users/"+encodeURIComponent(pid)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+    renderUserProfile(j.profile||{}, !!opts.preview);
+  }catch(e){
+    $c.innerHTML=""; const wrap=document.createElement("div"); wrap.className="pf-wrap";
+    const p=document.createElement("p"); p.className="up-err"; p.textContent=(e&&e.message)||"Couldn't load profile.";
+    const b=document.createElement("button"); b.className="btn ghost"; b.type="button"; b.textContent="Retry"; b.onclick=()=>userProfilePage(pid,opts);
+    wrap.append(p,b); $c.appendChild(wrap);
+  }
+}
+
+function renderUserProfile(profile, previewAsOther){
+  const $c=$("#content"); if(!$c) return;
+  const wrap=document.createElement("div"); wrap.className="pf-wrap";
+  const hero=document.createElement("div"); hero.className="pf-hero";
+  const av=document.createElement("div"); av.className="pf-av";
+  if(profile.avatar){ const img=document.createElement("img"); img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(profile.avatar,""); av.appendChild(img); }
+  else { av.textContent=(safeText(profile.displayName||"U",1)||"U").toUpperCase(); }
+  const meta=document.createElement("div");
+  const name=document.createElement("h2"); name.className="pf-name"; name.textContent=safeText(profile.displayName||"User",120);
+  const sub=document.createElement("div"); sub.className="pf-sub"; sub.textContent = profile.memberSince ? ("Member since "+new Date(profile.memberSince).toLocaleDateString()) : "Member";
+  meta.append(name,sub); hero.append(av,meta); wrap.appendChild(hero);
+
+  const isOwner = !!profile.isOwner && !previewAsOther;
+  const priv = normalizeProfilePrivacy(profile.privacy);
+
+  if(profile.private && !isOwner){
+    const box=document.createElement("div"); box.className="pf-lock"; box.textContent="This profile is private.";
+    wrap.appendChild(box); $c.innerHTML=""; $c.appendChild(wrap); return;
+  }
+
+  const tabs=document.createElement("div"); tabs.className="pf-tabs";
+  const panel=document.createElement("div"); panel.className="pf-panel";
+  const tabDefs=[
+    {k:"history",label:"Reading",on:!!profile.history, locked:!profile.history && !isOwner},
+    {k:"library",label:"Library",on:!!profile.library, locked:!profile.library && !isOwner},
+    {k:"stats",label:"Stats",on:!!profile.stats, locked:!profile.stats && !isOwner},
+  ];
+  let active = (profile.history?"history":(profile.library?"library":"stats"));
+
+  function renderPanel(){
+    upClear(panel);
+    if(active==="stats"){
+      if(!profile.stats){ const box=document.createElement("div"); box.className="pf-lock"; box.textContent="This user keeps this private."; panel.appendChild(box); return; }
+      const grid=document.createElement("div"); grid.className="pf-stats";
+      [["Chapters read", profile.stats.chaptersRead||0],["Series followed", profile.stats.seriesFollowed||0],["Series read", profile.stats.seriesRead||0]].forEach(([label,val])=>{
+        const card=document.createElement("div"); card.className="pf-stat"; const b=document.createElement("b"); b.textContent=String(val); const s=document.createElement("span"); s.textContent=label; card.append(b,s); grid.appendChild(card);
+      });
+      panel.appendChild(grid); return;
+    }
+    const items = active==="history" ? ((profile.history&&profile.history.items)||[]) : (profile.library||[]);
+    const locked = active==="history" ? !profile.history : !profile.library;
+    if(locked){ const box=document.createElement("div"); box.className="pf-lock"; box.textContent="This user keeps this private."; panel.appendChild(box); return; }
+    if(!items.length){ const box=document.createElement("div"); box.className="pf-lock"; box.textContent="Nothing to show yet."; panel.appendChild(box); return; }
+    const grid=document.createElement("div"); grid.className="pf-grid";
+    for(const it of items){
+      const a=document.createElement("a"); a.className="pf-card"; a.href="#/m/"+encodeURIComponent(String(it.id||""));
+      const img=document.createElement("img"); img.alt=""; img.loading="lazy"; if(it.cover) img.src=safeImg(it.cover,""); a.appendChild(img);
+      const t=document.createElement("div"); t.className="t"; t.textContent=safeText(it.title||"Untitled",160); a.appendChild(t);
+      const m=document.createElement("div"); m.className="m"; m.textContent = active==="history" ? (it.chapter?("Ch. "+safeText(it.chapter,20)):"Read") : safeText(it.status||"",24);
+      a.appendChild(m); grid.appendChild(a);
+    }
+    panel.appendChild(grid);
+    if(active==="history" && profile.history && profile.history.hasMore){
+      const more=document.createElement("button"); more.className="btn ghost"; more.type="button"; more.style.marginTop="14px"; more.textContent="Load more";
+      more.onclick=async()=>{ more.disabled=true; try{ const j=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam())+"&page="+encodeURIComponent(String((profile.history.page||0)+1)),{method:"GET"}); const p2=j.profile||{}; if(p2.history&&Array.isArray(p2.history.items)){ profile.history.items=profile.history.items.concat(p2.history.items); profile.history.page=p2.history.page; profile.history.hasMore=p2.history.hasMore; renderPanel(); } }catch(e){ more.disabled=false; toast("Couldn't load more."); } };
+      panel.appendChild(more);
+    }
+  }
+
+  tabDefs.forEach(def=>{
+    const b=document.createElement("button"); b.type="button"; b.className="pf-tab"+(active===def.k?" on":""); b.textContent=def.label+(def.locked?" 🔒":"");
+    b.onclick=()=>{ active=def.k; [...tabs.children].forEach(x=>x.classList.remove("on")); b.classList.add("on"); renderPanel(); };
+    tabs.appendChild(b);
+  });
+  wrap.append(tabs,panel);
+
+  if(isOwner){
+    const privBox=document.createElement("div"); privBox.className="pf-priv";
+    const h3=document.createElement("h3"); h3.textContent="Privacy";
+    const p=document.createElement("p"); p.textContent="Adult-rated series are never shown to others.";
+    privBox.append(h3,p);
+    const toggles=[
+      ["showProfile","Show profile"],
+      ["showHistory","Show reading history"],
+      ["showLibrary","Show library"],
+      ["showStats","Show stats"],
+    ];
+    const inputs={};
+    toggles.forEach(([key,label])=>{
+      const row=document.createElement("div"); row.className="pf-toggle";
+      const lab=document.createElement("label"); lab.textContent=label; lab.setAttribute("for","pv_"+key);
+      const inp=document.createElement("input"); inp.type="checkbox"; inp.id="pv_"+key; inp.checked=!!priv[key]; inputs[key]=inp;
+      inp.onchange=async()=>{
+        const next={...priv,[key]:inp.checked};
+        try{
+          const j=await syncRequest("/users/me/profile-privacy",{method:"PATCH",body:JSON.stringify(next)});
+          Object.assign(priv, normalizeProfilePrivacy(j.profilePrivacy||next));
+          toast("Privacy saved.");
+          // refresh view to reflect locked/unlocked sections
+          const fresh=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+          renderUserProfile(fresh.profile||profile,false);
+        }catch(e){ inp.checked=!inp.checked; toast((e&&e.message)||"Couldn't save privacy."); }
+      };
+      row.append(lab,inp); privBox.appendChild(row);
+    });
+    const actions=document.createElement("div"); actions.className="up-inline"; actions.style.marginTop="12px";
+    const preview=document.createElement("button"); preview.className="btn ghost"; preview.type="button"; preview.textContent=previewAsOther?"Back to my view":"Preview as others";
+    preview.onclick=async()=>{
+      if(!previewAsOther){ // simulate others: hide sections per toggles
+        const simulated={...profile,isOwner:false,private:!priv.showProfile,history:priv.showHistory?profile.history:null,library:priv.showLibrary?profile.library:null,stats:priv.showStats?profile.stats:null,privacy:priv};
+        renderUserProfile(simulated,true);
+      } else {
+        const fresh=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+        renderUserProfile(fresh.profile||profile,false);
+      }
+    };
+    actions.appendChild(preview); privBox.appendChild(actions);
+    wrap.appendChild(privBox);
+  }
+
+  $c.innerHTML=""; $c.appendChild(wrap);
+}
+
+
+async function myUploadsPage(){
+  upRevokeBlobs();
+  const $c=$("#content"); if(!$c) return;
+  $c.innerHTML = `<div class="up-wrap"><div class="up-head"><div><h2>My uploads</h2><p class="up-muted">Submit your own series for admin review.</p></div><div class="up-inline"><button class="btn primary" id="upNewBtn" type="button">New series</button></div></div><div id="upList" class="up-muted">Loading…</div></div>`;
+  $("#upNewBtn").onclick=()=>{ if(!syncEnabled()){openAuth();return;} location.hash="#/upload"; };
+  if(!syncEnabled()){
+    const box=$("#upList"); box.innerHTML=""; const p=document.createElement("p"); p.className="up-muted"; p.textContent="Sign in to manage your uploads."; const b=document.createElement("button"); b.className="btn primary"; b.type="button"; b.textContent="Sign in"; b.onclick=openAuth; box.append(p,b); return;
+  }
+  try{
+    const j = await upApi("/submissions/mine",{method:"GET"});
+    const items = Array.isArray(j.submissions)?j.submissions:[];
+    const box=$("#upList"); upClear(box);
+    if(!items.length){ const p=document.createElement("p"); p.className="up-muted"; p.textContent="No uploads yet."; box.appendChild(p); return; }
+    const list=document.createElement("div"); list.className="up-list";
+    for(const it of items){
+      const card=document.createElement("div"); card.className="up-card";
+      const img=document.createElement("img"); img.className="up-cover"; img.alt=""; img.loading="lazy";
+      const cover = it.coverUrl ? (String(it.coverUrl).startsWith("http")?it.coverUrl:(SYNC_API+it.coverUrl)) : "";
+      if(cover){ upFetchBlobUrl(cover).then(u=>{img.src=u;}).catch(()=>{img.style.display="none";}); } else { img.style.display="none"; }
+      const body=document.createElement("div"); body.className="up-body";
+      const title=document.createElement("div"); title.className="up-title"; upSetText(title, it.title||"Untitled");
+      const meta=document.createElement("div"); meta.className="up-meta";
+      const chip=document.createElement("span"); chip.className="chip "+safeText(it.status,30); upSetText(chip, upStatusLabel(it.status));
+      const type=document.createElement("span"); upSetText(type, (it.type||"manga")+" · "+(it.workStatus||"ongoing"));
+      const ch=document.createElement("span"); upSetText(ch, (Number(it.chapterCount||0))+" chapter"+(Number(it.chapterCount||0)===1?"":"s"));
+      meta.append(chip,type,ch);
+      body.append(title,meta);
+      if(it.adminNote){ const note=document.createElement("div"); note.className="up-note"; const b=document.createElement("b"); b.textContent="Admin note: "; note.append(b, document.createTextNode(String(it.adminNote))); body.appendChild(note); }
+      const actions=document.createElement("div"); actions.className="up-actions";
+      const edit=document.createElement("button"); edit.className="btn ghost"; edit.type="button"; edit.textContent="Edit / Chapters"; edit.onclick=()=>location.hash="#/upload/"+encodeURIComponent(it.id);
+      actions.appendChild(edit);
+      body.appendChild(actions);
+      card.append(img,body); list.appendChild(card);
+    }
+    box.appendChild(list);
+  }catch(e){
+    const box=$("#upList"); if(box){box.textContent = (e&&e.message)?e.message:"Couldn't load uploads.";}
+  }
+}
+
+function upVal(id){const el=document.getElementById(id); return el?el.value:"";}
+function upChecked(id){const el=document.getElementById(id); return !!(el&&el.checked);}
+
+async function uploadFormPage(id){
+  upRevokeBlobs();
+  const $c=$("#content"); if(!$c) return;
+  if(!syncEnabled()){ $c.innerHTML=`<div class="up-wrap"><div class="up-head"><div><h2>My uploads</h2></div></div><p class="up-muted">Sign in to submit a series.</p><button class="btn primary" id="upSignIn" type="button">Sign in</button></div>`; const b=$("#upSignIn"); if(b)b.onclick=openAuth; return; }
+  const editing = !!id;
+  let item = null;
+  if(editing){
+    $c.innerHTML=`<div class="up-wrap"><p class="up-muted">Loading…</p></div>`;
+    try{
+      const j=await upApi("/submissions/"+encodeURIComponent(id)+"/detail",{method:"GET"});
+      item=j.submission||null;
+    }catch(e){ $c.innerHTML=`<div class="up-wrap"><p class="up-err"></p></div>`; $c.querySelector(".up-err").textContent=e.message||"Couldn't load submission."; return; }
+    if(!item){ $c.innerHTML=`<div class="up-wrap"><p class="up-err">Not found.</p></div>`; return; }
+  }
+  const titleVal=item?item.title:""; const altVal=item?item.altTitles:""; const descVal=item?item.description:"";
+  const typeVal=item?item.type:"manga"; const wsVal=item?item.workStatus:"ongoing"; const crVal=item?item.contentRating:"safe";
+  const genresVal=item?(Array.isArray(item.genres)?item.genres.join(", "):""):"";
+  $c.innerHTML = `<div class="up-wrap">
+    <div class="up-head"><div><h2>${editing?"Edit series":"New series"}</h2><p class="up-muted">Submitted series are reviewed by admin before publishing.</p></div><div class="up-inline"><a class="btn ghost" href="#/my-uploads">Back</a></div></div>
+    <form id="upForm" class="up-form" novalidate>
+      <div class="up-field"><label for="upTitle">Title *</label><input id="upTitle" type="text" maxlength="120" required></div>
+      <div class="up-field"><label for="upAlt">Alt titles</label><input id="upAlt" type="text" maxlength="200" placeholder="Optional"></div>
+      <div class="up-field"><label for="upDesc">Description</label><textarea id="upDesc" maxlength="4000" placeholder="What is this series about?"></textarea></div>
+      <div class="up-row">
+        <div class="up-field"><label for="upType">Type</label><select id="upType"><option value="manga">Manga</option><option value="manhwa">Manhwa</option><option value="manhua">Manhua</option><option value="comic">Comic</option></select></div>
+        <div class="up-field"><label for="upWork">Work status</label><select id="upWork"><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select></div>
+      </div>
+      <div class="up-row">
+        <div class="up-field"><label for="upGenres">Genres</label><input id="upGenres" type="text" maxlength="300" placeholder="Action, Drama, Comedy"><small>Comma separated.</small></div>
+        <div class="up-field"><label for="upRating">Content rating</label><select id="upRating"><option value="safe">Safe</option><option value="suggestive">Suggestive</option><option value="erotica">Erotica</option><option value="pornographic">Pornographic</option></select></div>
+      </div>
+      <div class="up-field"><label for="upCover">Cover image</label><input id="upCover" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG/PNG/WebP, max 2 MB.</small><div id="upCoverPreview" class="up-muted" style="margin-top:8px"></div></div>
+      <label class="up-check"><input id="upRights" type="checkbox"> <span>I own or have permission to publish this work. *</span></label>
+      <div id="upErr" class="up-err" aria-live="polite"></div>
+      <div class="up-inline"><button class="btn primary" id="upSave" type="submit">${editing?"Save changes":"Create series"}</button>${editing?'<span class="up-muted" id="upStatusMsg"></span>':""}</div>
+    </form>
+    <div id="upChapters" style="margin-top:24px"></div>
+  </div>`;
+  $("#upTitle").value=titleVal; $("#upAlt").value=altVal; $("#upDesc").value=descVal;
+  $("#upType").value=typeVal; $("#upWork").value=wsVal; $("#upRating").value=crVal; $("#upGenres").value=genresVal;
+  if(item && item.rightsConfirmed) $("#upRights").checked=true;
+  if(item && item.coverUrl){ const box=$("#upCoverPreview"); upClear(box); const img=document.createElement("img"); img.alt=""; img.style.width="96px"; img.style.borderRadius="10px"; img.style.aspectRatio="2/3"; img.style.objectFit="cover"; upFetchBlobUrl((String(item.coverUrl).startsWith("http")?item.coverUrl:(SYNC_API+item.coverUrl))).then(u=>img.src=u).catch(()=>{}); box.appendChild(img); }
+
+  $("#upForm").onsubmit = async (e)=>{
+    e.preventDefault();
+    const err=$("#upErr"); err.textContent="";
+    const payload = {
+      title: upVal("upTitle").trim(),
+      altTitles: upVal("upAlt").trim(),
+      description: upVal("upDesc").trim(),
+      type: upVal("upType"),
+      workStatus: upVal("upWork"),
+      genres: upVal("upGenres").split(",").map(s=>s.trim()).filter(Boolean).slice(0,20),
+      contentRating: upVal("upRating"),
+      rightsConfirmed: upChecked("upRights"),
+    };
+    if(!payload.title || payload.title.length < 2){ err.textContent="Title is required."; return; }
+    if(!payload.rightsConfirmed){ err.textContent="You must confirm you own or have permission to publish this work."; return; }
+    if(editing && item && item.status === "approved"){
+      if(!confirm("This will send it back for review and hide it until re-approved. Continue?")) return;
+    }
+    const btn=$("#upSave"); btn.disabled=true; btn.textContent="Saving…";
+    try{
+      let subId=id;
+      if(!editing){
+        const j=await upApi("/submissions",{method:"POST",body:JSON.stringify(payload)});
+        subId = j.submission && j.submission.id;
+      }else if(item && item.status !== "approved"){
+        await upApi("/submissions/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});
+      }
+      // cover upload if selected (cover change resets approved->pending on backend)
+      const cf=$("#upCover");
+      if(cf && cf.files && cf.files[0]){
+        const file=cf.files[0];
+        if(file.size > 2*1024*1024) throw new Error("Cover image is too large (max 2 MB).");
+        const fd=new FormData(); fd.append("file", file, file.name||"cover.jpg");
+        const r=await fetch(SYNC_API+"/submissions/"+encodeURIComponent(subId)+"/cover",{method:"POST",headers:{"Authorization":"Bearer "+syncToken},body:fd,credentials:"omit"});
+        const jj=await r.json().catch(()=>null);
+        if(!r.ok || !jj || !jj.ok) throw new Error((jj&&jj.error)||"Cover upload failed.");
+      } else if(editing && item && item.status === "approved"){
+        // metadata-only edit not allowed for approved by spec; content/cover edits trigger re-review
+        err.textContent="Approved series metadata is locked (spec). Change cover or chapters to resubmit for review.";
+        btn.disabled=false; btn.textContent="Save changes"; return;
+      }
+      toast(editing?"Saved. Sent for review.":"Series created.");
+      location.hash="#/upload/"+encodeURIComponent(subId);
+      if(!editing) return;
+      await uploadFormPage(subId);
+    }catch(e){ err.textContent=(e&&e.message)?e.message:"Save failed."; }
+    finally{ btn.disabled=false; btn.textContent=editing?"Save changes":"Create series"; }
+  };
+
+  if(editing) renderChapterManager(id, item);
+}
+
+function upFileOk(file,maxBytes){
+  const okType=["image/jpeg","image/png","image/webp"].includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name||"");
+  if(!okType) return "Only JPG, PNG, WebP allowed.";
+  if(file.size>maxBytes) return "File too large (max "+Math.round(maxBytes/1024/1024)+" MB).";
+  return "";
+}
+
+async function compressImageToWebp(file, maxBytes){
+  // Resize/compress large images client-side to webp before upload. Skip if already small webp.
+  if(file.type==="image/webp" && file.size <= maxBytes) return file;
+  const dataUrl = await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(new Error("read failed")); fr.readAsDataURL(file); });
+  const img = await new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("image decode failed")); im.src=dataUrl; });
+  let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+  const maxDim=1600; // cap dimension for pages
+  if(w>maxDim||h>maxDim){ const sc=Math.min(maxDim/w,maxDim/h); w=Math.round(w*sc); h=Math.round(h*sc); }
+  const canvas=document.createElement("canvas"); canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext("2d"); ctx.drawImage(img,0,0,w,h);
+  let quality=0.82;
+  let blob = await new Promise(res=>canvas.toBlob(res,"image/webp",quality));
+  while(blob && blob.size>maxBytes && quality>0.5){ quality-=0.08; blob = await new Promise(res=>canvas.toBlob(res,"image/webp",quality)); }
+  if(!blob) throw new Error("Image compression failed.");
+  if(blob.size>maxBytes) throw new Error("Image is too large even after compression (max 5 MB).");
+  return new File([blob], (file.name||"page").replace(/\.[^.]+$/,"")+".webp", {type:"image/webp"});
+}
+
+async function renderChapterManager(subId, sub){
+  const host=$("#upChapters"); if(!host) return;
+  host.innerHTML = `<div class="up-head" style="margin-top:8px"><div><h2 style="font-size:22px">Chapters</h2><p class="up-muted">Add chapters and upload pages (max 100 per chapter).</p></div></div>
+    <div class="up-chapter" style="margin-bottom:12px">
+      <div class="up-row">
+        <div class="up-field"><label for="newChNum">Chapter number *</label><input id="newChNum" type="text" placeholder="1"></div>
+        <div class="up-field"><label for="newChTitle">Chapter title</label><input id="newChTitle" type="text" placeholder="Optional"></div>
+      </div>
+      <div class="up-inline"><button class="btn primary" id="newChBtn" type="button">Add chapter</button></div>
+      <div id="newChErr" class="up-err"></div>
+    </div>
+    <div id="chList" class="up-muted">Loading chapters…</div>`;
+  $("#newChBtn").onclick = async ()=>{
+    const err=$("#newChErr"); err.textContent="";
+    const number=upVal("newChNum").trim(); const title=upVal("newChTitle").trim();
+    if(!/^[0-9]+(?:\.[0-9]+)?$/.test(number)){ err.textContent="Enter a valid chapter number (e.g. 1 or 1.5)."; return; }
+    if(sub && sub.status === "approved" && !confirm("Adding a chapter to an approved series will send it back for review. Continue?")) return;
+    try{
+      await upApi(`/submissions/${encodeURIComponent(subId)}/chapters`,{method:"POST",body:JSON.stringify({number,title})});
+      $("#newChNum").value=""; $("#newChTitle").value=""; toast("Chapter added."); await refreshChapterList(subId);
+    }catch(e){ err.textContent=e.message||"Couldn't add chapter."; }
+  };
+  await refreshChapterList(subId);
+}
+
+async function refreshChapterList(subId){
+  const list=$("#chList"); if(!list) return;
+  try{
+    const j=await upApi(`/submissions/${encodeURIComponent(subId)}/detail`,{method:"GET"});
+    const chapters=Array.isArray(j.chapters)?j.chapters:[];
+    upClear(list);
+    if(!chapters.length){ const p=document.createElement("p"); p.className="up-muted"; p.textContent="No chapters yet."; list.appendChild(p); return; }
+    for(const ch of chapters){
+      list.appendChild(renderChapterCard(subId, ch));
+    }
+  }catch(e){ list.textContent=e.message||"Couldn't load chapters."; }
+}
+
+function renderChapterCard(subId, ch){
+  const wrap=document.createElement("div"); wrap.className="up-chapter";
+  const head=document.createElement("div"); head.className="up-ch-head";
+  const left=document.createElement("div");
+  const t=document.createElement("div"); t.style.fontWeight="700"; t.textContent="Chapter "+(ch.number||"?")+(ch.title?": "+ch.title:"");
+  const m=document.createElement("div"); m.className="up-muted"; m.textContent=(Number(ch.pageCount||0))+" page(s)";
+  left.append(t,m);
+  const actions=document.createElement("div"); actions.className="up-inline";
+  const del=document.createElement("button"); del.className="btn ghost"; del.type="button"; del.textContent="Delete chapter";
+  del.onclick=async()=>{ if(!confirm("Delete this chapter and all its pages?")) return; try{ await upApi(`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(ch.id)}`,{method:"DELETE"}); toast("Chapter deleted."); await refreshChapterList(subId);}catch(e){toast(e.message||"Delete failed.");} };
+  actions.appendChild(del); head.append(left,actions);
+
+  const pages=document.createElement("div"); pages.className="up-pages"; pages.id="pages-"+ch.id;
+  const progWrap=document.createElement("div"); progWrap.style.display="none"; progWrap.innerHTML=`<div class="up-muted" id="prog-t-${ch.id}"></div><div class="up-progress"><i id="prog-b-${ch.id}"></i></div>`;
+  const err=document.createElement("div"); err.className="up-err"; err.id="err-"+ch.id;
+
+  const pickRow=document.createElement("div"); pickRow.className="up-inline";
+  const pick=document.createElement("input"); pick.type="file"; pick.accept="image/jpeg,image/png,image/webp"; pick.multiple=true;
+  const hint=document.createElement("span"); hint.className="up-muted"; hint.textContent="Pick images (JPG/PNG/WebP). Large images are compressed to WebP.";
+  pickRow.append(pick,hint);
+
+  pick.onchange = async ()=>{
+    const files = Array.from(pick.files||[]); if(!files.length) return;
+    err.textContent="";
+    progWrap.style.display="block";
+    const statusEl=document.getElementById("prog-t-"+ch.id);
+    const bar=document.getElementById("prog-b-"+ch.id);
+    let done=0, failed=0;
+    const queue=files.slice();
+    const runOne = async (file, idx)=>{
+      const label=`${idx+1}/${files.length} ${file.name||"image"}`;
+      try{
+        statusEl.textContent = `Preparing ${label}…`;
+        const bad = upFileOk(file, 20*1024*1024); // allow larger pre-compress input
+        if(bad) throw new Error(bad);
+        const compressed = await compressImageToWebp(file, 5*1024*1024);
+        statusEl.textContent = `Uploading ${label}…`;
+        const fd=new FormData(); fd.append("file", compressed, compressed.name);
+        const r=await fetch(SYNC_API+`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(ch.id)}/pages`,{method:"POST",headers:{"Authorization":"Bearer "+syncToken},body:fd,credentials:"omit"});
+        const j=await r.json().catch(()=>null);
+        if(!r.ok || !j || !j.ok) throw new Error((j&&j.error)||("Upload failed ("+r.status+")"));
+        done++;
+      }catch(e){
+        failed++;
+        const row=document.createElement("div"); row.className="up-inline"; row.style.marginTop="6px";
+        const msg=document.createElement("span"); msg.className="up-err"; msg.textContent=`${file.name||"image"}: ${e.message||"Failed"}`;
+        const retry=document.createElement("button"); retry.className="btn ghost"; retry.type="button"; retry.textContent="Retry";
+        retry.onclick=async()=>{ retry.disabled=true; msg.textContent="Retrying…"; try{
+          const compressed=await compressImageToWebp(file,5*1024*1024);
+          const fd=new FormData(); fd.append("file",compressed,compressed.name);
+          const r=await fetch(SYNC_API+`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(ch.id)}/pages`,{method:"POST",headers:{"Authorization":"Bearer "+syncToken},body:fd,credentials:"omit"});
+          const j=await r.json().catch(()=>null); if(!r.ok||!j||!j.ok) throw new Error((j&&j.error)||"Upload failed");
+          msg.textContent="Uploaded."; retry.remove(); await refreshChapterList(subId);
+        }catch(er){ msg.textContent=`${file.name||"image"}: ${er.message||"Failed"}`; retry.disabled=false; } };
+        row.append(msg,retry); err.appendChild(row);
+      }finally{
+        const pct=Math.round(((done+failed)/files.length)*100); bar.style.width=pct+"%"; statusEl.textContent=`${done+failed}/${files.length} done${failed?" · "+failed+" failed":""}`;
+      }
+    };
+    // upload 3 at a time
+    let i=0; const workers = Array.from({length:Math.min(3, queue.length)}, async ()=>{ while(i<queue.length){ const idx=i++; await runOne(queue[idx], idx); } });
+    await Promise.all(workers);
+    pick.value="";
+    await refreshChapterList(subId);
+  };
+
+  wrap.append(head, pickRow, progWrap, err, pages);
+  // load pages
+  loadChapterPages(subId, ch.id, pages);
+  return wrap;
+}
+
+async function loadChapterPages(subId, chapterId, container){
+  container.innerHTML = `<span class="up-muted">Loading pages…</span>`;
+  try{
+    // fetch owner detail and find chapter
+    const j=await upApi(`/submissions/${encodeURIComponent(subId)}/detail`,{method:"GET"});
+    const chapters=Array.isArray(j.chapters)?j.chapters:[];
+    const ch=chapters.find(c=>c.id===chapterId);
+    const pgs=(ch&&Array.isArray(ch.pages))?ch.pages:[];
+    upClear(container);
+    if(!pgs.length){ container.innerHTML=`<span class="up-muted">No pages yet.</span>`; return; }
+    for(let idx=0; idx<pgs.length; idx++){
+      const p=pgs[idx];
+      const cell=document.createElement("div"); cell.className="up-page";
+      const img=document.createElement("img"); img.alt="Page "+(idx+1); img.loading="lazy";
+      const src = p.url ? (String(p.url).startsWith("http")?p.url:(SYNC_API+p.url)) : "";
+      if(src) upFetchBlobUrl(src).then(u=>img.src=u).catch(()=>{});
+      const bar=document.createElement("div"); bar.className="up-page-bar";
+      const up=document.createElement("button"); up.type="button"; up.textContent="↑"; up.title="Move up";
+      const dn=document.createElement("button"); dn.type="button"; dn.textContent="↓"; dn.title="Move down";
+      const rm=document.createElement("button"); rm.type="button"; rm.textContent="✕"; rm.title="Delete";
+      up.onclick=async()=>{ if(idx===0) return; const order=pgs.map(x=>x.id); [order[idx-1],order[idx]]=[order[idx],order[idx-1]]; try{ await upApi(`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(chapterId)}/reorder`,{method:"POST",body:JSON.stringify({order})}); await refreshChapterList(subId);}catch(e){toast(e.message||"Reorder failed");} };
+      dn.onclick=async()=>{ if(idx===pgs.length-1) return; const order=pgs.map(x=>x.id); [order[idx+1],order[idx]]=[order[idx],order[idx+1]]; try{ await upApi(`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(chapterId)}/reorder`,{method:"POST",body:JSON.stringify({order})}); await refreshChapterList(subId);}catch(e){toast(e.message||"Reorder failed");} };
+      rm.onclick=async()=>{ if(!confirm("Delete this page?")) return; try{ await upApi(`/submissions/${encodeURIComponent(subId)}/chapters/${encodeURIComponent(chapterId)}/pages/${encodeURIComponent(p.id)}`,{method:"DELETE"}); await refreshChapterList(subId);}catch(e){toast(e.message||"Delete failed");} };
+      bar.append(up,dn,rm); cell.append(img,bar); container.appendChild(cell);
+    }
+  }catch(e){ container.textContent=e.message||"Couldn't load pages."; }
+}
+
 // ---- Admin (official account) + verified badge ----
 
 
@@ -3581,14 +4358,21 @@ async function loadComments(alId,chapterId,listSelector){
       return;
     }
     list.innerHTML=comments.map(function(c){
-      var avatar="", pic="";
-      try{pic=c.user&&c.user.picture?safeImg(c.user.picture,""):""}catch(e){pic=""}
+      var pic=""; try{pic=c.user&&c.user.picture?safeImg(c.user.picture,""):""}catch(e){pic=""}
       var def='<span class="comment-avatar comment-avatar-default" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>';
-      if(pic){
-        def='<span class="comment-avatar comment-avatar-default" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>';
-        avatar='<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">';
+      var avatar = pic
+        ? ('<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">') + '<span class="comment-avatar comment-avatar-default" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>'
+        : def;
+      var pid = c.user && c.user.publicId ? String(c.user.publicId) : "";
+      var mine = !!(pid && myProfilePublicId && pid === myProfilePublicId);
+      var nameHtml = esc((c.user&&c.user.name)||"Anonymous");
+      var whoInner = '<div class="comment-name">'+nameHtml+'</div><div class="comment-meta">'+agoIso(c.createdAt)+'</div>';
+      if(pid && !mine){
+        var href = '#/user/'+encodeURIComponent(pid);
+        avatar = '<a class="comment-userlink" href="'+esc(href)+'" aria-label="View profile">'+avatar+'</a>';
+        whoInner = '<a class="comment-userlink comment-name-link" href="'+esc(href)+'">'+nameHtml+'</a><div class="comment-meta">'+agoIso(c.createdAt)+'</div>';
       }
-      return '<div class="comment">'+avatar+def+'<div class="comment-content"><div class="comment-head"><div class="comment-who"><div class="comment-name">'+esc(c.user&&c.user.name||"Anonymous")+'</div><div class="comment-meta">'+agoIso(c.createdAt)+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div></div></div>';
+      return '<div class="comment">'+avatar+'<div class="comment-content"><div class="comment-head"><div class="comment-who">'+whoInner+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div></div></div>';
     }).join("");
   }catch(e){
     list.innerHTML='<div class="comments-error">Failed to load comments.</div>';
@@ -3736,8 +4520,8 @@ async function handleGoogleCredential(resp){
       const j=await syncRequestPublic("/auth/google",{method:"POST",body:JSON.stringify({credential})});
       const user=(j&&j.user)?j.user:next;
       const token=safeText(j&&j.token||"",300);
-      const mergedUser={provider:"google",sub:safeText(user.sub||next.sub,128),name:safeText(user.name||next.name,80),email:safeText(user.email||next.email,120),picture:safeImg(user.picture||next.picture||"","")};
-      gUser=mergedUser; syncToken=token; storeKey=storeKeyFor(gUser); saveUser();
+      const mergedUser={provider:"google",sub:safeText(user.sub||next.sub,128),name:safeText(user.name||next.name,80),email:safeText(user.email||next.email,120),picture:safeImg(user.picture||next.picture||"",""),publicId:safeText(user.publicId||"",80)};
+      gUser=mergedUser; syncToken=token; storeKey=storeKeyFor(gUser); myProfilePublicId=safeText(mergedUser.publicId||"",80); saveUser();
       clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);
       pendingAdultAction=null;
       clearContentCaches();
@@ -3810,6 +4594,8 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=()=>{if(gUser)toggleAccountMenu();else openAuth()};
 const menuSignOut=$("#menuSignOut"); if(menuSignOut) menuSignOut.onclick=()=>{closeAccountMenu();const b=$("#authLogout");if(b)b.click()};
 const menuAdmin=$("#menuAdmin"); if(menuAdmin) menuAdmin.onclick=()=>{closeAccountMenu();openSettings();setTimeout(()=>{const s=$("#adminSection");if(s&&s.scrollIntoView)try{s.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){s.scrollIntoView()}},60)};
+const menuUploads=$("#menuUploads"); if(menuUploads) menuUploads.onclick=()=>{closeAccountMenu();location.hash="#/my-uploads";};
+const menuProfile=$("#menuProfile"); if(menuProfile) menuProfile.onclick=async()=>{closeAccountMenu(); if(!syncEnabled()){openAuth();return;} try{ if(!myProfilePublicId){ const j=await syncRequest("/users/me/profile-privacy",{method:"GET"}); myProfilePublicId=safeText(j.publicId||"",80);} if(myProfilePublicId) location.hash="#/user/"+encodeURIComponent(myProfilePublicId); else toast("Couldn't open profile."); }catch(e){ toast("Couldn't open profile."); }};
 const acctBackdrop=$("#acctBackdrop"); if(acctBackdrop) acctBackdrop.onclick=closeAccountMenu;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
@@ -3820,7 +4606,7 @@ const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click
   if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom) return;
   closeAuth();
 });
-addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings();closeInfo()}});
+addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings();closeInfo();closeSubReview()}});
 // --- Admin panel (official Google account) ---
 const isAdminUser=()=>!!(gUser&&String(gUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase());
 const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified admin account"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.6 2.6L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3842,12 +4628,15 @@ function clearLegacyAdminStorage(){
   return removed;
 }
 function resetAdminPanel(reason){
-  admReqs=null;admLoading=false;admStats=null;admStatsAt=0;
+  admReqs=null;admLoading=false;admStats=null;admStatsAt=0;admSubs=null;admSubsLoading=false;myProfilePublicId="";
   clearLegacyAdminStorage();
   const adminSec=$("#adminSection");if(adminSec)adminSec.hidden=true;
   const list=$("#adminReqList");if(list)list.innerHTML="";
+  const slist=$("#adminSubList");if(slist)slist.innerHTML="";
   const count=$("#admUserCount");if(count){count.textContent="—";count.removeAttribute("title");}
+  const badge=$("#admSubPending");if(badge){badge.style.display="none";badge.textContent="0 pending";}
   const hint=$("#admHint");if(hint){hint.textContent="";hint.hidden=true;}
+  const dot=document.getElementById("adminDot"); if(dot) dot.hidden=true;
   adminLog("panel reset:",reason||"unspecified");
 }
 function setAdminHint(msg){const hint=$("#admHint");if(!hint)return;hint.textContent=msg||"";hint.hidden=!msg;}
@@ -3881,6 +4670,148 @@ async function loadAdminStats(force){
     else {el.title="Couldn't load registered users";setAdminHint("Couldn't load registered users. Tap Refresh to try again.");}
   }
 }
+// ---- Admin submissions review (Phase 3) ----
+let admSubs=null,admSubsLoading=false;
+function admShowDot(show){const d=document.getElementById("adminDot"); if(!d) return; d.style.display = show?"inline-block":"none"; d.hidden=!show;}
+async function refreshAdminPendingDot(){
+  if(!isAdminUser() || !syncEnabled()) { admShowDot(false); return; }
+  try{
+    const j=await syncRequest("/admin/submissions?status=pending",{method:"GET"});
+    const n=Number(j&&j.pendingCount||0);
+    admShowDot(n>0);
+    const b=$("#admSubPending"); if(b){b.style.display=n>0?"inline-flex":"none"; b.textContent=n+" pending";}
+  }catch(e){ /* silent */ }
+}
+async function loadAdminSubmissions(){
+  const list=$("#adminSubList");
+  if(!list||!isAdminUser())return;
+  if(!syncEnabled()){list.innerHTML='<div class="adm-msg">Sign in with the admin account (with cloud sync on) to view submissions.</div>';return}
+  if(admSubsLoading) return; admSubsLoading=true;
+  list.innerHTML='<div class="adm-msg"><span class="spinner"></span>Loading submissions…</div>';
+  try{
+    const status = ($("#admSubStatus")&&$("#admSubStatus").value) || "pending";
+    const j=await syncRequest("/admin/submissions?status="+encodeURIComponent(status),{method:"GET"});
+    admSubs=(j&&Array.isArray(j.submissions))?j.submissions:[];
+    const n=Number(j&&j.pendingCount||0);
+    const b=$("#admSubPending"); if(b){b.style.display=n>0?"inline-flex":"none"; b.textContent=n+" pending";}
+    admShowDot(n>0);
+    renderAdminSubmissions();
+  }catch(e){
+    const msg=String(e&&e.message||"");
+    list.innerHTML='<div class="adm-msg"></div>'; list.querySelector('.adm-msg').textContent=/403|Forbidden/i.test(msg)?"This account isn't the admin.":"Couldn't load submissions. Tap Refresh to try again.";
+  }
+  admSubsLoading=false;
+}
+function renderAdminSubmissions(){
+  const list=$("#adminSubList"); if(!list) return;
+  const items=Array.isArray(admSubs)?admSubs:[];
+  if(!items.length){ list.innerHTML='<div class="adm-empty">No submissions in this view.</div>'; return; }
+  list.innerHTML="";
+  for(const it of items){
+    const card=document.createElement('div'); card.className='adm-sub-card';
+    const top=document.createElement('div'); top.className='adm-sub-top';
+    const img=document.createElement('img'); img.className='adm-sub-cover'; img.alt=''; img.loading='lazy';
+    const cover = it.coverUrl ? (String(it.coverUrl).startsWith("http")?it.coverUrl:(SYNC_API+it.coverUrl)) : "";
+    if(cover){ upFetchBlobUrl(cover).then(u=>img.src=u).catch(()=>{img.style.display='none';}); } else { img.style.display='none'; }
+    const info=document.createElement('div'); info.style.minWidth='0'; info.style.flex='1';
+    const name=document.createElement('div'); name.className='adm-sub-name'; name.textContent=it.title||'Untitled';
+    const meta=document.createElement('div'); meta.className='adm-sub-meta';
+    const when = it.createdAt ? new Date(it.createdAt).toLocaleDateString() : '';
+    meta.textContent = `${it.userName||'Unknown'} · ${(it.type||'manga')} · ${(it.contentRating||'safe')} · ${(Number(it.chapterCount||0))} ch · ${when}`;
+    const chip=document.createElement('span'); chip.className='chip '+safeText(it.status,30); chip.textContent=upStatusLabel(it.status);
+    meta.appendChild(document.createTextNode(' ')); meta.appendChild(chip);
+    if(Number(it.reportCount||0)>0){ const rc=document.createElement('span'); rc.className='chip rejected'; rc.style.marginLeft='6px'; rc.textContent=String(it.reportCount)+' report(s)'; meta.appendChild(rc); }
+    info.append(name,meta);
+    top.append(img,info);
+    const acts=document.createElement('div'); acts.className='adm-sub-acts';
+    const review=document.createElement('button'); review.className='btn save'; review.type='button'; review.textContent='Review'; review.onclick=()=>openSubReview(it.id);
+    acts.appendChild(review);
+    card.append(top,acts);
+    list.appendChild(card);
+  }
+}
+
+function closeSubReview(){ upRevokeBlobs(); const m=$("#subReviewModal"); if(!m) return; if(typeof m.close==='function'&&m.open)m.close(); else m.removeAttribute('open'); }
+async function openSubReview(id){
+  if(!isAdminUser() || !syncEnabled()) { toast('Admin sign-in required.'); return; }
+  const m=$("#subReviewModal"), body=$("#subReviewBody"); if(!m||!body) return;
+  upRevokeBlobs();
+  body.innerHTML='<div class="adm-msg"><span class="spinner"></span>Loading…</div>';
+  if(typeof m.showModal==='function'){ if(!m.open) m.showModal(); } else m.setAttribute('open','');
+  try{
+    const j=await syncRequest('/admin/submissions/'+encodeURIComponent(id),{method:'GET'});
+    renderSubReview(j.submission, Array.isArray(j.chapters)?j.chapters:[], Array.isArray(j.reports)?j.reports:[]);
+  }catch(e){ body.innerHTML='<div class="up-err"></div>'; body.querySelector('.up-err').textContent=(e&&e.message)||"Couldn't load submission."; }
+}
+function renderSubReview(sub, chapters, reports){
+  const body=$("#subReviewBody"); if(!body||!sub) return;
+  upClear(body);
+  const top=document.createElement('div'); top.style.display='flex'; top.style.gap='12px'; top.style.alignItems='flex-start'; top.style.flexWrap='wrap';
+  const img=document.createElement('img'); img.className='subrev-cover'; img.alt='';
+  const cover=sub.coverUrl?(String(sub.coverUrl).startsWith('http')?sub.coverUrl:(SYNC_API+sub.coverUrl)):"";
+  if(cover) upFetchBlobUrl(cover).then(u=>img.src=u).catch(()=>{});
+  const meta=document.createElement('div'); meta.className='subrev-meta'; meta.style.flex='1';
+  const add=(k,v)=>{const row=document.createElement('div'); const b=document.createElement('b'); b.textContent=k+': '; row.append(b, document.createTextNode(String(v||''))); meta.appendChild(row);};
+  add('Title',sub.title); add('Alt titles',sub.altTitles||'-'); add('Uploader',sub.userName||sub.userId||'-');
+  add('Type', (sub.type||'')+' / '+(sub.workStatus||'')); add('Rating', sub.contentRating||'safe');
+  add('Genres', (Array.isArray(sub.genres)?sub.genres.join(', '):'') || '-'); add('Status', upStatusLabel(sub.status));
+  add('Description', sub.description||'-');
+  top.append(img,meta); body.appendChild(top);
+
+  if(Array.isArray(reports) && reports.length){
+    const rh=document.createElement('div'); rh.style.marginTop='10px'; rh.style.fontWeight='700'; rh.textContent='Reports'; body.appendChild(rh);
+    for(const r of reports){ const rr=document.createElement('div'); rr.className='up-note'; rr.textContent=r.reason||''; body.appendChild(rr); }
+  }
+
+  const chHead=document.createElement('div'); chHead.style.marginTop='14px'; chHead.style.fontWeight='700'; chHead.textContent='Chapters'; body.appendChild(chHead);
+  if(!chapters.length){ const p=document.createElement('div'); p.className='up-muted'; p.textContent='No chapters.'; body.appendChild(p); }
+  for(const ch of chapters){
+    const box=document.createElement('div'); box.className='subrev-chapter';
+    const h=document.createElement('div'); h.style.fontWeight='700'; h.textContent='Chapter '+(ch.number||'?')+(ch.title?(': '+ch.title):'')+' · '+(Number(ch.pageCount||0))+' page(s)';
+    box.appendChild(h);
+    const pages=document.createElement('div'); pages.className='subrev-pages';
+    for(const p of (Array.isArray(ch.pages)?ch.pages:[])){
+      const im=document.createElement('img'); im.alt=''; im.loading='lazy';
+      const src=p.url?(String(p.url).startsWith('http')?p.url:(SYNC_API+p.url)):"";
+      if(src) upFetchBlobUrl(src).then(u=>im.src=u).catch(()=>{});
+      pages.appendChild(im);
+    }
+    box.appendChild(pages); body.appendChild(box);
+  }
+
+  const note=document.createElement('textarea'); note.className='subrev-note'; note.placeholder='Admin note / reason (required for Request changes or Reject)'; note.id='subRevNote';
+  if(sub.adminNote) note.value=sub.adminNote;
+  body.appendChild(note);
+  const err=document.createElement('div'); err.className='up-err'; err.id='subRevErr'; body.appendChild(err);
+  const acts=document.createElement('div'); acts.className='subrev-actions';
+  const mk=(label,cls,fn)=>{const b=document.createElement('button'); b.type='button'; b.className='btn '+cls; b.textContent=label; b.onclick=fn; return b;};
+  const doReview=async(action)=>{
+    err.textContent=''; const n=note.value.trim();
+    if((action==='reject'||action==='changes') && !n){ err.textContent='A note/reason is required for this action.'; return; }
+    if(action==='approve' && !confirm('Approve this submission and publish it?')) return;
+    if(action==='unpublish' && !confirm('Unpublish this series? It will be hidden until re-approved.')) return;
+    try{
+      await syncRequest('/admin/submissions/'+encodeURIComponent(sub.id)+'/review',{method:'POST',body:JSON.stringify({action,note:n})});
+      toast(action==='approve'?'Approved.':action==='reject'?'Rejected.':action==='changes'?'Changes requested.':'Unpublished.');
+      closeSubReview(); await loadAdminSubmissions(); refreshAdminPendingDot();
+    }catch(e){ err.textContent=(e&&e.message)||'Action failed.'; }
+  };
+  acts.append(
+    mk('Approve','save',()=>doReview('approve')),
+    mk('Request changes','ghost',()=>doReview('changes')),
+    mk('Reject','ghost',()=>doReview('reject')),
+  );
+  if(sub.status==='approved'){ acts.appendChild(mk('Unpublish','ghost',()=>doReview('unpublish'))); }
+  const del=mk('Delete','ghost',async()=>{ if(!confirm('Delete this submission and all its files? This cannot be undone.')) return; try{ await syncRequest('/admin/submissions/'+encodeURIComponent(sub.id),{method:'DELETE'}); toast('Deleted.'); closeSubReview(); await loadAdminSubmissions(); refreshAdminPendingDot(); }catch(e){ err.textContent=(e&&e.message)||'Delete failed.'; } });
+  del.style.color='#d45a4a'; acts.appendChild(del);
+  body.appendChild(acts);
+}
+
+const subReviewClose=$("#subReviewClose"); if(subReviewClose) subReviewClose.onclick=closeSubReview;
+const subReviewModal=$("#subReviewModal"); if(subReviewModal) subReviewModal.addEventListener('click',e=>{ if(e.target===subReviewModal) closeSubReview(); });
+const admSubRefreshBtn=$("#admSubRefresh"); if(admSubRefreshBtn) admSubRefreshBtn.onclick=()=>{ loadAdminSubmissions(); refreshAdminPendingDot(); };
+const admSubStatus=$("#admSubStatus"); if(admSubStatus) admSubStatus.onchange=()=>loadAdminSubmissions();
+
 async function loadAdminRequests(){
   const list=$("#adminReqList");
   if(!list||!isAdminUser())return;
