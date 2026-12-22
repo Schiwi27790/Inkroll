@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://accounts.google.com https://*.workers.dev https://formsubmit.co; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#111315">
@@ -21,6 +21,14 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ItzMangaLoL logo">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "ItzMangaLoL",
+  "url": "https://itzmangalol.online/"
+}
+</script>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="ItzMangaLoL – Read manga &amp; manhwa">
 <meta name="twitter:description" content="Read manga, manhwa, and manhua online. Discover hot updates, popular titles, and keep your own personal library.">
@@ -1082,7 +1090,7 @@ a.bd-msg-name:hover{text-decoration:underline}
     </div>
     <div class="footbottom">
       <span>© 2026 ItzMangaLoL v2026-12-22-w</span>
-      <span>Series data by AniList · Chapters by MangaDex</span>
+      <span>Series data by AniList · Chapters by MangaDex &amp; Comizy</span>
     </div>
   </div>
 </footer>
@@ -1385,7 +1393,7 @@ const safeNum=v=>{const n=parseInt(v,10);return Number.isFinite(n)&&n>=0?n:0};
 const safeText=(v,max=300)=>String(v??"").slice(0,max);
 const safeInt=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","s4.anilist.co"]);
-const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co")||host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com");
+const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co")||host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com")||host.endsWith(".kitsu.app");
 function safeExternal(url){
   try{
     const u=new URL(String(url||""));
@@ -1782,6 +1790,96 @@ async function mdOf(id,m,maxTitles=6){
   if(keys.size){const byT=list.find(x=>!conflict(x)&&same(x));if(byT)return found(safeId(byT.id))}
   if(ok)mdMiss[missKey]=Date.now();
   return null;
+}
+// ---- Kitsu fallback (metadata only) ----
+// AniList is the primary metadata source. When it is unavailable (rate-limited
+// or down) AND there is no cached copy, fall back to Kitsu for the series
+// title/cover/description/status so saved-library pages still render. Kitsu has
+// no chapter pages, so chapters still come from MangaDex/Comizy as usual. It is
+// matched by the series title we already have locally and only used on a
+// confident title match; otherwise we fall through to the normal error state.
+const KITSU_MANGA_API="https://kitsu.io/api/edge/manga";
+async function kitsuSearch(q,limit){
+  const query=safeText(String(q??"").trim(),120);
+  if(!query)return[];
+  const url=KITSU_MANGA_API+"?filter[text]="+encodeURIComponent(query)+"&page[limit]="+safeNum(limit||10)+"&sort=-popularityRank";
+  const ctl=typeof AbortController!=="undefined"?new AbortController():null;
+  const tm=ctl?setTimeout(()=>{try{ctl.abort()}catch(e){}},10000):0;
+  try{
+    const r=await fetch(url,{headers:{Accept:"application/vnd.api+json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",...(ctl?{signal:ctl.signal}:{})});
+    if(!r.ok)throw new Error("Kitsu returned "+r.status);
+    const j=await r.json().catch(()=>null);
+    const arr=(j&&Array.isArray(j.data))?j.data:[];
+    return arr.map(x=>{
+      const a=(x&&x.attributes)||{},t=a.titles||{},pi=a.posterImage||{};
+      return{
+        id:String((x&&x.id)||""),
+        canonical:safeText(a.canonicalTitle||"",160),
+        en:safeText(t.en||"",160),
+        ja:safeText(t.ja_jp||"",160),
+        ko:safeText(t.ko_kr||"",160),
+        zh:safeText(t.zh||"",160),
+        synopsis:safeText(a.synopsis||a.description||"",2000),
+        status:safeText(a.status||"",20),
+        large:safeText(pi.large||"",300),
+        original:safeText(pi.original||"",300),
+      };
+    }).filter(x=>x.id);
+  }finally{if(tm)clearTimeout(tm)}
+}
+function kitsuBestMatch(items,titleKey){
+  if(!titleKey||titleKey.length<3)return null;
+  let best=null,bestScore=0;
+  for(const it of items){
+    const names=[it.canonical,it.en,it.ja,it.ko,it.zh].map(nrmT).filter(Boolean);
+    let score=0;
+    for(const n of names){
+      if(n===titleKey)score=Math.max(score,100);
+      else if(n.length>=3&&(n.indexOf(titleKey)!==-1||titleKey.indexOf(n)!==-1))score=Math.max(score,60);
+    }
+    if(score>bestScore){bestScore=score;best=it}
+  }
+  return bestScore>=60?best:null;
+}
+function kitsuToMedia(k,alId){
+  const title={};
+  if(k.en)title.english=k.en;
+  if(k.canonical)title.romaji=k.canonical;
+  if(k.ja)title.native=k.ja;
+  let co="";
+  if(k.ja)co="JP";else if(k.ko)co="KR";else if(k.zh)co="CN";
+  const statusMap={current:"RELEASING",finished:"FINISHED",hiatus:"HIATUS",cancelled:"CANCELLED"};
+  const large=safeImg(k.large,"")||safeImg(k.original,"");
+  const orig=safeImg(k.original,"")||large;
+  return{
+    id:safeNum(alId),
+    idMal:0,
+    title,
+    synonyms:(k.en&&k.en!==k.canonical)?[k.en]:[],
+    chapters:0,volumes:0,
+    coverImage:{large,extraLarge:orig},
+    description:k.synopsis||"",
+    genres:[],
+    averageScore:0,popularity:0,
+    status:statusMap[k.status]||"",
+    countryOfOrigin:co,
+    startDate:{year:0},
+    __kitsu:true,
+  };
+}
+async function kitsuFallbackMeta(id){
+  try{
+    const favT=(st.fav&&st.fav[id])?safeText(st.fav[id].t||"",160):"";
+    const cardT=cardMeta[id]?safeText(cardMeta[id].t||"",160):"";
+    const title=favT||cardT||"";
+    if(!title)return null;
+    const items=await kitsuSearch(title,10);
+    if(!items.length)return null;
+    const best=kitsuBestMatch(items,nrmT(title));
+    if(!best)return null;
+    const m=kitsuToMedia(best,id);
+    return (m&&m.id)?m:null;
+  }catch(e){return null}
 }
 // ---- Comizy fallback source ----
 const czFeeds={},czSearchCache=new Map(),czInfoCache=new Map(),czMatchMem={},czMiss={};
@@ -2782,7 +2880,13 @@ async function series(id){
   id=safeAl(id);if(!id){location.hash="#/";return}
   view="series";loading();window.scrollTo(0,0);
   try{
-    const m=await alMedia(id),t=titleOf(m);
+    let m;
+    try{m=await alMedia(id)}catch(alErr){
+      // AniList unavailable and nothing cached — try Kitsu for metadata only.
+      m=await kitsuFallbackMeta(id);
+      if(!m)throw alErr;
+    }
+    const t=titleOf(m);
     const [md,czM]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null)]);
     const [mdFeed,ext,czFeed]=await Promise.all([
       md?getFeed(md).catch(()=>[]):Promise.resolve([]),
@@ -2840,6 +2944,7 @@ async function series(id){
           <div class="hero-cover"><span class="ph" aria-hidden="true">ItzMangaLoL</span>${cv?`<img alt="Cover" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}</div>
           <div class="hero-info"><h1>${esc(safeText(t,160))}</h1>${metaLine?`<p class="hero-meta">${metaLine}</p>`:""}${tagsHtml?`<div class="chips">${tagsHtml}</div>`:""}</div>
           <p class="hero-desc">${esc(safeText(desc,900))}</p>
+          ${m.__kitsu?`<p class="hero-meta">Series info via Kitsu — AniList is unavailable.</p>`:""}
           ${statsHtml}
           <div class="hero-actions">
             ${cont?`<button class="btn primary" id="go" type="button">${IC.play}${h?"Continue Ch. "+esc(chLabel(cont)):"Start reading"}</button>`:""}
@@ -3835,11 +3940,7 @@ const INFO={
 <p>English chapter feeds and page images, accessed through our proxy. <a href="https://mangadex.org" target="_blank" rel="noopener noreferrer">mangadex.org</a></p>
 <h4>Scanlation groups</h4>
 <p>Every translated chapter is the work of independent scanlation groups. All credit for translations belongs to them — please support them where you can.</p>
-<h4>Google Identity Services</h4>
-<p>Optional Google sign-in for personal libraries and sync.</p>
-<h4>Hosting</h4>
-<p>Cloudflare Workers and D1 keep the site online and libraries in sync.</p>
-<p class="muted">Not affiliated with AniList, MangaDex, or any publisher. All titles and artwork belong to their respective owners.</p>`},
+<h4>Not affiliated with AniList, MangaDex, or any publisher. All titles and artwork belong to their respective owners.</p>`},
   privacy:{title:"Privacy Policy",html:`<h4>Overview</h4>
 <p>ItzMangaLoL is a manga reader with optional Google sign-in. This policy explains what is stored and where.</p>
 <h4>On your device</h4>
