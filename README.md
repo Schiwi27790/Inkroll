@@ -4,7 +4,7 @@ A web manga/manhwa/manhua reader.
 
 ## Features
 - Browse and search titles
-- MangaDex chapters, with Comizy as an automatic fallback source for series that are missing or incomplete on MangaDex
+- Comizy is the preferred source for followed-chapter update checks, with MangaDex checked as a secondary source and fallback; chapter reading remains available from the matching provider
 - Save series to your personal library
 - Continue reading history
 - Google sign-in
