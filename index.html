@@ -4557,17 +4557,12 @@ function boardPage(){
     +'</section>'
     +'</div>';
   const annList=$("#bdAnnList"),chatList=$("#bdChatList"),refreshBtn=$("#bdRefresh");
-  // Keep page scrolling from chaining through the board lists: a wheel/touch
-  // gesture over a list is consumed by the list — it scrolls when it overflows
-  // and simply does nothing when it doesn't, so the page never jumps around.
-  function guardListScroll(el){
-    if(!el)return;
-    const handler=e=>{if(el.scrollHeight<=el.clientHeight+1)e.preventDefault();};
-    el.addEventListener("wheel",handler,{passive:false});
-    el.addEventListener("touchmove",handler,{passive:false});
-  }
-  guardListScroll(annList);
-  guardListScroll(chatList);
+  // NOTE: no touchmove/wheel blockers here. Blocking gestures over the lists
+  // made the page feel frozen on mobile (they cover most of the viewport):
+  // when a list had nothing to scroll, preventDefault() killed page scrolling
+  // too, so swiping over it did nothing at all. `overscroll-behavior:contain`
+  // in CSS already stops scroll chaining while a list can scroll, and when a
+  // list can't scroll, the page scrolls naturally instead of sticking.
   let loading=false,pendingReload=false,pendingScroll=false,lastJson="",firstRender=true,hasData=false;
   function renderBoardData(data,forceScroll){
     const anns=Array.isArray(data.announcements)?data.announcements:[];
