@@ -7,8 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS idx_users_public_id ON users(public_id);
+-- public_id index/column is ensured lazily in code (existing DBs may lack the column).
 
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
