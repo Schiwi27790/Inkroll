@@ -674,7 +674,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   const ratingKey = ratingList.join("-");
   // Cache is keyed per content-rating filter so a mature-enabled response can
   // never be reused for a safe-only reader (and vice versa).
-  const cacheKey = String(alId) + "|" + ratingKey;
+  const cacheKey = String(alId) + "|" + src + "|" + ratingKey;
   const cached = await getLatestCache(env, cacheKey);
   if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
@@ -706,25 +706,38 @@ async function handleUpdatesPost(request, env) {
     const batch = items.slice(i, i + UPD_CONCURRENCY);
     await Promise.all(batch.map(async (it) => {
       const alId = safeAlNum(it && it.al);
-      let src = it && it.src === "cz" ? "cz" : "md";
-      let srcId = src === "cz" ? safeIdStr(it && it.cz) : safeIdStr(it && it.md);
-      if (!srcId) {
-        const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
-        if (alt) {
-          src = src === "cz" ? "md" : "cz";
-          srcId = alt;
-        }
-      }
-      if (!alId || !srcId) { failed++; if (alId) failedIds.push(String(alId)); return; }
+      const wantBoth = it && it.src === "both";
+      const sources = wantBoth
+        ? [{ src: "md", id: safeIdStr(it.md) }, { src: "cz", id: safeIdStr(it.cz) }].filter(x => x.id)
+        : (() => {
+            const src = it && it.src === "cz" ? "cz" : "md";
+            let id = src === "cz" ? safeIdStr(it && it.cz) : safeIdStr(it && it.md);
+            if (!id) {
+              const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
+              if (alt) return [{ src: src === "cz" ? "md" : "cz", id: alt }];
+            }
+            return id ? [{ src, id }] : [];
+          })();
+      if (!alId || !sources.length) { failed++; if (alId) failedIds.push(String(alId)); return; }
       checked++;
-      try {
-        const r = await updateSeries(env, alId, src, srcId, force, ratings);
-        matched++;
-        if (r.latest.length) updates[String(alId)] = r.latest;
-      } catch {
-        failed++;
-        failedIds.push(String(alId));
+      const results = await Promise.all(sources.map(async source => ({
+        src: source.src,
+        result: await updateSeries(env, alId, source.src, source.id, force, ratings)
+      })).map(p => p.catch(error => ({ error }))));
+      const good = results.filter(x => x.result);
+      const bad = results.filter(x => x.error);
+      if (!good.length) { failed++; failedIds.push(String(alId)); return; }
+      matched++;
+      const merged = [], seen = new Set();
+      for (const entry of good) for (const chapter of (entry.result.latest || [])) {
+        const key = String(chapter.ch || chapter.cid || "");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        merged.push({ ...chapter, src: entry.src });
       }
+      merged.sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || ""));
+      if (merged.length) updates[String(alId)] = merged.slice(0, 12);
+      if (bad.length) { failed++; failedIds.push(String(alId)); }
     }));
   }
 
@@ -758,12 +771,15 @@ async function handleUpdatesGet(request, env) {
   }
   const updates = {};
   let newest = 0;
-  for (let i = 0; i < favKeys.length; i += 40) {
-    const batch = favKeys.slice(i, i + 40).map((k) => String(k) + "|" + ratingKey);
+  for (let i = 0; i < favKeys.length; i += 20) {
+    const batch = favKeys.slice(i, i + 20).flatMap(k => [
+      String(k) + "|md|" + ratingKey,
+      String(k) + "|cz|" + ratingKey
+    ]);
     const rows = await env.DB.prepare(
       `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
     )
-      .bind(...batch.map(String))
+      .bind(...batch)
       .all();
     for (const r of rows && rows.results ? rows.results : []) {
       const at = Number(r.checked_at || 0);
@@ -771,7 +787,17 @@ async function handleUpdatesGet(request, env) {
       let latest = [];
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const alKey = String(r.al_id || "").split("|")[0];
-      if (latest.length && alKey) { updates[alKey] = latest; newest = Math.max(newest, at); }
+      if (latest.length && alKey) {
+        const merged = [...(updates[alKey] || []), ...latest];
+        const seen = new Set();
+        updates[alKey] = merged.filter(ch => {
+          const key = String(ch.ch || ch.cid || "");
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).sort((a, b) => Date.parse(b.at || "") - Date.parse(a.at || "")).slice(0, 12);
+        newest = Math.max(newest, at);
+      }
     }
   }
   return json({ ok: true, updates, at: newest || now() });
