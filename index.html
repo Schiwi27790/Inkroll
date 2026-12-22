@@ -129,8 +129,10 @@ header.searching .searchbar{display:flex}
 #authBtn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:44px;min-height:44px;max-width:110px;padding:0 8px;gap:6px;border:0;background:transparent;color:var(--ink);font:700 13px/1 var(--body);border-radius:999px}
 #authBtn:hover{background:var(--paper)}
 #authBtn.signed-in{border-radius:999px;border:0;background:transparent;padding:0}
-#authBtn .av{width:32px;height:32px;border-radius:999px;object-fit:cover;background:var(--paper2);flex-shrink:0;border:1px solid var(--line2);display:grid;place-items:center;font:700 13px/1 var(--body);color:var(--ink)}
+#authBtn .av{width:32px;height:32px;border-radius:999px;object-fit:cover;background:var(--paper2);flex-shrink:0;border:1px solid var(--line2);display:grid;place-items:center;font:700 13px/1 var(--body);color:var(--ink);transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease}
 #authBtn .al{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#authBtn.on .av,#authBtn[aria-expanded="true"] .av{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+#authBtn:active .av{transform:scale(.96)}
 #sq.navsearch .navlbl{display:inline}
 /* Bottom tab bar (mobile) */
 .tabbar{display:none}
@@ -152,11 +154,31 @@ header.searching .searchbar{display:flex}
 .acct-id small{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct-av{width:36px;height:36px;border-radius:50%;overflow:hidden;flex-shrink:0;display:grid;place-items:center;background:var(--paper2);border:1px solid var(--line2);font:700 13px/1 var(--body);color:var(--ink)}
 .acct-av img{width:100%;height:100%;object-fit:cover;display:block}
-.acct-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 14px/1.2 var(--body);text-align:left;text-decoration:none;cursor:pointer}
-.acct-item svg{width:24px;height:24px;flex-shrink:0;color:var(--mute);stroke-width:1.75}
+.acct-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:600 14px/1.2 var(--body);text-align:left;text-decoration:none;cursor:pointer;transition:background .18s ease,transform .18s ease}
 .acct-item:hover,.acct-item:focus-visible{background:var(--paper2);outline:none}
-.acct-item.danger,.acct-item.danger svg{color:#e5484d}
+.acct-item:active{transform:scale(.97)}
 .acct-item[hidden]{display:none}
+.acct-ic{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;flex:0 0 34px;background:var(--icbg,rgba(255,255,255,.08));color:var(--ic,#9aa3ad);transition:transform .22s ease,background .18s ease}
+.acct-ic svg,.acct-chev{width:22px;height:22px;stroke-width:2;flex-shrink:0}
+.acct-lbl{flex:1 1 auto;min-width:0}
+.acct-chev{margin-left:auto;color:var(--mute2);transition:transform .2s ease,color .18s ease}
+@media(hover:hover){.acct-item:hover .acct-chev{transform:translateX(4px);color:var(--ink)}.acct-item:hover .acct-ic{animation:acctIconWiggle .28s ease}}
+.acct-item:active .acct-ic{animation:acctIconBounce .24s ease}
+.acct-item:active .acct-chev{transform:translateX(4px)}
+.acct-item.danger .acct-lbl{color:#ff7b7b}
+#accountMenu.menu-opening{animation:acctMenuIn .24s ease}
+#accountMenu.menu-opening .acct-item{opacity:0;animation:acctRowIn .26s ease forwards}
+#accountMenu.menu-opening .acct-item:nth-child(2){animation-delay:.03s}
+#accountMenu.menu-opening .acct-item:nth-child(3){animation-delay:.06s}
+#accountMenu.menu-opening .acct-item:nth-child(4){animation-delay:.09s}
+#accountMenu.menu-opening .acct-item:nth-child(5){animation-delay:.12s}
+#accountMenu.menu-opening .acct-item:nth-child(6){animation-delay:.15s}
+#accountMenu.menu-opening .acct-item:nth-child(7){animation-delay:.18s}
+@keyframes acctMenuIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes acctRowIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes acctIconBounce{0%{transform:scale(1)}40%{transform:scale(.88)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes acctIconWiggle{0%{transform:rotate(0)}30%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}100%{transform:rotate(0)}}
+@media(prefers-reduced-motion:reduce){#accountMenu.menu-opening,#accountMenu.menu-opening .acct-item,.acct-item,.acct-ic,.acct-chev{animation:none!important;transition:none!important;transform:none!important;opacity:1!important}}
 
 /* ---------- Buy Me a Coffee ---------- */
 .iconbtn.bmc{color:#f2c40a}
@@ -753,19 +775,19 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 <div id="acctBackdrop" class="acct-backdrop" hidden></div>
 <div id="accountMenu" class="acct-menu" role="menu" aria-label="Account menu" hidden>
   <div class="acct-id"><span class="acct-av" id="acctAv"></span><span><b id="acctName"></b><small id="acctEmail"></small></span></div>
-  <button id="setBtn" class="acct-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="settingsModal"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
-  <button id="menuUploads" class="acct-item" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M4 17v2h16v-2"/></svg>My uploads</button>
-  <button id="menuProfile" class="acct-item" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Profile</button>
-  <button id="menuAdmin" class="acct-item" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>Admin<span id="adminDot" style="display:none;width:8px;height:8px;border-radius:50%;background:#e05a4f;margin-left:auto;flex:0 0 auto"></span></button>
-  <a id="bmcBtn" class="acct-item" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg>Buy me a coffee</a>
-  <button id="menuSignOut" class="acct-item danger" type="button" role="menuitem"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sign out</button>
+  <button id="setBtn" class="acct-item" type="button" role="menuitem" aria-haspopup="dialog" aria-controls="settingsModal"><span class="acct-ic" style="--ic:#7cb7ff;--icbg:rgba(124,183,255,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 2.83 2.83l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0-2.83-2.83l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="acct-lbl">Settings</span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button id="menuUploads" class="acct-item" type="button" role="menuitem"><span class="acct-ic" style="--ic:#5fd7a7;--icbg:rgba(95,215,167,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></span><span class="acct-lbl">My uploads</span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button id="menuProfile" class="acct-item" type="button" role="menuitem"><span class="acct-ic" style="--ic:#c79bff;--icbg:rgba(199,155,255,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="acct-lbl">Profile</span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <button id="menuAdmin" class="acct-item" type="button" role="menuitem" hidden><span class="acct-ic" style="--ic:#ffbf69;--icbg:rgba(255,191,105,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="acct-lbl">Admin</span><span id="adminDot" style="display:none;width:8px;height:8px;border-radius:50%;background:#e05a4f;margin-left:4px;flex:0 0 auto"></span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <a id="bmcBtn" class="acct-item" href="https://buymeacoffee.com/schiwi" target="_blank" rel="noopener noreferrer" role="menuitem"><span class="acct-ic" style="--ic:#ffd166;--icbg:rgba(255,209,102,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></svg></span><span class="acct-lbl">Buy me a coffee</span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+  <button id="menuSignOut" class="acct-item danger" type="button" role="menuitem"><span class="acct-ic" style="--ic:#ff8a8a;--icbg:rgba(255,138,138,.14)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span><span class="acct-lbl">Sign out</span><svg class="acct-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
 </div>
 <nav class="tabbar" aria-label="Primary">
   <button class="tab" id="tab-home" data-tab="L" type="button" aria-label="Home"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="navdot" hidden></span><span>Home</span></button>
   <button class="tab" id="tab-search" data-tab="S" type="button" aria-label="Search"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="currentColor"/><path d="m21 21-4.35-4.35"/></svg><span>Search</span></button>
   <button class="tab" id="tab-library" data-tab="B" type="button" aria-label="Library"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navdot" hidden></span><span>Library</span></button>
   <button class="tab" id="tab-history" data-tab="H" type="button" aria-label="History"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/><polyline points="12 7 12 12 15.2 13.8" stroke="var(--bg)"/></svg><span>History</span></button>
-  <button class="tab" id="tab-profile" data-tab="P" type="button" aria-label="Profile"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2z"/></svg><span>Profile</span></button>
+  <button class="tab" id="tab-profile" data-tab="P" type="button" aria-label="Profile"><svg class="out" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><svg class="fill" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2z"/></svg><span>Profile</span></button>
 </nav>
 <dialog id="authModal" class="panel" closedby="any" aria-labelledby="authTitle">
   <div id="authSignedOut">
@@ -3337,14 +3359,13 @@ function syncLibDot(){
 }
 function setNav(k){
   ["L","B","H"].forEach(x=>{const b=$("#n"+x);if(!b)return;b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
-  [["L","home"],["B","library"],["H","history"]].forEach(([x,id])=>{const t=$("#tab-"+id);if(!t)return;const on=x===k;t.classList.toggle("active",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
-  if(k!=="S"){const ts=$("#tab-search");if(ts)ts.classList.remove("active")}
-  if(k!=="P"){const tp=$("#tab-profile");if(tp)tp.classList.remove("active")}
+  [["L","home"],["B","library"],["H","history"],["P","profile"]].forEach(([x,id])=>{const t=$("#tab-"+id);if(!t)return;const on=x===k;t.classList.toggle("active",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
+  if(k!=="S"){const ts=$("#tab-search");if(ts){ts.classList.remove("active");ts.removeAttribute("aria-current");}}
 }
 function closeAccountMenu(){
-  const m=$("#accountMenu"),bd=$("#acctBackdrop");if(m)m.hidden=true;if(bd)bd.hidden=true;
-  const tp=$("#tab-profile");if(tp)tp.classList.remove("active");
-  const ab=$("#authBtn");if(ab)ab.setAttribute("aria-expanded","false");
+  const m=$("#accountMenu"),bd=$("#acctBackdrop");if(m){m.hidden=true;m.classList.remove("menu-opening");}if(bd)bd.hidden=true;
+  const tp=$("#tab-profile");if(tp){tp.classList.remove("active");tp.removeAttribute("aria-current");}
+  const ab=$("#authBtn");if(ab){ab.setAttribute("aria-expanded","false");ab.classList.remove("on");}
 }
 function openAccountMenu(){
   const m=$("#accountMenu");if(!m||!gUser)return;
@@ -3355,8 +3376,9 @@ function openAccountMenu(){
   if(nm)nm.textContent=safeText((st.nickname||"").trim()||gUser.name||"Google user",80);
   if(em)em.textContent=safeText(gUser.email||"",120);
   const bd=$("#acctBackdrop");if(bd)bd.hidden=false;
-  m.hidden=false;const tp=$("#tab-profile");if(tp)tp.classList.add("active");
-  const ab=$("#authBtn");if(ab)ab.setAttribute("aria-expanded","true");
+  m.hidden=false;m.classList.remove("menu-opening");void m.offsetWidth;m.classList.add("menu-opening");
+  const tp=$("#tab-profile");if(tp){tp.classList.add("active");tp.setAttribute("aria-current","page");}
+  const ab=$("#authBtn");if(ab){ab.setAttribute("aria-expanded","true");ab.classList.add("on");}
 }
 function toggleAccountMenu(){
   const m=$("#accountMenu");if(!m)return;if(m.hidden)openAccountMenu();else closeAccountMenu();
@@ -3406,7 +3428,7 @@ function route(){
   if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – ItzMangaLoL";window.scrollTo(0,0);shelf("hist");return}
   if(p[1]==="my-uploads"){header.classList.remove("searching");view="uploads";setNav("");document.title="My uploads – ItzMangaLoL";window.scrollTo(0,0);myUploadsPage();return}
   if(p[1]==="upload"){header.classList.remove("searching");view="upload";setNav("");document.title="New series – ItzMangaLoL";window.scrollTo(0,0);uploadFormPage(safeId(p[2]||""));return}
-  if(p[1]==="user"){header.classList.remove("searching");view="user";setNav("");document.title="Profile – ItzMangaLoL";window.scrollTo(0,0);userProfilePage(safeText(p[2]||"",80));return}
+  if(p[1]==="user"){header.classList.remove("searching");view="user";setNav("P");document.title="Profile – ItzMangaLoL";window.scrollTo(0,0);userProfilePage(safeText(p[2]||"",80));return}
   view="home";setNav("L");document.title=homeTitle;
   if($("#q").value.trim())header.classList.add("searching");else header.classList.remove("searching");
   window.scrollTo(0,0);home();
@@ -4469,15 +4491,17 @@ function scheduleCloudSave(){
 function renderAuth(){
   const btn=$("#authBtn");
   if(!btn) return;
+  const menuOpen=!!(document.getElementById("accountMenu") && !document.getElementById("accountMenu").hidden);
   btn.innerHTML="";
   const note=$("#authNote");
   const modal=$("#authModal");
   if(modal) modal.setAttribute("aria-labelledby", gUser ? "authTitleIn" : "authTitle");
   btn.classList.toggle("signed-in",!!gUser);
+  btn.classList.toggle("on",!!(gUser&&menuOpen));
   if(gUser){
     if(gUser.picture){const img=document.createElement("img"); img.className="av"; img.alt=""; img.referrerPolicy="no-referrer"; img.src=safeImg(gUser.picture,""); btn.appendChild(img);}
     else{const fb=document.createElement("span"); fb.className="av"; fb.textContent=(safeText((st.nickname||"").trim()||gUser.name||gUser.email||"U",1)||"U").toUpperCase(); btn.appendChild(fb);}
-    btn.title="Account"; btn.setAttribute("aria-label","Account menu"); btn.setAttribute("aria-haspopup","menu"); btn.setAttribute("aria-controls","accountMenu"); btn.setAttribute("aria-expanded","false");
+    btn.title="Account"; btn.setAttribute("aria-label","Account menu"); btn.setAttribute("aria-haspopup","menu"); btn.setAttribute("aria-controls","accountMenu"); btn.setAttribute("aria-expanded",menuOpen?"true":"false");
     const adminItem=$("#menuAdmin"); if(adminItem) adminItem.hidden=!isAdminUser();
     const out=$("#authSignedOut"), inn=$("#authSignedIn");
     if(out) out.style.display="none";
