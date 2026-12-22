@@ -3397,9 +3397,9 @@ async function series(id){
       if(!mdFeed.length&&!czFeed.length)doSrc();
     }
     const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
-    if(srcMdBtn)srcMdBtn.onclick=()=>{st.src=st.src||{};st.src[id]="md";save();series(id)};
-    if(srcCzBtn)srcCzBtn.onclick=()=>{st.src=st.src||{};st.src[id]="cz";save();series(id)};
-    if(srcAutoBtn)srcAutoBtn.onclick=()=>{if(st.src)delete st.src[id];delete czMatchMem[id];save();series(id)};
+    if(srcMdBtn)srcMdBtn.onclick=()=>app.querySelector('[data-list-source="md"]')?.click();
+    if(srcCzBtn)srcCzBtn.onclick=()=>app.querySelector('[data-list-source="cz"]')?.click();
+    if(srcAutoBtn)srcAutoBtn.onclick=()=>app.querySelector('[data-list-source="all"]')?.click();
     window._meta=meta;
   }catch(e){fail(e)}
 }
