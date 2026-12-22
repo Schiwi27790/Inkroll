@@ -3149,11 +3149,12 @@ async function series(id){
     }
     const t=titleOf(m);
     let [md,czM]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null)]);
-    let mdFeed=[],ext=[];
-    if(md){
+    let mdFeed=[],ext=[],czFeed=[];
+    // Fetch both providers at the same time; a slow source must not hold back the other.
+    const loadMd=async()=>{
+      if(!md)return;
       mdFeed=await getFeed(md).catch(()=>[]);
       // A saved/automatic MangaDex match can become stale or point to the wrong edition.
-      // If it has no readable English chapters, discard that mapping and resolve it again.
       if(!mdFeed.length){
         const scope=contentScopeKey(),oldMd=md;
         if(st.md&&String(st.md[id]||"")===oldMd)delete st.md[id];
@@ -3165,8 +3166,9 @@ async function series(id){
         if(md&&md!==oldMd)mdFeed=await getFeed(md,true).catch(()=>[]);
       }
       if(md)ext=await getExtFeed(md).catch(()=>[]);
-    }
-    const czFeed=czM&&czM.id?await getCzFeed(czM.id).catch(()=>[]):[];
+    };
+    const loadCz=async()=>{if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
+    await Promise.all([loadMd(),loadCz()]);
     const allFeed=mergeChapterFeeds(mdFeed,czFeed);
     const selectedSrc=storedSrc(id)||"all";
     const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:allFeed;
@@ -3293,10 +3295,39 @@ async function series(id){
     };
     app.querySelectorAll("[data-list-source]").forEach(b=>b.onclick=()=>{
       const next=b.dataset.listSource;
-      if(!["all","cz","md"].includes(next)||next===selectedSrc)return;
+      if(!["all","cz","md"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
       st.src=st.src||{};
       if(next==="all")delete st.src[id];else st.src[id]=next;
-      save();series(id);
+      save();
+      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:allFeed;
+      const list=app.querySelector(".chapter-source-tabs");
+      if(list)list.querySelectorAll("[data-list-source]").forEach(x=>x.classList.toggle("on",x.dataset.listSource===next));
+      const count=app.querySelector(".chaphead .pill-count");
+      if(count)count.textContent=nextFeed.length+" chapters";
+      app.querySelectorAll(".srcnote,.gapnote,.chs,.empty").forEach(x=>x.remove());
+      const note= document.createElement("p");
+      note.className="srcnote";
+      if(czFeed.length||mdFeed.length){
+        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":"MangaDex")+'</span><span>'+(next==="all"?"Combined list: "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex. Comizy takes priority for duplicate chapter numbers.":next==="cz"?"Showing chapters supplied by Comizy.":"Showing chapters supplied by MangaDex.")+'</span>';
+        list?.insertAdjacentElement("afterend",note);
+      }
+      const chapterHtml=nextFeed.length?'<div class="chs">'+[...nextFeed].reverse().map(c=>{
+        const rd=isRead(c),nv=(c.versions||[]).length;
+        const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");
+        return '<button class="ch'+(rd?" read":"")+'" type="button" data-c="'+esc(c.id)+'"><span class="chnum">'+(rd?IC.checkSm:"")+'Chapter '+esc(chLabel(c))+'</span>'+(c.t?'<span class="cht">'+esc(c.t)+'</span>':"")+'<em>'+esc(when)+(nv>1?' · '+nv+' versions':"")+' '+IC.chevRsm+'</em></button>';
+      }).join("")+'</div>':'<div class="empty"><div class="orb">'+IC.bookBig+'</div><h3>No readable chapters found</h3><p>No readable English chapters were found on this source.</p></div>';
+      const noteAnchor=app.querySelector(".srcnote")||list;
+      noteAnchor?.insertAdjacentHTML("afterend",chapterHtml);
+      app.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{
+        const c=nextFeed.find(v=>v.id===safeId(x.dataset.c));
+        location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md");
+      });
+      const srcLabel=app.querySelector(".srcnow b");
+      if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":"MangaDex";
+      const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
+      if(srcMdBtn)srcMdBtn.disabled=next==="md";
+      if(srcCzBtn)srcCzBtn.disabled=next==="cz";
+      if(srcAutoBtn)srcAutoBtn.hidden=next==="all";
     });
     bindRails(app);
     // Load my profile publicId first, so Delete buttons work on own comments
