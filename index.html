@@ -650,6 +650,17 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   .rail{padding:6px 8px 10px;margin:-6px -8px 0}
   .hero-in{grid-template-columns:96px minmax(0,1fr);padding:14px}
 }
+/* Mobile footer: compact redesign (mobile only, desktop untouched) */
+@media(max-width:767px){
+  .footcols{gap:16px 12px}
+  .footsupport{padding:12px 14px}
+  .foot-h{font-size:11px}
+  .footlist{gap:0}
+  .footlink{font-size:14px}
+  .footcols .footcol:nth-child(3){grid-column:1/-1}
+  .footcols .footcol:nth-child(3) .footlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .footbottom{font-size:12px;padding-right:80px}
+}
 @media(max-width:380px){
   .hwrap{padding:6px 8px}
   .brand-tile{width:32px;height:32px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
