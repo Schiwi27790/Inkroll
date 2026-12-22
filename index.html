@@ -11,6 +11,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logos/iml-mark-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/logos/iml-mark-180.png">
 <link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
+<link rel="preconnect" href="https://s4.anilist.co">
+<link rel="preconnect" href="https://cool-bread-66ad.jaysw020.workers.dev" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ItzMangaLoL">
 <!-- Short abbreviation: IML = ItzMangaLol -->
@@ -1492,7 +1495,7 @@ const fail=e=>{
   }
 };
 const cardMeta={};
-function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
+function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1}){
   const sid=safeId(id);if(!sid)return"";
   const tt=safeText(t,160)||"Untitled";const cv=safeImg(cover,"");
   cardMeta[sid]={t:safeText(tt,120),cover:cv};
@@ -1500,10 +1503,12 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
   const lab=isSaved?"Remove from saved":"Save series";
   const b=safeText(badge||"",24);
   const extAttrs=external?' target="_blank" rel="noopener noreferrer"':"";
+  const first3=idx>=0&&idx<3;
+  const imgAttrs=first3?` fetchpriority="high"`:" loading="lazy";
   return `<article class="card">
     <a class="poster" href="${esc(href)}"${extAttrs} aria-label="${esc(tt)}">
       <span class="ph" aria-hidden="true">ItzMangaLoL</span>
-      ${cv?`<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
+      ${cv?`<img${imgAttrs} alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
       ${b?`<span class="badge">${ch?IC.bookmarkSm:""}${esc(b)}</span>`:""}
     </a>
     <button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>
@@ -1511,7 +1516,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false}){
     <a class="ttl" href="${esc(href)}"${extAttrs}>${esc(tt)}</a>
   </article>`;
 }
-function savedCard(id,x,kind,resume=false){
+function savedCard(id,x,kind,resume,idx=-1){
   const sid=asSeriesId(id);if(!sid||!x||typeof x!=="object")return"";
   const t=safeText(x.t,160)||"Untitled";const cover=x.cover||"";
   const ch=safeText(x.ch??"",20).trim();
@@ -1522,13 +1527,13 @@ function savedCard(id,x,kind,resume=false){
   const right=isHist?agoMs(x.at):"";
   const cid=safeId(x.cid);
   const href=(isHist&&resume&&cid)?`#/r/${encodeURIComponent(sid)}/${encodeURIComponent(cid)}`:`#/m/${encodeURIComponent(sid)}`;
-  return posterCard({href,id:sid,t,cover,badge,ch,left,right});
+  return posterCard({href,id:sid,t,cover,badge,ch,left,right,idx});
 }
 function railHTML(kind,ids){
   if(!ids.length)return"";
   const isHist=kind==="hist";
-  const cards=ids.map(id=>isHist?savedCard(id,{...(st.fav[id]||{}),...st.hist[id]},"hist",true):savedCard(id,st.fav[id],"fav")).join("");
-  return `<section class="section" data-rail="${kind}">
+  const cards=ids.map((id,i)=>isHist?savedCard(id,{...(st.fav[id]||{}),...st.hist[id]},"hist",true,i):savedCard(id,st.fav[id],"fav",i)).join("");
+  return `<section class="section" data-rail="${kind}"
     <div class="sechead"><h2 class="sec-title">${isHist?"Continue Reading":"In Your Library"}</h2>
       <div class="sechd-r"><a class="link" href="${isHist?"#/history":"#/saved"}">See all ${IC.chevRsm}</a><span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button></div>
     </div>
