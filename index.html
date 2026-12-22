@@ -2655,7 +2655,6 @@ async function checkUpdates(force){
 }
 function autoUpdates(){
   if(st.autoCheck===false)return;
-  if(typeof document!=="undefined"&&document.visibilityState&&document.visibilityState!=="visible")return;
   if(!Object.keys(st.fav||{}).length)return;
   checkUpdates(false);
 }
@@ -4092,7 +4091,8 @@ app.addEventListener("click",e=>{
     el.classList.toggle("on",on);el.setAttribute("aria-pressed",String(on));el.setAttribute("aria-label",lab);el.title=lab;el.innerHTML=on?IC.bookmarkFill:IC.bookmark;
   });
   if(view==="fav"){shelf("fav");return}
-  if(view==="home"&&!browse.q){updRow();if(st.fav[id])checkUpdates(false)}
+  // Force an update check after saving to populate series_latest and show new chapters
+  if(view==="home"&&!browse.q){updRow();checkUpdates(true)}
 });
 // ---- Footer info dialogs, PWA install ----
 const infoModal=$("#infoModal");

@@ -546,7 +546,7 @@ async function handleLogout(request, env) {
 // keeps the cache warm; GET /updates serves it instantly, POST /updates
 // forces a fresh check.
 
-const UPD_CACHE_TTL = 20 * 60 * 1000; // ms; cache considered fresh for 20 min
+const UPD_CACHE_TTL = 5 * 60 * 1000; // ms; cache considered fresh for 5 min
 const UPD_MAX_ITEMS = 400;
 const UPD_CONCURRENCY = 8;
 
@@ -730,7 +730,7 @@ async function handleUpdatesGet(request, env) {
       .all();
     for (const r of rows && rows.results ? rows.results : []) {
       const at = Number(r.checked_at || 0);
-      if (now() - at > 6 * 60 * 60 * 1000) continue; // stale beyond 6h
+      if (now() - at > 60 * 60 * 1000) continue; // stale beyond 1h
       let latest = [];
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const alKey = String(r.al_id || "").split("|")[0];
@@ -998,6 +998,16 @@ async function ensureSubmissionsTables(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS sub_rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL)`),
   ]);
   submissionsTablesReady = true;
+
+  // Ensure Anonymous user exists for anonymous comments
+  try {
+    const existing = await env.DB.prepare("SELECT sub FROM users WHERE sub = 'Anonymous'").first();
+    if (!existing) {
+      await env.DB.prepare("INSERT INTO users (sub, email, name, picture, created_at, updated_at) VALUES ('Anonymous', 'anonymous@itzmangalol.com', 'Anonymous', '', 0, 0)").run();
+    }
+  } catch (e) {
+    // Table may not exist yet; ignore error
+  }
 
   // Ensure comments table has delete_token column for comment deletion feature
   try {
@@ -1729,18 +1739,17 @@ async function handlePostComment(request, env) {
   const parentId = safeText(body && body.parentId, 100);
 
   if (isAnonymous) {
-    // Anonymous comment: generate delete token, store it, return token once
+    // Anonymous comment: generate delete token, store it in localStorage on frontend, return token once
     const deleteToken = makeToken();
-    const tokenHash = deleteToken; // In production, hash with proper crypto (store plain token for this scope)
 
     const id = makeToken();
     const t = now();
-    // Use "Anonymous" for sub since the column has NOT NULL constraint
+    // Use null for sub; the DELETE endpoint handles anonymous flow via delete token
     await env.DB.prepare(
-      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, alId, chapterId, "Anonymous", "Anonymous", "", commentBody, t, t, parentId || null, tokenHash)
+      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null)
       .run();
 
     return json({
