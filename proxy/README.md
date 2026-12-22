@@ -11,7 +11,7 @@ Deployed as `cool-bread-66ad` on Cloudflare Workers.
 - `GET /manga/...`, `/chapter/...`, `/at-home/server/...` — passthrough to `https://api.mangadex.org`
 - `GET /covers/<path>` — MangaDex cover images (`uploads.mangadex.org`)
 
-### Comizy (fallback source)
+### Comizy (preferred followed-update source)
 
 - `GET /cz/titles/search?q=&limit=&page=` — title search
 - `GET /cz/titles/by-slug/<slug>?include=details` — title details
