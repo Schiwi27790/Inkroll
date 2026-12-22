@@ -1893,9 +1893,14 @@ const mdMiss={};
 const mdHint={};
 const nrmT=s=>String(s??"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu,"");
 const mdLink=(x,k)=>String((((x&&x.attributes)||{}).links||{})[k]??"");
+// Curated MangaDex IDs for AniList entries whose English source title differs.
+const MD_KNOWN_MATCHES = {
+  "170400": "abe0bb3b-a05e-4602-aa4f-578e0b962cf9" // The Stellar Swordmaster / Star-Fostered Swordmaster
+};
 function mdTitles(m){
   const t=(m&&m.title)||{};let arr=[t.romaji,t.english,t.native];
   if(Array.isArray(m&&m.synonyms))arr=arr.concat(m.synonyms);
+  if(safeAl(m&&m.id)==="170400")arr.push("Star-Fostered Swordmaster");
   const seen=new Set(),out=[];
   for(const x of arr){
     const s=typeof x==="string"?safeText(x.trim(),120):"";
@@ -1933,6 +1938,14 @@ async function mdOf(id,m,maxTitles=6){
   if(byAl)return found(safeId(byAl.id));
   if(wantMal){const byMal=list.find(x=>mdLink(x,"mal")===wantMal);if(byMal)return found(safeId(byMal.id))}
   if(keys.size){const byT=list.find(x=>!conflict(x)&&same(x));if(byT)return found(safeId(byT.id))}
+  // A known alternate English title can be absent from AniList synonyms and
+  // therefore missed by title search. Verify the curated MangaDex ID by
+  // requiring a non-empty English chapter feed before saving the mapping.
+  const known=safeId(MD_KNOWN_MATCHES[id]||"");
+  if(known){
+    const verified=await getFeed(known,true).catch(()=>[]);
+    if(verified.length)return found(known);
+  }
   if(ok)mdMiss[missKey]=Date.now();
   return null;
 }
