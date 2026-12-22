@@ -1499,7 +1499,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1})
   const b=safeText(badge||"",24);
   const extAttrs=external?' target="_blank" rel="noopener noreferrer"':"";
   const first3=idx>=0&&idx<3;
-  const imgAttrs=first3?` fetchpriority="high"`:" loading="lazy";
+  const imgAttrs=first3?' fetchpriority="high"':' loading="lazy"';
   return `<div class="card" role="group">
     <a class="poster" href="${esc(href)}"${extAttrs} aria-label="${esc(tt)}">
       <span class="ph" aria-hidden="true">ItzMangaLoL</span>
