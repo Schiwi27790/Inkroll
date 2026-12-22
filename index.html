@@ -2615,36 +2615,45 @@ async function serverCheckUpdates(force){
   return j;
 }
 async function clientCheckUpdates(force){
-  st.mdal=(st.mdal&&typeof st.mdal==="object")?st.mdal:{};
-  st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
-  for(const [a,m] of Object.entries(st.md||{})){const alId=safeAl(a),mdId=safeId(m);if(alId&&mdId)st.mdal[mdId]=+alId}
-  const items=Object.entries(st.fav).filter(([a,f])=>{const id=safeAl(a)||safeId(a);return id&&f&&typeof f==="object"});
-  chkDone=0;chkTotal=items.length;updInfo={checked:items.length,matched:0,picked:0,source:"browser"};updDiag=[];updStatus="loading";updRow();
-  const deadline=Date.now()+90000;let okCount=0,failedCount=0,lastErr=null;
-  const cachedList=async(key,loader)=>{const hit=updLatestCache.get(key);if(!force&&hit&&Date.now()-hit.at<UPD_ITEM_TTL)return hit.list;const list=await loader();updLatestCache.set(key,{at:Date.now(),list});return list};
-  const pickOne=async([alKey,f])=>{
-    const a=safeAl(alKey)||safeId(alKey);if(!a)return;
-    const media=cachedMedia(a)||favAsMedia(f);let czId=safeId((st.cz||{})[a]||"");
-    if(!czId){try{const cm=await czMatch(a,media);if(cm){czId=cm.id;st.cz=st.cz||{};st.cz[a]=czId}}catch(e){}}
-    if(!czId){updDiag.push({t:f.t,s:"No Comizy match"});return}
-    updInfo.matched++;
-    const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a];
-    try{
-      const list=await cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
-        const feed=await getCzFeed(czId,true);
-        return feed.slice().sort((x,y)=>isoMs(y.at)-isoMs(x.at)).slice(0,30).map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
-      });
-      if(!list.length){delete st.upd[a];updDiag.push({t:f.t,s:"No chapters on Comizy"});okCount++;return}
-      const picks=pickUnreadCh(list,f,st.hist[a],ls,dis);
-      if(picks.length){keepNewestUpdate(a,picks[0]);updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" (Comizy)"})}
-      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on Comizy"})}
-      okCount++;
-    }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"Comizy check failed"})}
+  // Use the authenticated backend aggregator so every supported provider is checked:
+  // Comizy, MangaDex, WeebCentral, Aqua Manga, and Madara Scans.
+  const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
+  chkDone=0;chkTotal=favEntries.length;
+  updInfo={checked:favEntries.length,matched:0,picked:0,source:"server",failed:0,failedIds:[],unmatched:0};
+  updDiag=[];updStatus="loading";updRow();
+  if(!favEntries.length)return;
+  const {items,unmatched}=await resolveUpdateItems(favEntries);
+  updInfo.unmatched=unmatched.length;
+  if(!items.length){
+    updInfo.source="server";
+    updStatus="ready";
+    return;
+  }
+  const result=await syncRequest("/updates",{
+    method:"POST",
+    body:JSON.stringify({items,force:!!force,ratings:activeRatings()}),
+    signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(force?90000:60000):undefined
+  });
+  if(!result||!result.ok)throw new Error((result&&result.error)||"All-source update check failed");
+  const applied=applyServerUpdates(result.updates||{},{
+    failedIds:Array.isArray(result.failedIds)?result.failedIds:[],
+    cached:false
+  });
+  updInfo={
+    checked:favEntries.length,
+    matched:applied.matched,
+    picked:applied.picked,
+    source:"server",
+    failed:safeNum(result.failed),
+    failedIds:Array.isArray(result.failedIds)?result.failedIds:[],
+    unmatched:unmatched.length
   };
-  for(let i=0;i<items.length;i+=8){if(Date.now()>deadline)break;await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));}
-  for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
-  if(items.length&&okCount===0&&failedCount>0)throw lastErr||new Error("Couldn't reach chapter sources.");
-  st.chkAt=Date.now();save();syncLibDot();
+  chkDone=favEntries.length;
+  if(result.failed&&applied.picked===0&&result.matched===0){
+    throw new Error("No chapter providers returned results. Check the per-series diagnostics and retry.");
+  }
+  st.chkAt=Date.now();
+  save();syncLibDot();
 }
 async function checkUpdates(force){
   const favKeys=Object.keys(st.fav||{});
