@@ -335,6 +335,9 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .rail::-webkit-scrollbar{height:5px}
 .rail::-webkit-scrollbar-thumb{background:var(--acc)}
 .rail .card,.rail-card{flex:0 0 var(--card-w);width:var(--card-w);max-width:var(--card-w);min-width:0;align-self:flex-start;scroll-snap-align:start;scroll-snap-stop:always}
+/* Keep the followed-updates rail stable during touch swipes and async refreshes. */
+[data-upd] .rail{scroll-snap-type:none;scroll-behavior:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+[data-upd] .rail .card{scroll-snap-align:none;scroll-snap-stop:normal}
 .rail .card .poster,.rail-card .poster{aspect-ratio:2/3}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
 .grid .card{width:90%;justify-self:center}
@@ -2390,6 +2393,7 @@ function updList(){
 }
 function updRow(){
   const el=$("#upd");if(!el)return;
+  const oldRail=el.querySelector(".rail"),oldScroll=oldRail?oldRail.scrollLeft:0;
   const l=updList();
   const bv=curBrowse();
   document.title=(l.length?"("+l.length+") ":"")+(bv?bv.title:"ItzMangaLoL – Read manga & manhwa");
@@ -2423,6 +2427,7 @@ function updRow(){
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
+  const newRail=el.querySelector(".rail");if(newRail&&oldScroll>0)newRail.scrollLeft=oldScroll;
   const c=$("#ucl");if(c)c.onclick=()=>{
     st.dismissed=(st.dismissed&&typeof st.dismissed==="object")?st.dismissed:{};
     for(const {id,u} of updList()){
