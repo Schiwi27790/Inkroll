@@ -2728,7 +2728,7 @@ async function home(reset=true){
     const hotP = (reset && !browse.q) ? loadHot() : Promise.resolve();
     const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
-    if(!browse.q&&filt.sort==="LATEST"){
+    if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
         const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
         media=r.items;hasMore=r.more;
@@ -2759,8 +2759,8 @@ async function home(reset=true){
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
-    const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
-    const sub=browse.q?"Search results":(sortSub[filt.sort]||sortSub.LATEST);
+    const sortSub={LATEST:"Latest chapter updates from MangaDex",COMIZY_LATEST:"Latest chapter updates from Comizy",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
+    const sub=browse.q?"Search results":(filt.sort&&sortSub[filt.sort])||sortSub.LATEST);
     const exploreHtml=`<section class="section" data-explore>
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div></div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
