@@ -1601,6 +1601,7 @@ async function handleGetComments(request, env) {
   const chapterId = safeText(url.searchParams.get("chapterId"), 64);
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || DEFAULT_COMMENT_LIMIT), 1), 100);
   const before = safeText(url.searchParams.get("before"), 64);
+  const parentId = safeText(url.searchParams.get("parentId"), 100);
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
 
   let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id

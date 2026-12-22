@@ -19,6 +19,7 @@ function makeDb() {
     libraries: new Map(), // sub -> {sub, data, updated_at}
     user_settings: new Map(), // sub -> {sub, data, updated_at}
     series_latest: new Map(), // al_id -> {al_id, md_id, latest, checked_at}
+    comments: new Map(), // id -> comment row
   };
 
   const norm = (sql) => sql.replace(/\s+/g, " ").trim().toLowerCase();
@@ -74,6 +75,37 @@ function makeDb() {
     if (q.includes("from series_latest") && q.includes("where al_id = ?")) {
       const r = tables.series_latest.get(args[0]);
       return r ? [r] : [];
+    }
+    // Comments GET /comments: SELECT ... FROM comments c LEFT JOIN users u WHERE c.al_id = ?
+    // Optional filters are appended positionally (chapterId, parentId, before) before LIMIT,
+    // so detect them from the SQL and pick args accordingly.
+    if (q.includes("from comments c") && q.includes("left join users")) {
+      const alId = String(args[0] || "");
+      const hasChapter = q.includes("c.chapter_id = ?");
+      const hasParent = q.includes("c.parent_id = ?");
+      const hasBefore = q.includes("c.created_at < ?");
+      const limit = Number(args[args.length - 1] || 50);
+      let idx = 1;
+      let chapterId = "", parentId = "", before = "";
+      if (hasChapter) chapterId = String(args[idx++] || "");
+      if (hasParent) parentId = String(args[idx++] || "");
+      if (hasBefore) before = String(args[idx++] || "");
+      let rows = [...tables.comments.values()].filter((c) => String(c.al_id || "") === alId);
+      if (chapterId) rows = rows.filter((c) => String(c.chapter_id || "") === chapterId);
+      else rows = rows.filter((c) => String(c.chapter_id || "") === "");
+      if (parentId) rows = rows.filter((c) => String(c.parent_id || "") === parentId);
+      else rows = rows.filter((c) => String(c.parent_id || "") === "" || String(c.parent_id || "") === "null");
+      if (before) rows = rows.filter((c) => Number(c.created_at || 0) < Number(before));
+      rows = rows.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0)).slice(0, limit);
+      return rows.map((c) => {
+        const u = tables.users.get(c.sub);
+        return {
+          id: c.id, al_id: c.al_id, chapter_id: c.chapter_id, sub: c.sub,
+          name: c.name, picture: c.picture, body: c.body,
+          created_at: c.created_at, updated_at: c.updated_at,
+          public_id: u ? u.public_id : "",
+        };
+      });
     }
     throw new Error("fake D1: unsupported SQL: " + q);
   }
@@ -260,6 +292,38 @@ test("cron refreshes stale imported series even when favorites are fresh (no sta
     assert.equal(fetched.length, 1, "only the stale series is refreshed (fresh ones skipped, unmapped skipped)");
     assert.ok(db.tables.series_latest.has("999|safe-suggestive"), "imported series cache row created");
     assert.ok(!stub.state.calls.some((u) => u.includes("888")), "unmapped entry does not crash or fetch");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("GET /comments loads top-level comments and does not throw on parentId", async (t) => {
+  const db = makeDb();
+  const sub = "u-comment";
+  db.tables.users.set(sub, { sub, email: "c@example.com", name: "Commenter", picture: "", created_at: 0, updated_at: 0, public_id: "u_pub1" });
+  db.tables.sessions.set("tok-c", { token: "tok-c", sub, expires_at: Date.now() + 3600e3 });
+  const t0 = Date.now();
+  db.tables.comments.set("c1", { id: "c1", al_id: "100", chapter_id: "", sub, name: "Commenter", picture: "", body: "Top level comment", created_at: t0, updated_at: t0, parent_id: null });
+  db.tables.comments.set("c2", { id: "c2", al_id: "100", chapter_id: "", sub, name: "Commenter", picture: "", body: "Reply", created_at: t0 + 1000, updated_at: t0 + 1000, parent_id: "c1" });
+
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, makeFetchStub());
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({}), { status: 200 });
+  try {
+    const res = await worker.fetch(new Request("https://api.test/comments?alId=100&limit=50", { headers: { Authorization: "Bearer tok-c" } }), env);
+    const j = await res.json();
+    assert.equal(j.ok, true, "GET /comments returns ok (no ReferenceError on parentId)");
+    assert.equal(j.comments.length, 1, "only the top-level comment is returned");
+    assert.equal(j.comments[0].id, "c1");
+    assert.equal(j.comments[0].user.publicId, "u_pub1");
+
+    // Fetching replies for a specific parent also works.
+    const res2 = await worker.fetch(new Request("https://api.test/comments?alId=100&parentId=c1&limit=50", { headers: { Authorization: "Bearer tok-c" } }), env);
+    const j2 = await res2.json();
+    assert.equal(j2.ok, true);
+    assert.equal(j2.comments.length, 1, "the reply to c1 is returned");
+    assert.equal(j2.comments[0].id, "c2");
   } finally {
     globalThis.fetch = origFetch;
   }
