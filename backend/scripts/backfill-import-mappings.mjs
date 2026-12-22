@@ -70,10 +70,13 @@ async function cf(pathname, init = {}) {
   return j;
 }
 
-async function d1Query(sql) {
+async function d1Query(sql, params) {
+  // Bound params keep the SQL statement itself tiny (D1 rejects long statement
+  // text with SQLITE_TOOBIG); the data rides in the request body instead.
+  const payload = params && params.length ? { sql, params } : { sql };
   const j = await cf(`/accounts/${ACCOUNT}/d1/database/${DATABASE_ID}/query`, {
     method: "POST",
-    body: JSON.stringify({ sql }),
+    body: JSON.stringify(payload),
   });
   const first = Array.isArray(j.result) ? j.result[0] : j.result;
   return (first && first.results) || [];
@@ -96,6 +99,32 @@ async function searchMd(title) {
   if (!r.ok) throw new Error("MangaDex returned " + r.status);
   const j = await r.json().catch(() => null);
   return Array.isArray(j && j.data) ? j.data : [];
+}
+
+// AniList enrichment: old imports only saved one title string (often AniList
+// romaji), which frequently does not exist on MangaDex (e.g. romanized Korean
+// manhwa titles). Batched AniList queries return every title variant + MAL id,
+// which lets the MangaDex search match by exact links.al / links.mal.
+async function fetchAniList(ids) {
+  const out = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const slice = ids.slice(i, i + 50);
+    const q = `query($ids:[Int]){Page(perPage:50){media(type:MANGA,id_in:$ids){id idMal title{romaji english native} synonyms}}}`;
+    try {
+      const r = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ query: q, variables: { ids: slice.map(Number) } }),
+      });
+      if (!r.ok) throw new Error("AniList " + r.status);
+      const j = await r.json().catch(() => null);
+      for (const m of (j && j.data && j.data.Page && j.data.Page.media) || []) out.set(String(m.id), m);
+    } catch (e) {
+      console.log(`  AniList batch failed (${slice.length} ids): ${e.message}`);
+    }
+    if (i + 50 < ids.length) await sleep(1200);
+  }
+  return out;
 }
 
 // ---- main ---------------------------------------------------------------------
@@ -133,6 +162,8 @@ const searchCache = new Map(); // title -> candidates
 let totalCandidates = 0, totalResolved = 0, totalUnresolved = 0, totalTitleOnly = 0;
 const writes = []; // {sub, data}
 
+// Pass 1: collect unmapped candidates per user.
+const userJobs = [];
 for (const row of scanned) {
   let lib;
   try { lib = JSON.parse(row.data || "{}"); } catch { console.log(`  sub=${row.sub}: unparseable data, skipped`); continue; }
@@ -158,28 +189,60 @@ for (const row of scanned) {
     candidates.push({ al, t, alts: Array.isArray(f.alts) ? f.alts.map(String).filter(Boolean).slice(0, 3) : [] });
   }
   if (!candidates.length) { console.log(`sub=${row.sub}: nothing to do`); continue; }
+  userJobs.push({ sub: row.sub, lib, candidates });
+}
 
+// Pass 2: enrich titles from AniList (batched, 50 ids per request).
+const allIds = [...new Set(userJobs.flatMap((u) => u.candidates.map((c) => c.al)))];
+if (allIds.length) {
+  console.log(`enriching ${allIds.length} unique AniList ids from graphql.anilist.co...`);
+  var ANI = await fetchAniList(allIds);
+  console.log(`AniList media returned for ${ANI.size}/${allIds.length} ids\n`);
+} else {
+  var ANI = new Map();
+}
+
+// Pass 3: resolve mappings via MangaDex search (exact links.al / links.mal).
+for (const { sub, lib, candidates } of userJobs) {
   let resolved = 0;
   const userUnresolved = [];
 
   for (const c of candidates) {
     totalCandidates++;
-    const titles = [c.t, ...c.alts.filter((a) => a.toLowerCase() !== c.t.toLowerCase())].slice(0, 3);
+    const media = ANI.get(c.al);
+    const titles = [];
+    const push = (t) => {
+      t = String(t ?? "").trim();
+      if (t && t.length >= 2 && !titles.some((x) => x.toLowerCase() === t.toLowerCase())) titles.push(t);
+    };
+    if (media) {
+      const tt = (media && media.title) || {};
+      push(tt.english); push(tt.romaji); push(tt.native);
+    }
+    push(c.t);
+    for (const a of c.alts) push(a);
+    for (const s of ((media && media.synonyms) || [])) push(s);
+    const searchTitles = titles.slice(0, 6);
+    const idMal = String((media && media.idMal) || "");
+
     let mdId = "";
     let titleOnlyHit = null;
-    for (const t of titles) {
+    for (const t of searchTitles) {
       try {
         if (!searchCache.has(t)) {
           searchCache.set(t, await searchMd(t));
           await sleep(250); // be gentle with the proxy / upstream
         }
         const cands = searchCache.get(t);
-        const keys = new Set([c.t, ...c.alts].map(nrmT).filter(Boolean));
-        const byAl = cands.find((x) => String((((x || {}).attributes || {}).links || {}).al || "") === c.al);
-        if (byAl && byAl.id) { mdId = String(byAl.id); break; }
+        const keys = new Set(titles.map(nrmT).filter(Boolean));
+        const linksOf = (x) => (((x || {}).attributes || {}).links || {});
+        const byAl = cands.find((x) => String(linksOf(x).al || "") === c.al);
+        const byMal = idMal ? cands.find((x) => String(linksOf(x).mal || "") === idMal) : null;
+        const hit = byAl || byMal;
+        if (hit && hit.id) { mdId = String(hit.id); break; }
         if (!titleOnlyHit) {
           const byTitle = cands.find((x) => {
-            const links = ((x || {}).attributes || {}).links || {};
+            const links = linksOf(x);
             if (links.al && String(links.al) !== c.al) return false; // conflict
             return mdTitlesOf(x).some((k) => keys.has(k));
           });
@@ -201,11 +264,11 @@ for (const row of scanned) {
     }
   }
 
-  console.log(`sub=${row.sub}: ${candidates.length} unmapped fav entries, ${resolved} resolvable via AniList link`);
+  console.log(`sub=${sub}: ${candidates.length} unmapped fav entries, ${resolved} resolvable via exact AniList/MAL link`);
   if (userUnresolved.length) {
     console.log(`  unresolved: ${userUnresolved.slice(0, 5).map((u) => `"${u.t}"`).join(", ")}${userUnresolved.length > 5 ? ` (+${userUnresolved.length - 5} more)` : ""}`);
   }
-  if (resolved) writes.push({ sub: row.sub, data: JSON.stringify(lib) });
+  if (resolved) writes.push({ sub, data: JSON.stringify(lib) });
 }
 
 console.log(`\ntotals: candidates=${totalCandidates} resolved=${totalResolved} unresolved=${totalUnresolved} (of which ${totalTitleOnly} had a title-only match, NOT applied)`);
@@ -224,12 +287,10 @@ if (!writes.length) {
 console.log(`\nwriting ${writes.length} libraries...`);
 let ok = 0;
 for (const w of writes) {
-  const escaped = w.data.replace(/'/g, "''");
-  const sub = String(w.sub).replace(/'/g, "''");
   try {
-    await d1Query(`UPDATE libraries SET data = '${escaped}' WHERE sub = '${sub}'`);
+    await d1Query("UPDATE libraries SET data = ? WHERE sub = ?", [w.data, String(w.sub)]);
     ok++;
-    console.log(`  updated sub=${w.sub}`);
+    console.log(`  updated sub=${w.sub} (${w.data.length} bytes)`);
   } catch (e) {
     console.error(`  FAILED sub=${w.sub}: ${e.message}`);
   }
