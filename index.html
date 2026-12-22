@@ -4663,7 +4663,7 @@ function boardPage(){
     const del=e.target&&e.target.closest?e.target.closest("[data-del-ann]"):null;
     if(!del)return;
     const id=del.getAttribute("data-del-ann");if(!id)return;
-    if(!confirm("Delete this announcement?"))return;
+    if(!(await confirmSheet("Delete this announcement?")))return;
     del.disabled=true;
     try{
       await boardApi("/announcements/"+encodeURIComponent(id),{method:"DELETE"});
@@ -4675,7 +4675,7 @@ function boardPage(){
     const del=e.target&&e.target.closest?e.target.closest("[data-del-chat]"):null;
     if(!del)return;
     const id=del.getAttribute("data-del-chat");if(!id)return;
-    if(!confirm("Delete this message?"))return;
+    if(!(await confirmSheet("Delete this message?")))return;
     del.disabled=true;
     try{
       await boardApi("/chat/"+encodeURIComponent(id),{method:"DELETE"});
@@ -5258,5 +5258,6 @@ window.addEventListener("load",()=>{ renderAuth(); if(syncEnabled()) pullCloudLi
 syncClear();syncThemeBtn();route();
 
 </script>
+<script src="confirm.js" defer></script>
 <script src="spoiler.js" defer></script>
 </body></html>
