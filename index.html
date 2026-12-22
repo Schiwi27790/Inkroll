@@ -4813,8 +4813,11 @@ function initComments(alId,chapterId){
   if(authBtn) authBtn.onclick=function(){openAuth()};
 }
 
-// Delete comment handler
+// Delete comment handler (setup-once)
+var commentDeleteInitialized = false;
 function initCommentDelete(){
+  if (commentDeleteInitialized) return;
+  commentDeleteInitialized = true;
   // Delete button click: show confirm, then delete via API
   // Use event delegation on the app container since .comment-delete buttons
   // are inserted dynamically after comments load
