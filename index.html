@@ -746,7 +746,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .bd-sec:first-of-type{margin-top:0}
 .bd-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .bd-refresh{padding:8px 12px;font-size:12px;border-color:var(--line2);background:var(--paper)}
-.bd-list{display:grid;gap:10px;max-height:min(52vh,480px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bd-list{display:grid;gap:10px;max-height:min(52vh,480px);overflow-y:auto;scrollbar-width:thin}
 .bd-ann{padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
 .bd-ann-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
 .bd-ann-name{font:700 13px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
@@ -767,7 +767,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-unsent{color:var(--mute);font-style:italic;font-size:13px}
 .bd-del{margin-left:auto;border:0;background:transparent;color:var(--mute2);font:600 11px/1 var(--body);padding:5px 7px;border-radius:7px;flex-shrink:0;transition:color .14s,background .14s}
 .bd-del:hover{color:#ff6b5e;background:color-mix(in srgb,var(--acc) 12%,transparent)}
-.bd-chat-list{height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
+.bd-chat-list{max-height:min(58vh,520px);overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
 .bd-composer{display:grid;gap:8px;margin:12px 0 4px}
 .bd-admin-ann{margin:0 0 18px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--acc) 25%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--acc) 5%,var(--paper))}
 .bd-label{font:700 13px/1.2 var(--body);color:var(--ink)}
@@ -786,7 +786,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-err .btn{padding:8px 12px;font-size:12px}
 @media(max-width:520px){
   .bd-ann{padding:12px 13px}
-  .bd-chat-list{height:56vh;padding:12px}
+  .bd-chat-list{max-height:56vh;padding:12px}
   .bd-textarea{font-size:16px}
 }
 </style>
@@ -3450,6 +3450,8 @@ function toggleSearch(){
 function route(){
   clearFail();alStaleNoted=false;
   stopBoardPolling();
+  /* Clean home URL: drop the "#/" fragment so the bar shows just the domain */
+  if(location.hash==="#/"||location.hash==="#"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   const h=location.hash.slice(1)||"/",p=h.split("/").map(x=>{try{return decodeURIComponent(x)}catch(e){return ""}});
   syncLibDot();
   closeAccountMenu();
