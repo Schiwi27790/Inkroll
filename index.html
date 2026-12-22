@@ -767,8 +767,9 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-unsent{color:var(--mute);font-style:italic;font-size:13px}
 .bd-del{margin-left:auto;border:0;background:transparent;color:var(--mute2);font:600 11px/1 var(--body);padding:5px 7px;border-radius:7px;flex-shrink:0;transition:color .14s,background .14s}
 .bd-del:hover{color:#ff6b5e;background:color-mix(in srgb,var(--acc) 12%,transparent)}
-.bd-chat-list{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
+.bd-chat-list{height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
 .bd-composer{display:grid;gap:8px;margin:12px 0 4px}
+.bd-admin-ann{margin:0 0 18px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--acc) 25%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--acc) 5%,var(--paper))}
 .bd-label{font:700 13px/1.2 var(--body);color:var(--ink)}
 .bd-textarea{width:100%;min-height:80px;padding:11px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);color:var(--ink);font:500 14px/1.45 var(--body);resize:vertical}
 .bd-textarea:focus{outline:2px solid var(--acc);outline-offset:2px}
@@ -785,7 +786,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-err .btn{padding:8px 12px;font-size:12px}
 @media(max-width:520px){
   .bd-ann{padding:12px 13px}
-  .bd-chat-list{max-height:56vh;padding:12px}
+  .bd-chat-list{height:56vh;padding:12px}
   .bd-textarea{font-size:16px}
 }
 </style>
@@ -1068,7 +1069,7 @@ a.bd-msg-name:hover{text-decoration:underline}
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-u</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-w</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -4407,7 +4408,7 @@ async function loadChapterPages(subId, chapterId, container){
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-u").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-w").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
@@ -4539,14 +4540,14 @@ function boardPage(){
       ? '<div class="bd-signin"><p>Chat posting is unavailable right now.</p></div>'
       : '<div class="bd-signin"><p>Sign in to join the community chat.</p><button class="btn primary" id="bdSignIn" type="button">Sign in</button></div>');
   const annFormHtml=admin
-    ? '<form id="bdAnnForm" class="bd-composer"><label class="bd-label" for="bdAnnBody">Post an announcement</label><textarea id="bdAnnBody" class="bd-textarea" maxlength="2000" rows="3" placeholder="Write an update for readers…"></textarea><div class="bd-compose-foot"><span class="bd-count" id="bdAnnCount">0 / 2000</span><button class="btn primary" id="bdAnnPost" type="submit">Post</button></div></form>'
+    ? '<form id="bdAnnForm" class="bd-composer bd-admin-ann"><label class="bd-label" for="bdAnnBody">Post an announcement</label><textarea id="bdAnnBody" class="bd-textarea" maxlength="2000" rows="3" placeholder="Write an update for readers…"></textarea><div class="bd-compose-foot"><span class="bd-count" id="bdAnnCount">0 / 2000</span><button class="btn primary" id="bdAnnPost" type="submit">Post</button></div></form>'
     : "";
   $c.innerHTML=''
     +'<div class="bd-wrap">'
+    +annFormHtml
     +'<div class="pagehead"><h1 class="page-title">Board</h1><p class="sec-sub">Site announcements and community chat from ItzMangaLoL.</p></div>'
     +'<section class="bd-sec" aria-labelledby="bdAnnTitle">'
     +'<div class="bd-sec-head"><div><h2 id="bdAnnTitle" class="sec-title sm">Announcements</h2><p class="sec-sub">News and updates from ItzMangaLoL.</p></div><button id="bdRefresh" class="btn bd-refresh" type="button">Refresh</button></div>'
-    +annFormHtml
     +'<div id="bdAnnList" class="bd-list" aria-live="polite"><div class="bd-loading"><span class="spinner"></span>Loading announcements…</div></div>'
     +'</section>'
     +'<section class="bd-sec" aria-labelledby="bdChatTitle">'
@@ -4556,6 +4557,17 @@ function boardPage(){
     +'</section>'
     +'</div>';
   const annList=$("#bdAnnList"),chatList=$("#bdChatList"),refreshBtn=$("#bdRefresh");
+  // Keep page scrolling from chaining through the board lists: a wheel/touch
+  // gesture over a list is consumed by the list — it scrolls when it overflows
+  // and simply does nothing when it doesn't, so the page never jumps around.
+  function guardListScroll(el){
+    if(!el)return;
+    const handler=e=>{if(el.scrollHeight<=el.clientHeight+1)e.preventDefault();};
+    el.addEventListener("wheel",handler,{passive:false});
+    el.addEventListener("touchmove",handler,{passive:false});
+  }
+  guardListScroll(annList);
+  guardListScroll(chatList);
   let loading=false,pendingReload=false,pendingScroll=false,lastJson="",firstRender=true,hasData=false;
   function renderBoardData(data,forceScroll){
     const anns=Array.isArray(data.announcements)?data.announcements:[];
