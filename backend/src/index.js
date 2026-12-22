@@ -953,14 +953,14 @@ async function handleUpdatesGet(request, env) {
 // manually bookmarked ones.
 //
 // Free-plan budget (https://developers.cloudflare.com/workers/platform/limits/):
-//   - 50 subrequests per invocation  -> CRON_MAX_SERIES stays <= 40 (headroom
-//     for redirects and any other subrequests in the same invocation)
+//   - 50 subrequests per invocation  -> keep source jobs capped at 12 because
+//     each experimental HTML catalog check makes two upstream requests
 //   - 10 ms CPU per cron invocation  -> CRON_MAX_LIBS stays small: parsing full
 //     library JSON blobs is the dominant CPU cost of a fire
 //   - 15 min wall clock per fire     -> ~40 paced fetches finish in well under
 //     a minute; the D1 overlap lock (below) prevents a slow fire from stacking
 const CRON_MAX_LIBS = 20; // libraries parsed per fire (CPU budget: 10 ms cron CPU)
-const CRON_MAX_SERIES = 24; // max source jobs; WC uses 2 subrequests (24 jobs stays below 50)
+const CRON_MAX_SERIES = 12; // max source jobs; experimental HTML catalogs use 2 subrequests each
 const CRON_MAX_JOBS = 400; // max collected jobs; the refresh cap is applied after
 // stale-filtering + oldest-first sorting so recently added (e.g. imported)
 // series are not starved by a long list of already-fresh favorites.
