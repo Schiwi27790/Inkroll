@@ -155,4 +155,29 @@ CREATE TABLE IF NOT EXISTS sub_rate_limits (
   window_start INTEGER NOT NULL
 );
 
+-- Announcement board posts (admin-authored, public read).
+CREATE TABLE IF NOT EXISTS announcements (
+  id TEXT PRIMARY KEY,
+  sub TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(created_at DESC);
+
+-- Community chat messages (signed-in users post, public read, admin/author delete).
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  sub TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  picture TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC);
+
 

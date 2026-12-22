@@ -1611,6 +1611,161 @@ async function handlePostComment(request, env) {
   }, 201);
 }
 
+// ---- Announcement board + community chat ----
+const MAX_ANNOUNCEMENT_BODY = 2000;
+const MAX_CHAT_BODY = 300;
+const BOARD_ANNOUNCEMENTS_LIMIT = 20;
+const BOARD_CHAT_LIMIT = 80;
+const CHAT_COOLDOWN_MS = 2000;
+let boardTablesReady = false;
+
+async function ensureBoardTables(env) {
+  if (boardTablesReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS announcements (
+      id TEXT PRIMARY KEY,
+      sub TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`
+  ).run();
+  await env.DB.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(created_at DESC)"
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS chat_messages (
+      id TEXT PRIMARY KEY,
+      sub TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      picture TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+    )`
+  ).run();
+  await env.DB.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC)"
+  ).run();
+  boardTablesReady = true;
+}
+
+// Public: announcements + recent chat messages (marks own/admin messages when signed in).
+async function handleGetBoard(request, env) {
+  await ensureBoardTables(env);
+  const session = await getSession(env, request);
+  const annRows = await env.DB.prepare(
+    "SELECT id, name, body, created_at FROM announcements ORDER BY created_at DESC, id DESC LIMIT ?"
+  ).bind(BOARD_ANNOUNCEMENTS_LIMIT).all();
+  const chatRows = await env.DB.prepare(
+    `SELECT c.id, c.sub, c.name, c.picture, c.body, c.created_at, u.public_id, u.email
+     FROM chat_messages c LEFT JOIN users u ON u.sub = c.sub
+     ORDER BY c.created_at DESC, c.id DESC LIMIT ?`
+  ).bind(BOARD_CHAT_LIMIT).all();
+  const announcements = (annRows && annRows.results ? annRows.results : []).map((r) => ({
+    id: safeText(r.id),
+    name: safeText(r.name || "ItzMangaLoL", 120),
+    body: safeText(r.body, MAX_ANNOUNCEMENT_BODY),
+    createdAt: Number(r.created_at || 0),
+  }));
+  const chat = (chatRows && chatRows.results ? chatRows.results : [])
+    .slice()
+    .reverse()
+    .map((r) => ({
+      id: safeText(r.id),
+      name: safeText(r.name || "Reader", 120),
+      picture: safeText(r.picture || "", 500),
+      publicId: safeText(r.public_id || "", 80),
+      admin: isAdminEmail(env, r.email || ""),
+      mine: !!(session && safeText(r.sub, 128) === session.user.sub),
+      body: safeText(r.body, MAX_CHAT_BODY),
+      createdAt: Number(r.created_at || 0),
+    }));
+  return json({ ok: true, announcements, chat });
+}
+
+// Admin only: post an announcement.
+async function handlePostAnnouncement(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  if (!isAdminEmail(env, session.user.email)) return json({ ok: false, error: "Forbidden" }, 403);
+  const body = await readJson(request);
+  const text = safeText(body && body.body, MAX_ANNOUNCEMENT_BODY + 1).trim();
+  if (!text) return json({ ok: false, error: "Announcement is empty" }, 400);
+  if (text.length > MAX_ANNOUNCEMENT_BODY) return json({ ok: false, error: "Announcement is too long" }, 400);
+  await ensureBoardTables(env);
+  const id = makeToken();
+  const t = now();
+  const name = safeText(session.user.name || "ItzMangaLoL", 120) || "ItzMangaLoL";
+  await env.DB.prepare(
+    "INSERT INTO announcements (id, sub, name, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(id, session.user.sub, name, text, t, t).run();
+  return json({ ok: true, announcement: { id, name, body: text, createdAt: t } }, 201);
+}
+
+// Admin only: delete an announcement.
+async function handleDeleteAnnouncement(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  if (!isAdminEmail(env, session.user.email)) return json({ ok: false, error: "Forbidden" }, 403);
+  await ensureBoardTables(env);
+  await env.DB.prepare("DELETE FROM announcements WHERE id = ?").bind(id).run();
+  return json({ ok: true });
+}
+
+// Signed-in users only: post a chat message (short cooldown per user).
+async function handlePostChat(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const body = await readJson(request);
+  const text = safeText(body && body.body, MAX_CHAT_BODY + 1).trim();
+  if (!text) return json({ ok: false, error: "Message is empty" }, 400);
+  if (text.length > MAX_CHAT_BODY) return json({ ok: false, error: "Message is too long" }, 400);
+  await ensureBoardTables(env);
+  const t = now();
+  const last = await env.DB.prepare(
+    "SELECT created_at FROM chat_messages WHERE sub = ? ORDER BY created_at DESC LIMIT 1"
+  ).bind(session.user.sub).first();
+  if (last && t - Number(last.created_at || 0) < CHAT_COOLDOWN_MS) {
+    return json({ ok: false, error: "Slow down a moment before sending again." }, 429);
+  }
+  const id = makeToken();
+  const name = safeText(session.user.name || "Reader", 120) || "Reader";
+  const picture = safeText(session.user.picture || "", 500);
+  await env.DB.prepare(
+    "INSERT INTO chat_messages (id, sub, name, picture, body, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(id, session.user.sub, name, picture, text, t).run();
+  return json({
+    ok: true,
+    message: {
+      id,
+      name,
+      picture,
+      publicId: "",
+      admin: isAdminEmail(env, session.user.email),
+      mine: true,
+      body: text,
+      createdAt: t,
+    },
+  }, 201);
+}
+
+// Signed-in users: delete own message; admin can delete any message.
+async function handleDeleteChat(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  await ensureBoardTables(env);
+  const row = await env.DB.prepare("SELECT sub FROM chat_messages WHERE id = ?").bind(id).first();
+  if (!row) return json({ ok: false, error: "Not found" }, 404);
+  const admin = isAdminEmail(env, session.user.email);
+  if (!admin && safeText(row.sub, 128) !== session.user.sub) {
+    return json({ ok: false, error: "Forbidden" }, 403);
+  }
+  await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?").bind(id).run();
+  return json({ ok: true });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1643,6 +1798,22 @@ export default {
         res = await handleGetComments(request, env);
       } else if (request.method === "POST" && url.pathname === "/comments") {
         res = await handlePostComment(request, env);
+      } else if (request.method === "GET" && url.pathname === "/board") {
+        res = await handleGetBoard(request, env);
+      } else if (request.method === "POST" && url.pathname === "/announcements") {
+        res = await handlePostAnnouncement(request, env);
+      } else if (url.pathname.startsWith("/announcements/")) {
+        const aid = safeText(url.pathname.slice("/announcements/".length), 100);
+        res = (aid && request.method === "DELETE")
+          ? await handleDeleteAnnouncement(request, env, aid)
+          : json({ ok: false, error: "Not found" }, 404);
+      } else if (request.method === "POST" && url.pathname === "/chat") {
+        res = await handlePostChat(request, env);
+      } else if (url.pathname.startsWith("/chat/")) {
+        const cid = safeText(url.pathname.slice("/chat/".length), 100);
+        res = (cid && request.method === "DELETE")
+          ? await handleDeleteChat(request, env, cid)
+          : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "GET" && url.pathname === "/admin/requests") {
         res = await handleAdminGetRequests(request, env);
       } else if (request.method === "POST" && url.pathname === "/admin/requests") {

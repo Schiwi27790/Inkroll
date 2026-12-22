@@ -100,6 +100,16 @@ header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);bac
 .navlink:hover{color:var(--ink);background:var(--paper)}
 .navlink.on{color:var(--acc)}
 .navlink svg{width:24px;height:24px;flex-shrink:0;stroke-width:1.75}
+.navboard{display:none}
+@media(min-width:768px){.navboard{display:inline-flex}}
+@media(min-width:768px) and (max-width:919px){
+  .hnav{gap:2px;margin-left:6px}
+  .navlink{padding:0 8px;gap:5px;font-size:13px}
+  .navlink svg{width:22px;height:22px}
+  .brand{gap:8px}
+  .brand-word{font-size:17px}
+  .brand-badge{font-size:12px;padding:3px 7px}
+}
 .navdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);flex-shrink:0}
 .navdot[hidden]{display:none!important}
 .iconbtn{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--mute);transition:background .16s,color .16s,border-color .16s,transform .12s}
@@ -135,7 +145,7 @@ header.searching .searchbar{display:flex}
 #authBtn.on .av,#authBtn[aria-expanded="true"] .av{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 #authBtn:active .av{transform:scale(.96)}
 #sq.navsearch .navlbl{display:inline}
-@media(min-width:768px) and (max-width:839px){#sq.navsearch .navlbl{display:none}.navsearch{width:44px;padding:0}}
+@media(min-width:768px) and (max-width:919px){#sq.navsearch .navlbl{display:none}.navsearch{width:44px;padding:0}}
 /* Bottom tab bar (mobile) */
 .tabbar{display:none}
 .tab{position:relative;flex:1 1 0;min-width:44px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:0;background:transparent;color:var(--mute);font:600 11px/1.15 var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -730,6 +740,52 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 .subrev-pages img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--paper3);border:1px solid var(--line)}
 .subrev-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .subrev-note{width:100%;min-height:90px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);font:500 14px/1.4 var(--body);margin-top:10px}
+/* Board: announcements + community chat */
+.bd-wrap{max-width:860px;margin:0 auto;padding:6px 4px 40px}
+.bd-sec{margin-top:26px}
+.bd-sec:first-of-type{margin-top:0}
+.bd-sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bd-refresh{padding:8px 12px;font-size:12px;border-color:var(--line2);background:var(--paper)}
+.bd-list{display:grid;gap:10px}
+.bd-ann{padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:var(--shadow)}
+.bd-ann-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
+.bd-ann-name{font:700 13px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
+.bd-badge{display:inline-flex;align-items:center;padding:3px 7px;border-radius:999px;font:700 10px/1.1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent);white-space:nowrap}
+.bd-ann-body{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:14.5px;line-height:1.55;color:var(--ink)}
+.bd-msg{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.bd-msg + .bd-msg{margin-top:12px}
+.bd-av{width:36px;height:36px;min-width:36px;border-radius:50%;overflow:hidden;background:var(--paper);border:1px solid var(--line2);display:grid;place-items:center;color:var(--mute);flex:0 0 auto}
+.bd-av img{width:100%;height:100%;object-fit:cover;display:block}
+.bd-av-fb{display:grid;place-items:center;width:100%;height:100%;font:700 13px/1 var(--body);color:var(--mute)}
+.bd-msg-main{min-width:0;flex:1}
+.bd-msg-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.bd-msg-name{font:700 13px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
+a.bd-msg-name:hover{text-decoration:underline}
+.bd-msg-time{color:var(--mute2);font-size:11px;white-space:nowrap}
+.bd-msg-body{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:14px;line-height:1.5}
+.bd-del{margin-left:auto;border:0;background:transparent;color:var(--mute2);font:600 11px/1 var(--body);padding:5px 7px;border-radius:7px;flex-shrink:0;transition:color .14s,background .14s}
+.bd-del:hover{color:#ff6b5e;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.bd-chat-list{max-height:min(58vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper2);scrollbar-width:thin}
+.bd-composer{display:grid;gap:8px;margin:12px 0 4px}
+.bd-label{font:700 13px/1.2 var(--body);color:var(--ink)}
+.bd-textarea{width:100%;min-height:80px;padding:11px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);color:var(--ink);font:500 14px/1.45 var(--body);resize:vertical}
+.bd-textarea:focus{outline:2px solid var(--acc);outline-offset:2px}
+.bd-chat-form{margin-top:12px}
+.bd-chat-form .bd-textarea{min-height:54px;max-height:180px}
+.bd-compose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bd-compose-foot .btn{padding:10px 16px;font-size:12.5px}
+.bd-count{color:var(--mute2);font-size:11.5px}
+.bd-signin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-top:12px;border:1px dashed var(--line2);border-radius:14px;background:var(--paper)}
+.bd-signin p{margin:0;color:var(--mute);font-size:13px}
+.bd-loading,.bd-empty{color:var(--mute);font-size:13px;padding:14px 4px}
+.bd-chat-list .bd-empty{padding:18px 4px;text-align:center}
+.bd-err{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#d45a4a;font-size:13px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--acc) 8%,var(--paper))}
+.bd-err .btn{padding:8px 12px;font-size:12px}
+@media(max-width:520px){
+  .bd-ann{padding:12px 13px}
+  .bd-chat-list{max-height:56vh;padding:12px}
+  .bd-textarea{font-size:16px}
+}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -750,6 +806,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </a>
       <nav class="hnav" aria-label="Primary">
         <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Explore</span><span class="navdot" hidden></span></button>
+        <button id="nC" class="navlink navboard" type="button" aria-label="Board" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="navlbl">Board</span></button>
         <button id="nB" class="navlink" type="button" aria-label="Library" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navlbl">Library</span><span class="navdot" hidden></span></button>
         <button id="nH" class="navlink" type="button" aria-label="History" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="navlbl">History</span></button>
       </nav>
@@ -781,7 +838,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 </div>
 <nav class="tabbar" aria-label="Primary">
   <button class="tab" id="tab-home" data-tab="L" type="button" aria-label="Home"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="navdot" hidden></span><span>Home</span></button>
-  <button class="tab" id="tab-search" data-tab="S" type="button" aria-label="Search"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="currentColor"/><path d="m21 21-4.35-4.35"/></svg><span>Search</span></button>
+  <button class="tab" id="tab-board" data-tab="C" type="button" aria-label="Board"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span>Board</span></button>
   <button class="tab" id="tab-library" data-tab="B" type="button" aria-label="Library"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navdot" hidden></span><span>Library</span></button>
   <button class="tab" id="tab-history" data-tab="H" type="button" aria-label="History"><svg class="out" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.2 13.8"/></svg><svg class="fill" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/><polyline points="12 7 12 12 15.2 13.8" stroke="var(--bg)"/></svg><span>History</span></button>
   <button class="tab" id="tab-profile" data-tab="P" type="button" aria-label="Profile"><svg class="out" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><svg class="fill" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2z"/></svg><span>Profile</span></button>
@@ -993,6 +1050,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <div class="footcol">
         <h4 class="foot-h">Community</h4>
         <ul class="footlist">
+          <li><a class="footlink" href="#/board">Board</a></li>
           <li><button class="footlink" type="button" data-request>Request a series</button></li>
           <li><button class="footlink" type="button" data-info="help">How it works</button></li>
         </ul>
@@ -1008,7 +1066,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-r</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-s</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -3350,9 +3408,8 @@ function syncLibDot(){
   document.querySelectorAll(".navdot").forEach(d=>{if(has)d.removeAttribute("hidden");else d.setAttribute("hidden","")});
 }
 function setNav(k){
-  ["L","B","H"].forEach(x=>{const b=$("#n"+x);if(!b)return;b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
-  [["L","home"],["B","library"],["H","history"],["P","profile"]].forEach(([x,id])=>{const t=$("#tab-"+id);if(!t)return;const on=x===k;t.classList.toggle("active",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
-  if(k!=="S"){const ts=$("#tab-search");if(ts){ts.classList.remove("active");ts.removeAttribute("aria-current");}}
+  ["L","C","B","H"].forEach(x=>{const b=$("#n"+x);if(!b)return;b.classList.toggle("on",x===k);b.setAttribute("aria-pressed",String(x===k))});
+  [["L","home"],["C","board"],["B","library"],["H","history"],["P","profile"]].forEach(([x,id])=>{const t=$("#tab-"+id);if(!t)return;const on=x===k;t.classList.toggle("active",on);if(on)t.setAttribute("aria-current","page");else t.removeAttribute("aria-current")});
 }
 function closeAccountMenu(){
   const m=$("#accountMenu"),bd=$("#acctBackdrop");if(m){m.hidden=true;m.classList.remove("menu-opening");}if(bd)bd.hidden=true;
@@ -3377,21 +3434,19 @@ function toggleAccountMenu(){
 }
 function toggleSearch(){
   const open=!header.classList.contains("searching");
-  const ts=$("#tab-search");
   if(open){
     header.classList.add("searching");
     setNav("S");
-    if(ts){ts.classList.add("active");ts.setAttribute("aria-current","page");}
     const q=$("#q");q.focus();try{q.select()}catch(e){}}
   else{
     const had=!!$("#q").value.trim();header.classList.remove("searching");
-    if(ts){ts.classList.remove("active");ts.removeAttribute("aria-current");}
     if(had){$("#q").value="";syncClear();if(view==="home"){home()}else location.hash="#/"}
-    else{ if(view==="home")setNav("L"); else if(view==="fav")setNav("B"); else if(view==="hist")setNav("H"); else setNav(""); }
+    else{ if(view==="home")setNav("L"); else if(view==="board")setNav("C"); else if(view==="fav")setNav("B"); else if(view==="hist")setNav("H"); else setNav(""); }
   }
 }
 function route(){
   clearFail();alStaleNoted=false;
+  stopBoardPolling();
   const h=location.hash.slice(1)||"/",p=h.split("/").map(x=>{try{return decodeURIComponent(x)}catch(e){return ""}});
   syncLibDot();
   closeAccountMenu();
@@ -3418,6 +3473,7 @@ function route(){
   }
   if(p[1]==="saved"){header.classList.remove("searching");view="fav";setNav("B");document.title="Your Library – ItzMangaLoL";window.scrollTo(0,0);shelf("fav");return}
   if(p[1]==="history"){header.classList.remove("searching");view="hist";setNav("H");document.title="Continue Reading – ItzMangaLoL";window.scrollTo(0,0);shelf("hist");return}
+  if(p[1]==="board"){header.classList.remove("searching");view="board";setNav("C");document.title="Board – ItzMangaLoL";window.scrollTo(0,0);boardPage();return}
   if(p[1]==="my-uploads"){header.classList.remove("searching");view="uploads";setNav("");document.title="My uploads – ItzMangaLoL";window.scrollTo(0,0);myUploadsPage();return}
   if(p[1]==="upload"){header.classList.remove("searching");view="upload";setNav("");document.title="New series – ItzMangaLoL";window.scrollTo(0,0);uploadFormPage(safeId(p[2]||""));return}
   if(p[1]==="user"){header.classList.remove("searching");view="user";setNav("P");document.title="Profile – ItzMangaLoL";window.scrollTo(0,0);userProfilePage(safeText(p[2]||"",80));return}
@@ -3434,10 +3490,14 @@ $("#nL").onclick=()=>{
   $("#q").value="";syncClear();header.classList.remove("searching");
   const h=location.hash;if(!h||h==="#/"||h==="#"){route()}else location.hash="#/";
 };
+$("#nC").onclick=()=>{
+  $("#q").value="";syncClear();header.classList.remove("searching");
+  const h=location.hash;if(h==="#/board"){route()}else location.hash="#/board";
+};
 $("#nB").onclick=()=>{location.hash="#/saved"};
 $("#nH").onclick=()=>{location.hash="#/history"};
 const tabHome=$("#tab-home");if(tabHome)tabHome.onclick=()=>$("#nL").click();
-const tabSearch=$("#tab-search");if(tabSearch)tabSearch.onclick=()=>$("#sq").click();
+const tabBoard=$("#tab-board");if(tabBoard)tabBoard.onclick=()=>$("#nC").click();
 const tabLibrary=$("#tab-library");if(tabLibrary)tabLibrary.onclick=()=>$("#nB").click();
 const tabHistory=$("#tab-history");if(tabHistory)tabHistory.onclick=()=>$("#nH").click();
 const tabProfile=$("#tab-profile");if(tabProfile)tabProfile.onclick=()=>{if(gUser)toggleAccountMenu();else openAuth()};
@@ -4345,7 +4405,7 @@ async function loadChapterPages(subId, chapterId, container){
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-a").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-s").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
@@ -4453,6 +4513,182 @@ function initChapterComments(alId,chapterId){
   };
   var authBtn=$("#chapterCommentAuth");
   if(authBtn) authBtn.onclick=function(){openAuth()};
+}
+// ---- Board: announcements + community chat ----
+let boardPollTimer=null;
+function stopBoardPolling(){if(boardPollTimer){clearInterval(boardPollTimer);boardPollTimer=null;}}
+function boardApi(path,opts={}){return syncEnabled()?syncRequest(path,opts):syncRequestPublic(path,opts);}
+function boardTimeHtml(ms){
+  const ts=Number(ms)||0;
+  let rel="";
+  if(ts){try{rel=agoIso(new Date(ts).toISOString())}catch(e){}}
+  const full=ts?new Date(ts).toLocaleString():"";
+  return '<span class="bd-msg-time"'+(full?' title="'+esc(full)+'"':'')+'>'+esc(rel||"just now")+'</span>';
+}
+function boardPage(){
+  stopBoardPolling();
+  const $c=app||$("#app"); if(!$c) return;
+  const canChat=syncEnabled();
+  const admin=isAdminUser()&&canChat;
+  const chatComposerHtml=canChat
+    ? '<form id="bdChatForm" class="bd-composer bd-chat-form"><label class="sr" for="bdChatBody">Chat message</label><textarea id="bdChatBody" class="bd-textarea" maxlength="300" rows="2" placeholder="Write a message…"></textarea><div class="bd-compose-foot"><span class="bd-count" id="bdChatCount">0 / 300</span><button class="btn primary" id="bdChatSend" type="submit">Send</button></div></form>'
+    : (gUser
+      ? '<div class="bd-signin"><p>Chat posting is unavailable right now.</p></div>'
+      : '<div class="bd-signin"><p>Sign in to join the community chat.</p><button class="btn primary" id="bdSignIn" type="button">Sign in</button></div>');
+  const annFormHtml=admin
+    ? '<form id="bdAnnForm" class="bd-composer"><label class="bd-label" for="bdAnnBody">Post an announcement</label><textarea id="bdAnnBody" class="bd-textarea" maxlength="2000" rows="3" placeholder="Write an update for readers…"></textarea><div class="bd-compose-foot"><span class="bd-count" id="bdAnnCount">0 / 2000</span><button class="btn primary" id="bdAnnPost" type="submit">Post</button></div></form>'
+    : "";
+  $c.innerHTML=''
+    +'<div class="bd-wrap">'
+    +'<div class="pagehead"><h1 class="page-title">Board</h1><p class="sec-sub">Site announcements and community chat from ItzMangaLoL.</p></div>'
+    +'<section class="bd-sec" aria-labelledby="bdAnnTitle">'
+    +'<div class="bd-sec-head"><div><h2 id="bdAnnTitle" class="sec-title sm">Announcements</h2><p class="sec-sub">News and updates from ItzMangaLoL.</p></div><button id="bdRefresh" class="btn bd-refresh" type="button">Refresh</button></div>'
+    +annFormHtml
+    +'<div id="bdAnnList" class="bd-list" aria-live="polite"><div class="bd-loading"><span class="spinner"></span>Loading announcements…</div></div>'
+    +'</section>'
+    +'<section class="bd-sec" aria-labelledby="bdChatTitle">'
+    +'<div class="bd-sec-head"><div><h2 id="bdChatTitle" class="sec-title sm">Community chat</h2><p class="sec-sub">Say hi, share recommendations, and chat with other readers.</p></div></div>'
+    +'<div id="bdChatList" class="bd-chat-list" aria-live="polite"><div class="bd-empty">Loading chat…</div></div>'
+    +chatComposerHtml
+    +'</section>'
+    +'</div>';
+  const annList=$("#bdAnnList"),chatList=$("#bdChatList"),refreshBtn=$("#bdRefresh");
+  let loading=false,pendingReload=false,pendingScroll=false,lastJson="",firstRender=true,hasData=false;
+  function renderBoardData(data,forceScroll){
+    const anns=Array.isArray(data.announcements)?data.announcements:[];
+    const chat=Array.isArray(data.chat)?data.chat:[];
+    let raw="";try{raw=JSON.stringify([anns,chat])}catch(e){raw=String(Date.now())}
+    if(raw!==lastJson){
+      lastJson=raw;
+      annList.innerHTML=anns.length?anns.map(function(a){
+        const id=safeText(a.id||"",100);
+        const body=safeText(a.body||"",2000);
+        return '<article class="bd-ann"><div class="bd-ann-top"><span class="bd-ann-name">'+esc(safeText(a.name||"ItzMangaLoL",120)||"ItzMangaLoL")+'</span><span class="bd-badge">Announcement</span>'+boardTimeHtml(a.createdAt)+(admin&&id?'<button class="bd-del" type="button" data-del-ann="'+esc(id)+'" aria-label="Delete announcement">Delete</button>':'')+'</div><div class="bd-ann-body">'+esc(body)+'</div></article>';
+      }).join(""):'<div class="bd-empty">No announcements yet. Check back soon.</div>';
+      const nearBottom=firstRender||(chatList.scrollHeight-chatList.scrollTop-chatList.clientHeight<80);
+      chatList.innerHTML=chat.length?chat.map(function(m){
+        const id=safeText(m.id||"",100);
+        const name=safeText(m.name||"Reader",120)||"Reader";
+        const pic=safeImg(m.picture||"","");
+        const pid=safeText(m.publicId||"",80);
+        const mine=!!m.mine;
+        const initial=(Array.from(name.trim())[0]||"R").toUpperCase();
+        const avatar=pic
+          ?'<span class="bd-av"><img src="'+esc(pic)+'" alt="" width="36" height="36" referrerpolicy="no-referrer" loading="lazy" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false"><span class="bd-av-fb" hidden>'+esc(initial)+'</span></span>'
+          :'<span class="bd-av" aria-hidden="true"><span class="bd-av-fb">'+esc(initial)+'</span></span>';
+        const nameHtml=(pid&&!mine)
+          ?'<a class="bd-msg-name" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>'
+          :'<span class="bd-msg-name">'+esc(name)+'</span>';
+        const canDel=!!(id&&(mine||admin));
+        return '<div class="bd-msg">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
+      }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
+      if(firstRender||forceScroll||nearBottom)chatList.scrollTop=chatList.scrollHeight;
+      firstRender=false;
+    }else if(forceScroll){
+      chatList.scrollTop=chatList.scrollHeight;
+    }
+  }
+  async function loadBoard(silent,forceScroll){
+    if(view!=="board"||!annList.isConnected)return;
+    if(loading){pendingReload=true;if(forceScroll)pendingScroll=true;return;}
+    loading=true;
+    if(refreshBtn&&!silent)refreshBtn.disabled=true;
+    try{
+      const j=await boardApi("/board",{method:"GET"});
+      if(view!=="board"||!annList.isConnected||!chatList.isConnected)return;
+      renderBoardData(j||{},!!forceScroll);
+      hasData=true;
+    }catch(e){
+      if(view!=="board"||!annList.isConnected)return;
+      if(!silent||!hasData){
+        lastJson="";
+        annList.innerHTML='<div class="bd-err"><span>'+esc((e&&e.message)||"Couldn’t load the board.")+'</span><button class="btn" type="button" data-bd-retry>Retry</button></div>';
+        chatList.innerHTML='<div class="bd-empty">Couldn’t load chat messages.</div>';
+      }
+    }finally{
+      loading=false;
+      if(refreshBtn)refreshBtn.disabled=false;
+      if(pendingReload&&view==="board"&&annList.isConnected){
+        const scrollNext=pendingScroll;pendingReload=false;pendingScroll=false;
+        loadBoard(true,scrollNext);
+      }
+    }
+  }
+  annList.addEventListener("click",async e=>{
+    const retry=e.target&&e.target.closest?e.target.closest("[data-bd-retry]"):null;
+    if(retry){loadBoard(false);return;}
+    const del=e.target&&e.target.closest?e.target.closest("[data-del-ann]"):null;
+    if(!del)return;
+    const id=del.getAttribute("data-del-ann");if(!id)return;
+    if(!confirm("Delete this announcement?"))return;
+    del.disabled=true;
+    try{
+      await boardApi("/announcements/"+encodeURIComponent(id),{method:"DELETE"});
+      toast("Announcement deleted");
+      await loadBoard(true);
+    }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete announcement");}
+  });
+  chatList.addEventListener("click",async e=>{
+    const del=e.target&&e.target.closest?e.target.closest("[data-del-chat]"):null;
+    if(!del)return;
+    const id=del.getAttribute("data-del-chat");if(!id)return;
+    if(!confirm("Delete this message?"))return;
+    del.disabled=true;
+    try{
+      await boardApi("/chat/"+encodeURIComponent(id),{method:"DELETE"});
+      toast("Message deleted");
+      await loadBoard(true);
+    }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete message");}
+  });
+  const annForm=$("#bdAnnForm"),annBody=$("#bdAnnBody"),annCount=$("#bdAnnCount"),annPost=$("#bdAnnPost");
+  const syncAnnCount=()=>{if(annBody&&annCount)annCount.textContent=annBody.value.length+" / 2000";};
+  if(annBody&&annCount){annBody.addEventListener("input",syncAnnCount);syncAnnCount();}
+  if(annForm&&annBody&&annPost){
+    annForm.addEventListener("submit",async e=>{
+      e.preventDefault();
+      const text=annBody.value.trim();
+      if(!text){toast("Write an announcement first.");return;}
+      if(annPost.disabled)return;
+      annPost.disabled=true;const old=annPost.textContent;annPost.textContent="Posting…";
+      try{
+        await boardApi("/announcements",{method:"POST",body:JSON.stringify({body:text})});
+        annBody.value="";syncAnnCount();
+        toast("Announcement posted");
+        await loadBoard(true);
+      }catch(err){toast((err&&err.message)||"Couldn't post announcement");}
+      finally{annPost.disabled=false;annPost.textContent=old;}
+    });
+  }
+  const chatForm=$("#bdChatForm"),chatBody=$("#bdChatBody"),chatCount=$("#bdChatCount"),chatSend=$("#bdChatSend");
+  const syncChatCount=()=>{if(chatBody&&chatCount)chatCount.textContent=chatBody.value.length+" / 300";};
+  if(chatBody&&chatCount){chatBody.addEventListener("input",syncChatCount);syncChatCount();}
+  if(chatForm&&chatBody&&chatSend){
+    chatBody.addEventListener("keydown",e=>{
+      if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){
+        e.preventDefault();
+        if(typeof chatForm.requestSubmit==="function")chatForm.requestSubmit();
+        else chatForm.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
+      }
+    });
+    chatForm.addEventListener("submit",async e=>{
+      e.preventDefault();
+      const text=chatBody.value.trim();
+      if(!text){toast("Write a message first.");return;}
+      if(chatSend.disabled)return;
+      chatSend.disabled=true;const old=chatSend.textContent;chatSend.textContent="Sending…";
+      try{
+        await boardApi("/chat",{method:"POST",body:JSON.stringify({body:text})});
+        chatBody.value="";syncChatCount();
+        toast("Message sent");
+        await loadBoard(true,true);
+      }catch(err){toast((err&&err.message)||"Couldn't send message");}
+      finally{chatSend.disabled=false;chatSend.textContent=old;}
+    });
+  }
+  const signInBtn=$("#bdSignIn");if(signInBtn)signInBtn.onclick=openAuth;
+  if(refreshBtn)refreshBtn.onclick=()=>loadBoard(false);
+  loadBoard(false);
+  boardPollTimer=setInterval(()=>{if(view==="board"&&!document.hidden)loadBoard(true);},15000);
 }
 async function pullCloudLibrary(){
   if(!syncEnabled()||syncing) return;
