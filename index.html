@@ -2541,7 +2541,8 @@ async function resolveUpdateItems(favEntries){
       if(!md){try{md=await mdOf(al,m,3)}catch(e){}}
       if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
       const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
-      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle});
+      const aquaTitle=wcTitle,madaraTitle=wcTitle;
+      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle,aquaTitle,madaraTitle});
       else unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
     }));
   }
