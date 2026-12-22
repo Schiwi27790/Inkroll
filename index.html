@@ -707,6 +707,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
     </section>
     <section class="set-section" id="adminSection" hidden>
       <h4>Admin</h4>
+      <div class="adm-msg" id="admHint" hidden></div>
       <div class="set-row">
         <div><strong>Registered users</strong><small>Total accounts created on ItzMangaLoL.</small></div>
         <span class="adm-stat" id="admUserCount">—</span>
@@ -2729,7 +2730,7 @@ const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
   renderSettings();
-  if(isAdminUser())loadAdminRequests();
+  if(isAdminUser()){loadAdminRequests();loadAdminStats(true);}
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
@@ -2769,7 +2770,7 @@ function renderSettings(){
   const adminSec=$("#adminSection");
   if(adminSec){
     adminSec.hidden=!adm;
-    if(adm){loadAdminStats();if(admReqs!==null)renderAdminRequests();}
+    if(adm&&admReqs!==null)renderAdminRequests();
   }
   const nickIn=$("#setNick");if(nickIn)nickIn.value=st.nickname||"";
   const nickSave=$("#setNickSave");if(nickSave){
@@ -3306,16 +3307,25 @@ function resetAdminPanel(reason){
   const adminSec=$("#adminSection");if(adminSec)adminSec.hidden=true;
   const list=$("#adminReqList");if(list)list.innerHTML="";
   const count=$("#admUserCount");if(count){count.textContent="—";count.removeAttribute("title");}
+  const hint=$("#admHint");if(hint){hint.textContent="";hint.hidden=true;}
   adminLog("panel reset:",reason||"unspecified");
 }
+function setAdminHint(msg){const hint=$("#admHint");if(!hint)return;hint.textContent=msg||"";hint.hidden=!msg;}
 function adminCountText(n){try{return Number(n||0).toLocaleString()}catch(e){return String(Number(n||0))}}
 async function loadAdminStats(force){
   const el=$("#admUserCount");
   if(!el||!isAdminUser())return;
-  if(!syncEnabled()){el.textContent="—";adminLog("stats skipped: cloud sync not enabled");return}
-  if(!force&&admStats!==null&&Date.now()-admStatsAt<60000){el.textContent=adminCountText(admStats);return}
+  if(!syncEnabled()){
+    el.textContent="—";
+    el.title="Reconnect cloud sync to load the live count";
+    setAdminHint("Cloud sync isn't connected. Sign out and sign in with Google again to load registered users.");
+    adminLog("stats skipped: cloud sync not enabled");
+    return;
+  }
+  if(!force&&admStats!==null&&Date.now()-admStatsAt<60000){el.textContent=adminCountText(admStats);el.removeAttribute("title");setAdminHint("");return}
   el.textContent="Loading…";
   el.removeAttribute("title");
+  setAdminHint("");
   try{
     const j=await syncRequest("/admin/registration-count",{method:"GET"});
     if(!isAdminUser())return;
@@ -3326,9 +3336,9 @@ async function loadAdminStats(force){
     el.textContent="—";
     const msg=String(e&&e.message||"");
     adminLog("stats failed:",msg);
-    if(/403|Forbidden/i.test(msg))el.title="This account isn't the admin";
-    else if(/401|Unauthorized/i.test(msg))el.title="Sign in again to view admin stats";
-    else el.title="Couldn't load registered users";
+    if(/403|Forbidden/i.test(msg)){el.title="This account isn't the admin";setAdminHint("This account isn't allowed to view admin stats.");}
+    else if(/401|Unauthorized/i.test(msg)){el.title="Sign in again to view admin stats";setAdminHint("Your session expired. Sign out and sign in with Google again.");}
+    else {el.title="Couldn't load registered users";setAdminHint("Couldn't load registered users. Tap Refresh to try again.");}
   }
 }
 async function loadAdminRequests(){
