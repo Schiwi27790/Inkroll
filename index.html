@@ -2402,7 +2402,7 @@ function updRow(){
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
     const ch=safeText(u.ch??"",20);const cid=safeId(u.cid);
     const ext=safeExternal(u.url),href=ext||("#/r/"+id+"/"+cid+(u.src==="cz"?"/cz":"/md"));
-    return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?"Official link":"New chapter",right:agoIso(u.at),external:!!ext});
+    return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?(u.src==="wc"?"WeebCentral":"External chapter link"):"New chapter",right:agoIso(u.at),external:!!ext});
   }).filter(Boolean);
   const favCount=Object.keys(st.fav||{}).length;
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
@@ -2464,7 +2464,7 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
     const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if(chNum && checkedCids.has(chNum[1]))continue;
     checkedCids.add(chNum?chNum[1]:cid);
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&c.src==="cz"?"cz":"md"};
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&c.src==="cz"?"cz":c&&c.src==="wc"?"wc":"md"};
     picks.push(item);
   }
   return picks;
@@ -2540,7 +2540,8 @@ async function resolveUpdateItems(favEntries){
       let md=storedMd(al),cz=safeId((st.cz||{})[al]||"");
       if(!md){try{md=await mdOf(al,m,3)}catch(e){}}
       if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
-      if(md||cz)items.push({al:+al,src:"both",md:md||"",cz:cz||""});
+      const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
+      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle});
       else unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
     }));
   }
