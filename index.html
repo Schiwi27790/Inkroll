@@ -88,11 +88,12 @@ html.intro .brand{opacity:0}
 header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(120%) blur(14px);-webkit-backdrop-filter:saturate(120%) blur(14px);border-bottom:1px solid var(--line)}
 .hwrap{max-width:1200px;margin:0 auto;padding:8px 10px}
 .hrow{display:flex;align-items:center;gap:8px;min-height:40px;min-width:0}
-.brand{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0;transition:transform .16s ease,box-shadow .16s ease}
+.brand{display:inline-flex;align-items:center;gap:12px;cursor:pointer;user-select:none;flex-shrink:0;min-width:0;transition:transform .16s ease,box-shadow .16s ease}
 .brand-tile{display:block;width:32px;height:32px;flex-shrink:0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));transition:transform .12s ease}
 .brand-tile:hover{transform:scale(1.05)}
-.brand-logo{display:block;height:32px;width:auto;max-width:100%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));transition:transform .12s ease}
-.brand-logo:hover{transform:scale(1.02)}
+.brand-text{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.brand-word{font:800 19px/1 var(--display);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+.brand-badge{display:inline-flex;align-items:center;justify-content:center;background:#f4587a;color:#1a1a1a;font:800 13px/1 var(--display);padding:4px 8px;border-radius:999px;white-space:nowrap}
 .hnav{display:flex;align-items:center;gap:4px;margin-left:12px;min-width:0;flex-wrap:nowrap}
 .hactions{display:flex;align-items:center;gap:4px;margin-left:auto;min-width:0}
 .navlink{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--mute);font:600 14px/1 var(--body);white-space:nowrap;transition:color .16s,background .16s}
@@ -134,6 +135,7 @@ header.searching .searchbar{display:flex}
 #authBtn.on .av,#authBtn[aria-expanded="true"] .av{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 #authBtn:active .av{transform:scale(.96)}
 #sq.navsearch .navlbl{display:inline}
+@media(min-width:768px) and (max-width:839px){#sq.navsearch .navlbl{display:none}.navsearch{width:44px;padding:0}}
 /* Bottom tab bar (mobile) */
 .tabbar{display:none}
 .tab{position:relative;flex:1 1 0;min-width:44px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:0;background:transparent;color:var(--mute);font:600 11px/1.15 var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -626,7 +628,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
   .hwrap{padding:6px 10px}
   .hrow{gap:6px;min-height:44px}
   .brand{gap:0}
-  .brand-logo{display:none}
+  .brand-text{display:none}
   .brand-tile{display:block}
   .hnav{display:none}
   .hactions{gap:2px}
@@ -747,10 +749,10 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
 <header id="top">
   <div class="hwrap">
     <div class="hrow">
-      <div class="brand" id="home" role="button" tabindex="0" aria-label="ItzMangaLoL home">
+      <a class="brand" id="home" href="#/" aria-label="ItzMangaLoL home">
         <img class="brand-tile" src="assets/logos/iml-mark.svg" alt="" width="120" height="120" aria-hidden="true" decoding="async">
-        <img class="brand-logo" src="assets/logos/itzmangalol-logo.svg" alt="ItzMangaLoL" width="1328" height="343" decoding="async">
-      </div>
+        <span class="brand-text"><span class="brand-word">ItzManga</span><span class="brand-badge">Lol</span></span>
+      </a>
       <nav class="hnav" aria-label="Primary">
         <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Explore</span><span class="navdot" hidden></span></button>
         <button id="nB" class="navlink" type="button" aria-label="Library" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navlbl">Library</span><span class="navdot" hidden></span></button>
@@ -1065,7 +1067,7 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
   var small=false;
   try{small=matchMedia("(max-width:640px)").matches}catch(e){}
   var moving=splash.querySelector(small?".splash-mark":".splash-logo");
-  var target=document.querySelector(small?".brand-tile":".brand-logo");
+  var target=document.querySelector(small?".brand-tile":".brand");
   var name=splash.querySelector(".splash-name");
   if(!moving||!target){ finish(); return; }
   timer=setTimeout(function(){
@@ -3434,8 +3436,7 @@ function route(){
   window.scrollTo(0,0);home();
 }
 addEventListener("hashchange",route);
-$("#home").onclick=()=>$("#nL").click();
-$("#home").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("#home").click()}};
+$("#home").onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();$("#nL").click()};
 $("#sq").onclick=toggleSearch;
 $("#scancel").onclick=toggleSearch;
 $("#qc").onclick=()=>{const q=$("#q");q.value="";syncClear();q.focus();if(view==="home"){home()}else location.hash="#/"};
