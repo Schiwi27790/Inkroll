@@ -1177,6 +1177,10 @@ function capDismissed(raw){
   }
   return out;
 }
+function capAnnounced(raw){
+  const arr=Array.isArray(raw)?raw.filter(x=>typeof x==="string"&&x):[];
+  return arr.slice(-300);
+}
 function themePref(){const t=st.theme;return (t==="light"||t==="dark"||t==="system")?t:"dark"}
 function systemLight(){try{return matchMedia("(prefers-color-scheme: light)").matches}catch(e){return false}}
 function effectiveTheme(){const p=themePref();return p==="system"?(systemLight()?"light":"dark"):p}
@@ -1276,10 +1280,11 @@ function mergeLibraryKeepSettings(lib){
 }
 const save=()=>{
   st.dismissed=capDismissed(st.dismissed);
+  st.announced=capAnnounced(st.announced);
   writeSettingsLocal();
   syncLibDot();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},announced:st.announced||[],chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4329,7 +4334,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),announced:capAnnounced(st.announced),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
