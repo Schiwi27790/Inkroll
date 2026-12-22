@@ -1731,7 +1731,7 @@ async function handlePostComment(request, env) {
     const t = now();
     await env.DB.prepare(
       `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null, tokenHash)
       .run();
@@ -1756,7 +1756,7 @@ async function handlePostComment(request, env) {
     const t = now();
     await env.DB.prepare(
       `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t, parentId || null)
       .run();
