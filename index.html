@@ -2422,28 +2422,32 @@ function updRow(){
   bindRail(el);
   syncLibDot();
 }
-function pickUnreadCh(list,f,h,ls,dismissed){
+function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
   // f.ch carries imported read progress (e.g. MAL "chapters read"); manually
   // bookmarked entries have no fav.ch, so this never changes their behavior.
+  // maxPicks: how many unread chapters to return per series (default 3).
   const progress=Math.max(safeFloat(h&&h.ch),safeFloat(ls&&ls.ch),safeFloat(f&&f.ch));
   const seenCid=safeId(ls&&ls.cid);
   const dis=Array.isArray(dismissed)?dismissed:[];
-  let picked=null,extPick=null;
+  const picks = [];
+  const checkedCids = new Set();
   for(const c of (Array.isArray(list)?list:[])){
+    if(picks.length >= maxPicks) break;
     const cid=safeId(c&&c.cid);if(!cid)continue;
     const raw=c&&c.ch;if(raw==null)continue;
     const n=safeFloat(raw);if(!n)continue;
     if(progress>0&&n<=progress)continue;
-    const ext=safeExternal(c&&c.url);
-    const dk=chKey(raw);
     if(seenCid&&cid===seenCid)continue;
-    if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(dk&&Array.isArray(h.doneCh)&&h.doneCh.includes(dk))))continue;
-    if(dis.includes(cid)||(dk&&dis.includes(dk)))continue;
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:ext};
-    if(ext){if(!extPick)extPick=item;continue}
-    picked=item;break;
+    if(h&&((Array.isArray(h.done)&&h.done.includes(cid))||(chKey(raw)&&Array.isArray(h.doneCh)&&h.doneCh.includes(chKey(raw)))))continue;
+    if(dis.includes(cid)||(chKey(raw)&&Array.isArray(dis)&&dis.includes(chKey(raw))))continue;
+    // Avoid duplicate chapter numbers
+    const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if(chNum && checkedCids.has(chNum[1]))continue;
+    checkedCids.add(chNum?chNum[1]:cid);
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||""};
+    picks.push(item);
   }
-  return picked||extPick;
+  return picks;
 }
 function updAnnounceId(a,u){const id=safeAl(a)||safeId(a)||String(a||"");const cid=safeId(u&&u.cid);return (id&&cid)?(id+":"+cid):"";}
 function currentFeedIds(){return updList().map(({id,u})=>updAnnounceId(id,u)).filter(Boolean)}
@@ -2458,9 +2462,25 @@ function applyServerUpdates(updates,meta){
     const list=updates&&updates[a];
     if(Array.isArray(list)&&list.length){
       matched++;
-      const p=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{})[a]);
-      if(p){st.upd[a]=p;picked++;updDiag.push({t:f.t,s:"Ch. "+p.ch+(p.url?" (external)":"")})}
-      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
+      const picks=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{}),3);
+      if(picks&&picks.length){
+        // Store the first chapter in st.upd[a] for backward compat with updRow/toast
+        st.upd[a]=picks[0];
+        picked+=picks.length;
+        // Diagnose: show how many new chapters were found for this series
+        if(picks.length===1)updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+(picks[0].url?" (external)":"")});
+        else updDiag.push({t:f.t,s:picks.length+" new chapter"+(picks.length>1?"s ":"")+" — "+picks[0].ch+(picks[0].url?" (external)":"")});
+        // Also update the library entry's chapter & since-date so the library
+        // always reflects the latest release (instead of only showing it in "New Chapters").
+        const nowMs = Date.now();
+        st.fav[a] = {
+          ...f,
+          ch: picks[0]?.ch || f.ch || "",
+          since: picks[0]?.at ? String(picks[0]?.at) : (f.since || nowMs),
+          // Keep any existing extra fields (status, idMal, alts, etc.)
+          ...f
+        };
+      }else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
     }else if(keep.has(String(a))){
       updDiag.push({t:f.t,s:"Check failed — kept previous"});
     }else{
