@@ -3028,12 +3028,25 @@ async function series(id){
       if(!m)throw alErr;
     }
     const t=titleOf(m);
-    const [md,czM]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null)]);
-    const [mdFeed,ext,czFeed]=await Promise.all([
-      md?getFeed(md).catch(()=>[]):Promise.resolve([]),
-      md?getExtFeed(md).catch(()=>[]):Promise.resolve([]),
-      czM&&czM.id?getCzFeed(czM.id).catch(()=>[]):Promise.resolve([])
-    ]);
+    let [md,czM]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null)]);
+    let mdFeed=[],ext=[];
+    if(md){
+      mdFeed=await getFeed(md).catch(()=>[]);
+      // A saved/automatic MangaDex match can become stale or point to the wrong edition.
+      // If it has no readable English chapters, discard that mapping and resolve it again.
+      if(!mdFeed.length){
+        const scope=contentScopeKey(),oldMd=md;
+        if(st.md&&String(st.md[id]||"")===oldMd)delete st.md[id];
+        delete mdHint[scope+"|"+id];
+        delete mdMiss[scope+"|"+id];
+        delete feeds[scope+"|"+oldMd];
+        delete extFeeds[scope+"|"+oldMd];
+        md=await mdOf(id,m,12).catch(()=>null);
+        if(md&&md!==oldMd)mdFeed=await getFeed(md,true).catch(()=>[]);
+      }
+      if(md)ext=await getExtFeed(md).catch(()=>[]);
+    }
+    const czFeed=czM&&czM.id?await getCzFeed(czM.id).catch(()=>[]):[];
     const allFeed=mergeChapterFeeds(mdFeed,czFeed);
     const selectedSrc=storedSrc(id)||"all";
     const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:allFeed;
