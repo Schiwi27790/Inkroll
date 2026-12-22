@@ -1949,6 +1949,14 @@ function mdTitles(m){
 }
 async function mdOf(id,m,maxTitles=6){
   st.md=st.md||{};
+  // Prefer a curated MangaDex mapping over fuzzy title matches. Some series
+  // have alternate English titles that cause search to select a different
+  // edition with no usable chapters.
+  const known=safeId(MD_KNOWN_MATCHES[id]||"");
+  if(known){
+    if(safeId(st.md[id])!==known){st.md[id]=known;save()}
+    return known;
+  }
   const cached=safeId(st.md[id]);if(cached)return cached;
   const scope=contentScopeKey();
   const hintKey=scope+"|"+id;
@@ -3155,7 +3163,7 @@ async function series(id){
       if(!md)return;
       mdFeed=await getFeed(md).catch(()=>[]);
       // A saved/automatic MangaDex match can become stale or point to the wrong edition.
-      if(!mdFeed.length){
+      if(!mdFeed.length && !safeId(MD_KNOWN_MATCHES[id]||"")){
         const scope=contentScopeKey(),oldMd=md;
         if(st.md&&String(st.md[id]||"")===oldMd)delete st.md[id];
         delete mdHint[scope+"|"+id];
