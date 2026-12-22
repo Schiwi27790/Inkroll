@@ -1005,6 +1005,12 @@ async function ensureSubmissionsTables(env) {
   } catch (e) {
     // Column may already exist; ignore error
   }
+  // Ensure sub column allows NULL for anonymous comments
+  try {
+    await env.DB.prepare(`ALTER TABLE comments ALTER COLUMN sub DROP NOT NULL`).run();
+  } catch (e) {
+    // Constraint may already be removed; ignore error
+  }
 }
 
 async function rateLimit(env, key, limit, windowMs) {
@@ -1729,11 +1735,12 @@ async function handlePostComment(request, env) {
 
     const id = makeToken();
     const t = now();
+    // Use "Anonymous" for sub since the column has NOT NULL constraint
     await env.DB.prepare(
       `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null, tokenHash)
+      .bind(id, alId, chapterId, "Anonymous", "Anonymous", "", commentBody, t, t, parentId || null, tokenHash)
       .run();
 
     return json({
