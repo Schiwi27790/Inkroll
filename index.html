@@ -897,6 +897,16 @@ a.bd-msg-name:hover{text-decoration:underline}
   .bd-chat-list{max-height:56vh;padding:12px}
   .bd-textarea{font-size:16px}
 }
+
+/* Latest Update landing page */
+.latest-page{padding-top:clamp(18px,3vw,30px)}
+.latest-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px}
+.latest-head .sec-title{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em}
+.latest-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);flex-shrink:0}
+.latest-tab{min-width:66px;padding:9px 17px;border:0;border-radius:999px;background:transparent;color:var(--mute);font:700 13px var(--body);cursor:pointer;transition:background .18s,color .18s}
+.latest-tab.active{background:var(--acc);color:#fff;box-shadow:0 3px 12px color-mix(in srgb,var(--acc) 24%,transparent)}
+.latest-tab:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
+@media(max-width:520px){.latest-head{align-items:flex-start;flex-direction:column;gap:13px}.latest-tabs{align-self:flex-start}.latest-tab{min-width:76px}}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -916,7 +926,7 @@ a.bd-msg-name:hover{text-decoration:underline}
         <span class="brand-text"><span class="brand-word">ItzManga</span><span class="brand-badge">Lol</span></span>
       </a>
       <nav class="hnav" aria-label="Primary">
-        <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Explore</span><span class="navdot" hidden></span></button>
+        <button id="nL" class="navlink on" type="button" aria-label="Explore" aria-pressed="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg><span class="navlbl">Latest Update</span><span class="navdot" hidden></span></button>
         <button id="nC" class="navlink navboard" type="button" aria-label="Board" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span class="navlbl">Board</span></button>
         <button id="nB" class="navlink" type="button" aria-label="Library" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span class="navlbl">Library</span><span class="navdot" hidden></span></button>
         <button id="nH" class="navlink" type="button" aria-label="History" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="navlbl">History</span></button>
@@ -2277,6 +2287,7 @@ const czCard=x=>{
   return posterCard({href:"#/m/"+key,id:key,t:x.name,cover:czCoverImg(x.cover),badge,left:"Comizy",right:""});
 };
 let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0};
+let homeFeedTab="new";
 const BROWSE_VIEWS={
   manhwa:{lang:"KR",sort:"TRENDING_DESC",title:"Trending Manhwa – ItzMangaLoL"},
   manga:{lang:"JP",sort:"TRENDING_DESC",title:"Trending Manga – ItzMangaLoL"},
@@ -2687,10 +2698,12 @@ async function home(reset=true){
   try{
     // Don't call APIs for queries shorter than 2 chars
     if(browse.q&&browse.q.length<2){browse.items=[];browse.more=false;browse.page=1;/* fall through to render empty state */}
-    const hotP = (reset && !browse.q) ? loadHot() : Promise.resolve();
-    const recP = (reset && !browse.q && canUseLibrary()) ? loadRecs() : Promise.resolve();
+    const isMainHome=!browse.q&&!curBrowse();
+    const hotP = (reset && isMainHome && homeFeedTab==="hot") ? loadHot() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
-    if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
+    if(isMainHome&&homeFeedTab==="hot"){
+      try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
+    }else if(!browse.q&&(isMainHome||filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
         const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
         media=r.items;hasMore=r.more;
@@ -2715,12 +2728,12 @@ async function home(reset=true){
         return true;
       });
     }
-    await hotP;await recP;
+    await hotP;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
     const _eco=effOrigin();
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
-    const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
+    const head=browse.q?`Results for “${esc(browse.q)}”`:(isMainHome?"Latest Update":"Browse");
     const sortSub={LATEST:"Latest chapter updates from MangaDex",COMIZY_LATEST:"Latest chapter updates from Comizy",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
     const sub=browse.q?"Search results":(filt.sort&&sortSub[filt.sort])||sortSub.LATEST;
     const exploreHtml=`<section class="section" data-explore>
@@ -2736,16 +2749,31 @@ async function home(reset=true){
       explore:exploreHtml
     };
     let homeBody="";
-    if(browse.q){
+    if(isMainHome){
+      const active=homeFeedTab==="hot"?"hot":"new";
+      const tabs=`<div class="latest-tabs" role="group" aria-label="Latest update feed">
+        <button class="latest-tab${active==="hot"?" active":""}" type="button" data-feed-tab="hot" aria-pressed="${active==="hot"}">Hot</button>
+        <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
+      </div>`;
+      const cards=browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:
+        (latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load ${active==="hot"?"hot":"new"} updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:
+        `<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No updates found</h3><p>${active==="hot"?"Trending series will appear here.":"New chapter releases will appear here."}</p></div>`);
+      homeBody=`<section class="section latest-page">
+        <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"Recently released chapters"}</p></div>${tabs}</div>
+        ${cards}
+        ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
+      </section>`;
+    }else if(browse.q){
       homeBody=exploreHtml;
     }else{
-      const customizable=!curBrowse();
       const order=normalizeHomeSections(st.homeSections);
-      const hidden=new Set(customizable?normalizeHiddenSections(st.hiddenSections):[]);
-      const ids=customizable?order.filter(id=>!hidden.has(id)):HOME_SECTION_IDS.slice();
-      homeBody=ids.map(id=>sectionHtml[id]||"").join("")||'<div class="upd-empty"><p>All home sections are hidden. Show them in Settings → Home sections.</p></div>';
+      homeBody=order.map(id=>sectionHtml[id]||"").join("");
     }
     app.innerHTML=homeBody;
+    app.querySelectorAll("[data-feed-tab]").forEach(b=>b.onclick=()=>{
+      const next=b.dataset.feedTab;
+      if(next!==homeFeedTab){homeFeedTab=next;home(true)}
+    });
     app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.origin=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
     const rb=$("#setRand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
@@ -2757,7 +2785,7 @@ async function home(reset=true){
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
-    if(!browse.q){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
+    if(!browse.q&&!isMainHome){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
     if(!browse.q) communitySearchSection("");
     if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); }
