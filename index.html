@@ -232,6 +232,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .sechead{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin-bottom:16px}
 .sec-title{font:800 clamp(24px,3.5vw,34px)/1.1 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere;text-wrap:balance}
 .sec-title::before{content:none}
+.sec-title.sm{font-size:clamp(17px,2.2vw,22px)}
 .sec-sub{color:var(--mute);font-size:13px;margin-top:6px;line-height:1.45}
 .sechd-r{display:flex;align-items:center;gap:8px;margin-left:auto}
 .sechd-r .sep{width:1px;height:20px;background:var(--line2);margin:0 2px}
@@ -1670,7 +1671,7 @@ function updRow(){
   const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const signedOut=!canUseLibrary();
-  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
+  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${cards.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${signedOut?`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Sign in, then save/follow series to get new chapter updates here.</p><button class="btn primary" id="updAuth" type="button">Login / Register</button></div>`:(cards.length?`<div class="rail">${cards.join("")}</div>`:`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>${favCount?"No new chapters yet. Updates refresh automatically in the background.":"Save or follow series to get new chapter updates."}${info}</p>${diag}</div></div>`)}`;
   const c=$("#ucl");if(c)c.onclick=()=>{st.upd={};save();updRow();toast("Update badges cleared")};
