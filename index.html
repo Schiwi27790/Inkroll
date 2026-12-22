@@ -2574,26 +2574,22 @@ async function clientCheckUpdates(force){
   const cachedList=async(key,loader)=>{const hit=updLatestCache.get(key);if(!force&&hit&&Date.now()-hit.at<UPD_ITEM_TTL)return hit.list;const list=await loader();updLatestCache.set(key,{at:Date.now(),list});return list};
   const pickOne=async([alKey,f])=>{
     const a=safeAl(alKey)||safeId(alKey);if(!a)return;
-    const media=cachedMedia(a)||favAsMedia(f);let mdId=storedMd(a),czId=safeId((st.cz||{})[a]||"");
-    if(!mdId)mdId=await mdOf(a,media,3).catch(()=>null);
+    const media=cachedMedia(a)||favAsMedia(f);let czId=safeId((st.cz||{})[a]||"");
     if(!czId){try{const cm=await czMatch(a,media);if(cm){czId=cm.id;st.cz=st.cz||{};st.cz[a]=czId}}catch(e){}}
-    if(!mdId&&!czId){updDiag.push({t:f.t,s:"No MangaDex or Comizy match"});return}
-    updInfo.matched++;const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a],jobs=[];
-    // Comizy is the preferred update fetcher; MangaDex remains a secondary source.
-    if(czId)jobs.push(cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
-      const feed=await getCzFeed(czId,true);return feed.slice(0,30).map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
-    }).then(list=>({src:"cz",list})));
-    if(mdId)jobs.push(cachedList(contentScopeKey()+"|md|"+mdId,async()=>{
-      const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${ratingQuery()}`);
-      return (Array.isArray(r.data)?r.data:[]).map(c=>{const at=c.attributes||{},ext=safeExternal(at.externalUrl);return{cid:safeId(c.id),ch:at.chapter,at:at.readableAt||at.publishAt||"",url:ext,src:"md",pages:at.pages}}).filter(c=>c.cid&&c.ch!=null&&(c.url||c.pages));
-    }).then(list=>({src:"md",list})));
-    const results=await Promise.allSettled(jobs),all=[];
-    for(const result of results){if(result.status==="fulfilled")all.push(...result.value.list);else{failedCount++;lastErr=result.reason}}
-    if(!all.length){if(results.every(r=>r.status==="rejected"))updDiag.push({t:f.t,s:"Both chapter sources failed"});else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}return}
-    const picks=pickUnreadCh(all.sort((x,y)=>isoMs(y.at)-isoMs(x.at)),f,st.hist[a],ls,dis);
-    if(picks.length){keepNewestUpdate(a,picks[0]);updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" ("+picks[0].src+")"})}
-    else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}
-    okCount++;
+    if(!czId){updDiag.push({t:f.t,s:"No Comizy match"});return}
+    updInfo.matched++;
+    const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a];
+    try{
+      const list=await cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
+        const feed=await getCzFeed(czId,true);
+        return feed.slice().sort((x,y)=>isoMs(y.at)-isoMs(x.at)).slice(0,30).map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
+      });
+      if(!list.length){delete st.upd[a];updDiag.push({t:f.t,s:"No chapters on Comizy"});okCount++;return}
+      const picks=pickUnreadCh(list,f,st.hist[a],ls,dis);
+      if(picks.length){keepNewestUpdate(a,picks[0]);updInfo.picked+=picks.length;updDiag.push({t:f.t,s:"Ch. "+picks[0].ch+" (Comizy)"})}
+      else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on Comizy"})}
+      okCount++;
+    }catch(e){failedCount++;lastErr=e;updDiag.push({t:f.t,s:"Comizy check failed"})}
   };
   for(let i=0;i<items.length;i+=8){if(Date.now()>deadline)break;await Promise.all(items.slice(i,i+8).map(async item=>{await pickOne(item);chkDone++;setChkProgress()}));updRow()}
   for(const a of Object.keys(st.upd))if(!st.fav[a])delete st.upd[a];
@@ -2608,22 +2604,10 @@ async function checkUpdates(force){
   chkBusy=true;updStatus="loading";updError="";chkDone=0;chkTotal=0;updRow();
   let ok=false,err=null;
   try{
-    if(syncEnabled()){
-      try{
-        const j=await serverCheckUpdates(force);
-        if(j&&j.ok){
-          const res=applyServerUpdates(j.updates||{},{cached:!!j.cached,failedIds:j.failedIds||[]});
-          if(j.failed>0&&res.matched===0&&res.picked===0)throw new Error("Couldn't reach the chapter sources.");
-          updInfo={checked:safeNum(j.checked)||favKeys.length,matched:safeNum(j.matched)||res.matched,picked:res.picked,source:j.cached?"cache":"server",failedIds:Array.isArray(j.failedIds)?j.failedIds:[],unmatched:Array.isArray(j.unmatched)?j.unmatched.length:0};
-          for(const u of (Array.isArray(j.unmatched)?j.unmatched:[]))updDiag.push({t:u&&u.t||("Series "+(u&&u.al||"")),s:"Not matched to a chapter source yet"});
-          st.chkAt=Date.now();save();ok=true;
-        }
-      }catch(e){console.warn("Server update check failed, falling back to browser",e);err=e}
-    }
-    if(!ok){
-      await clientCheckUpdates(force);
-      ok=true;err=null;
-    }
+    // Comizy is the sole source for followed-series chapter update checks.
+    // Bypass the legacy server cache because it may contain mixed MangaDex/Comizy results.
+    await clientCheckUpdates(force);
+    ok=true;err=null;
   }catch(e){
     err=e;
     updStatus="error";updError=(e&&e.message)?e.message:"Couldn't check for new chapters.";
