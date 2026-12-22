@@ -217,6 +217,12 @@ dialog.settings-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:
 .set-acct{display:flex;align-items:center;gap:10px;min-width:0}
 .set-acct img{width:38px;height:38px;border-radius:999px;border:1px solid var(--line2);object-fit:cover;flex-shrink:0;background:var(--paper2)}
 .set-acct > div{min-width:0}
+.homesec-list{display:grid;gap:6px;margin-top:8px}
+.homesec-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper2)}
+.homesec-name{font-size:13px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.homesec-ctrls{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.homesec-ctrls .sqbtn{width:34px;height:34px}
+.homesec-ctrls .sqbtn svg{width:15px;height:15px}
 @media(max-width:520px){
   dialog.settings-panel{padding:18px 14px}
   .set-row{flex-wrap:wrap;gap:8px}
@@ -224,6 +230,8 @@ dialog.settings-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:
   .set-row .seg{width:100%}
   .set-row .seg button{flex:1;padding:9px 8px}
   .set-row .btn{flex:1 1 auto}
+  .homesec-row{flex-wrap:wrap}
+  .homesec-ctrls{margin-left:auto}
 }
 
 /* ---------- Page frame ---------- */
@@ -632,6 +640,14 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
     </div>
   </div>
 </dialog>
+<dialog id="adultModal" class="panel" closedby="any" aria-labelledby="adultTitle">
+  <h3 id="adultTitle">Mature content</h3>
+  <p>Erotica and pornographic titles may include explicit sexual content. Confirm that you are 18 or older to enable them.</p>
+  <div class="row">
+    <button id="adultConfirm" class="btn primary" type="button">I'm 18+</button>
+    <button id="adultCancel" class="btn ghost" type="button">Cancel</button>
+  </div>
+</dialog>
 <dialog id="settingsModal" class="panel settings-panel" closedby="any" aria-labelledby="setTitle">
   <div class="set-head">
     <h3 id="setTitle">Settings</h3>
@@ -648,6 +664,35 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
           <button type="button" data-set-theme="system" aria-pressed="false">System</button>
         </div>
       </div>
+    </section>
+    <section class="set-section" id="contentFilterSection">
+      <h4>Content filter</h4>
+      <div class="set-row">
+        <div><strong>Safe</strong><small>General audience titles.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Show safe content" aria-checked="true" data-set-rating="safe"></button>
+      </div>
+      <div class="set-row">
+        <div><strong>Suggestive</strong><small>Mildly suggestive themes.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Show suggestive content" aria-checked="true" data-set-rating="suggestive"></button>
+      </div>
+      <div class="set-row">
+        <div><strong>Erotica</strong><small>Mature themes; requires 18+ confirmation.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Show erotica content" aria-checked="false" data-set-rating="erotica"></button>
+      </div>
+      <div class="set-row">
+        <div><strong>Pornographic</strong><small>Explicit content; requires 18+ confirmation.</small></div>
+        <button class="switch" type="button" role="switch" aria-label="Show pornographic content" aria-checked="false" data-set-rating="pornographic"></button>
+      </div>
+      <p class="set-note">Applies to Explore, search, updates, and chapter feeds for this profile.</p>
+      <div class="set-actions"><button class="btn ghost" id="setResetFilters" type="button">Reset filters</button></div>
+    </section>
+    <section class="set-section">
+      <h4>Home sections</h4>
+      <div class="set-row">
+        <div><strong>Home layout</strong><small id="homeHiddenStatus">All shown</small></div>
+        <button class="btn ghost" id="setResetHome" type="button">Reset</button>
+      </div>
+      <div id="homeSectionsList" class="homesec-list"></div>
     </section>
     <section class="set-section">
       <h4>Discover</h4>
@@ -871,23 +916,78 @@ let gUser=null;
 let syncToken="";
 let syncTimer=null;
 let syncing=false;
-const RATING="contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
+const RATING_KEYS=["safe","suggestive","erotica","pornographic"];
+const HOME_SECTION_IDS=["upd","hist","hot","recs","explore"];
+const HOME_SECTION_LABELS={upd:"New Chapters",hist:"Continue Reading",hot:"Hot Updates",recs:"Because You Saved",explore:"Explore"};
+const SETTINGS_KEY_PREFIX="settings:";
 const GUEST_KEY="itzmangalol3";
 const storeKeyFor=user=>(user&&user.sub)?`itzmangalol3_u_${safeText(user.sub,128)}`:GUEST_KEY;
+const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.sub,128):"guest");
 let storeKey=GUEST_KEY;
-function defaultState(){return {fav:{},hist:{},mode:"scroll",fit:false,theme:"",saver:false,autoCheck:true,nickname:"",originFilter:"",md:{},mdal:{},cz:{},src:{},upd:{},chk:"",chkAt:0};}
+function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
+function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[]};}
+function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},src:{},upd:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>!!(gUser&&gUser.sub);
+const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.ratings:{};const out=RATING_KEYS.filter(k=>r[k]);return out.length?out:["safe"];};
+const ratingQuery=()=>activeRatings().map(k=>"contentRating[]="+encodeURIComponent(k)).join("&");
+const ratingParam=()=>activeRatings().join(",");
+const allowAdult=()=>!!(st.ratings&&st.ratings.pornographic===true);
+const contentScopeKey=()=>((canUseLibrary()?safeText(gUser.sub,128):"guest")+"|"+activeRatings().join("-"));
+function normalizeRatings(raw){
+  const base=defaultRatings();
+  if(raw&&typeof raw==="object"){
+    if(typeof raw.safe==="boolean")base.safe=raw.safe;
+    if(typeof raw.suggestive==="boolean")base.suggestive=raw.suggestive;
+    if(raw.erotica===true)base.erotica=true;
+    if(raw.pornographic===true)base.pornographic=true;
+  }
+  if(!RATING_KEYS.some(k=>base[k]))base.safe=true;
+  return base;
+}
+function normalizeHomeSections(raw){
+  const out=[];
+  if(Array.isArray(raw))for(const id of raw){if(HOME_SECTION_IDS.includes(id)&&!out.includes(id))out.push(id)}
+  for(const id of HOME_SECTION_IDS)if(!out.includes(id))out.push(id);
+  return out;
+}
+function normalizeHiddenSections(raw){
+  const out=[];
+  if(Array.isArray(raw))for(const id of raw){if(HOME_SECTION_IDS.includes(id)&&!out.includes(id))out.push(id)}
+  return out;
+}
+function normalizeSettings(raw){
+  const base=defaultSettings();
+  if(!raw||typeof raw!=="object")return base;
+  base.ratings=normalizeRatings(raw.ratings);
+  base.adultConfirmed=raw.adultConfirmed===true;
+  if(!base.adultConfirmed){
+    base.ratings.erotica=false;base.ratings.pornographic=false;
+    if(!RATING_KEYS.some(k=>base.ratings[k]))base.ratings.safe=true;
+  }
+  if(raw.theme==="light"||raw.theme==="dark"||raw.theme==="system")base.theme=raw.theme;
+  if(raw.mode==="paged"||raw.mode==="scroll")base.mode=raw.mode;
+  if(typeof raw.fit==="boolean")base.fit=raw.fit;
+  if(typeof raw.saver==="boolean")base.saver=raw.saver;
+  if(typeof raw.autoCheck==="boolean")base.autoCheck=raw.autoCheck;
+  if(typeof raw.origin==="string"&&/^(|JP|KR|CN)$/.test(raw.origin))base.origin=raw.origin;
+  base.homeSections=normalizeHomeSections(raw.homeSections);
+  base.hiddenSections=normalizeHiddenSections(raw.hiddenSections);
+  return base;
+}
+function applySettingsToState(raw){
+  const s=normalizeSettings(raw);
+  st.ratings=s.ratings;st.adultConfirmed=s.adultConfirmed;st.theme=s.theme;st.mode=s.mode;st.fit=s.fit;
+  st.saver=s.saver;st.autoCheck=s.autoCheck;st.origin=s.origin;st.homeSections=s.homeSections;st.hiddenSections=s.hiddenSections;
+}
+function settingsSnapshot(){
+  return {ratings:normalizeRatings(st.ratings),adultConfirmed:st.adultConfirmed===true,theme:themePref(),mode:st.mode==="paged"?"paged":"scroll",fit:!!st.fit,saver:!!st.saver,autoCheck:st.autoCheck!==false,origin:st.origin||"",homeSections:normalizeHomeSections(st.homeSections),hiddenSections:normalizeHiddenSections(st.hiddenSections)};
+}
 function normalizeState(raw){
   const base=defaultState();
   if(raw&&typeof raw==="object"){
     if(raw.fav&&typeof raw.fav==="object")base.fav=raw.fav;
     if(raw.hist&&typeof raw.hist==="object")base.hist=raw.hist;
-    if(raw.mode==="paged"||raw.mode==="scroll")base.mode=raw.mode;
-    if(typeof raw.fit==="boolean")base.fit=raw.fit;
-    if(raw.theme==="light"||raw.theme==="dark"||raw.theme==="system")base.theme=raw.theme;
-    if(typeof raw.saver==="boolean")base.saver=raw.saver;
-    if(typeof raw.autoCheck==="boolean")base.autoCheck=raw.autoCheck;
     /* v2 mappings only: older cached MangaDex IDs may have come from the loose title matcher */
     if(raw.mdv===2){
       if(raw.md&&typeof raw.md==="object")base.md=raw.md;
@@ -899,24 +999,9 @@ function normalizeState(raw){
     if(typeof raw.chk==="string")base.chk=raw.chk.slice(0,40);
     if(Number.isFinite(raw.chkAt))base.chkAt=raw.chkAt;
     if(typeof raw.nickname==="string")base.nickname=raw.nickname.slice(0,40);
-    if(typeof raw.originFilter==="string")base.originFilter=raw.originFilter.slice(0,8);
   }
   return base;
 }
-const PREFS_KEY="itzmangalol_prefs";
-function loadPrefs(){
-  try{
-    const raw=JSON.parse(localStorage.getItem(PREFS_KEY)||"{}");
-    if(raw&&typeof raw==="object"){
-      if(raw.mode==="paged"||raw.mode==="scroll") st.mode=raw.mode;
-      if(typeof raw.fit==="boolean") st.fit=raw.fit;
-      if(raw.theme==="light"||raw.theme==="dark"||raw.theme==="system") st.theme=raw.theme;
-      if(typeof raw.saver==="boolean") st.saver=raw.saver;
-      if(typeof raw.autoCheck==="boolean") st.autoCheck=raw.autoCheck;
-    }
-  }catch(e){}
-}
-function savePrefs(){try{localStorage.setItem(PREFS_KEY,JSON.stringify({mode:st.mode,fit:!!st.fit,theme:st.theme||"",saver:!!st.saver,autoCheck:st.autoCheck!==false}))}catch(e){}}
 function themePref(){const t=st.theme;return (t==="light"||t==="dark"||t==="system")?t:"dark"}
 function systemLight(){try{return matchMedia("(prefers-color-scheme: light)").matches}catch(e){return false}}
 function effectiveTheme(){const p=themePref();return p==="system"?(systemLight()?"light":"dark"):p}
@@ -926,22 +1011,91 @@ function applyTheme(){
   const m=document.querySelector('meta[name="theme-color"]');
   if(m)m.content=eff==="dark"?"#111315":"#f6f4ef";
 }
+let settingsSyncTimer=null,lastSettingsSig="";
+function scheduleSettingsSave(){
+  if(!syncEnabled())return;
+  clearTimeout(settingsSyncTimer);
+  settingsSyncTimer=setTimeout(async()=>{
+    if(!syncEnabled())return;
+    try{await syncRequest("/settings",{method:"PUT",body:JSON.stringify({settings:settingsSnapshot()})});}
+    catch(e){console.warn("Settings save failed",e);}
+  },800);
+}
+async function pushSettingsNow(){
+  if(!syncEnabled())return;
+  clearTimeout(settingsSyncTimer);
+  try{await syncRequest("/settings",{method:"PUT",body:JSON.stringify({settings:settingsSnapshot()})});}
+  catch(e){console.warn("Settings save failed",e);}
+}
+function writeSettingsLocal(){
+  const json=JSON.stringify(settingsSnapshot());
+  try{localStorage.setItem(settingsKeyFor(gUser),json)}catch(e){}
+  if(json!==lastSettingsSig){
+    lastSettingsSig=json;
+    if(canUseLibrary()&&syncEnabled())scheduleSettingsSave();
+  }
+}
+function clearContentCaches(){
+  try{alCacheMem=null;alCacheMemKey="";}catch(e){}
+  try{mdLatestCache.clear()}catch(e){}
+  try{hot={items:[]}}catch(e){}
+  try{recs={forId:"",title:"",items:[]}}catch(e){}
+  try{for(const k of Object.keys(info))delete info[k]}catch(e){}
+  try{for(const k of Object.keys(feeds))delete feeds[k]}catch(e){}
+  try{for(const k of Object.keys(extFeeds))delete extFeeds[k]}catch(e){}
+  try{for(const k of Object.keys(mdHint))delete mdHint[k]}catch(e){}
+  try{for(const k of Object.keys(mdMiss))delete mdMiss[k]}catch(e){}
+  try{czSearchCache.clear()}catch(e){}
+  try{czInfoCache.clear()}catch(e){}
+  try{for(const k of Object.keys(czFeeds))delete czFeeds[k]}catch(e){}
+  try{for(const k of Object.keys(czMatchMem))delete czMatchMem[k]}catch(e){}
+  try{for(const k of Object.keys(czMiss))delete czMiss[k]}catch(e){}
+  try{for(const k of Object.keys(cardMeta))delete cardMeta[k]}catch(e){}
+}
 function loadState(){
   st=defaultState();
-  loadPrefs();
+  let rawLib=null;
   if(canUseLibrary()){
-    try{ st=normalizeState(JSON.parse(localStorage.getItem(storeKey)||"{}")); }
-    catch(e){ st=defaultState(); loadPrefs(); }
-  } else {
-    // No login/register: library stays empty.
-    st.fav={}; st.hist={}; st.md={}; st.mdal={}; st.cz={}; st.src={}; st.upd={}; st.chk=""; st.chkAt=0; st.nickname=""; st.originFilter="";
+    try{
+      rawLib=JSON.parse(localStorage.getItem(storeKey)||"{}");
+      if(rawLib&&typeof rawLib==="object")st=normalizeState(rawLib);
+    }catch(e){st=defaultState();}
   }
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(settingsKeyFor(gUser))||"null")}catch(e){}
+  if(!saved&&canUseLibrary()&&rawLib&&typeof rawLib==="object"){
+    const hasLegacy=["mode","fit","theme","saver","autoCheck","originFilter"].some(k=>k in rawLib);
+    if(hasLegacy)saved={mode:rawLib.mode,fit:rawLib.fit,theme:rawLib.theme,saver:rawLib.saver,autoCheck:rawLib.autoCheck,origin:rawLib.originFilter};
+  }
+  if(!saved&&!canUseLibrary()){
+    try{const legacy=JSON.parse(localStorage.getItem("itzmangalol_prefs")||"null");if(legacy&&typeof legacy==="object")saved=legacy;}catch(e){}
+  }
+  try{localStorage.removeItem("itzmangalol_prefs")}catch(e){}
+  try{localStorage.removeItem("itzmangalol_al_cache_v2")}catch(e){}
+  applySettingsToState(saved||defaultSettings());
+  applyTheme();
+  lastSettingsSig=JSON.stringify(settingsSnapshot());
+}
+function adoptSettings(raw,clearCaches=true){
+  applySettingsToState(raw);
+  applyTheme();
+  const json=JSON.stringify(settingsSnapshot());
+  try{localStorage.setItem(settingsKeyFor(gUser),json)}catch(e){}
+  lastSettingsSig=json;
+  if(clearCaches)clearContentCaches();
+  syncThemeBtn();
+  renderSettings();
+}
+function mergeLibraryKeepSettings(lib){
+  const snap=settingsSnapshot();
+  st=normalizeState(lib);
+  applySettingsToState(snap);
   applyTheme();
 }
 const save=()=>{
-  savePrefs();
+  writeSettingsLocal();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck!==false,nickname:st.nickname||"",originFilter:st.originFilter||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1009,6 +1163,7 @@ const IC={
   chevR:ic('<polyline points="9 18 15 12 9 6"/>'),
   chevL:ic('<polyline points="15 18 9 12 15 6"/>'),
   chevRsm:ic('<polyline points="9 18 15 12 9 6"/>',14),
+  chevU:ic('<polyline points="18 15 12 9 6 15"/>',16),
   chevD:ic('<polyline points="6 9 12 15 18 9"/>',16),
   arrowL:ic('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',19),
   upload:ic('<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',17),
@@ -1142,13 +1297,16 @@ const groupName=c=>{const r=(c&&Array.isArray(c.relationships)?c.relationships:[
 const GENRES=["Action","Adventure","Comedy","Drama","Fantasy","Horror","Mahou Shoujo","Mecha","Music","Mystery","Psychological","Romance","Sci-Fi","Slice of Life","Sports","Supernatural","Thriller"];
 const LANGS=[["","All"],["JP","Manga"],["KR","Manhwa"],["CN","Manhua"]];
 const info={};
-const AL_CACHE_KEY="itzmangalol_al_cache_v2";
-let alCacheMem=null,alCooldownUntil=0,alStaleNoted=false;
+const AL_CACHE_PREFIX="itzmangalol_al_cache_v2:";
+let alCacheMem=null,alCacheMemKey="",alCooldownUntil=0,alStaleNoted=false;
 const alWait=ms=>new Promise(r=>setTimeout(r,ms));
 const alFail=(msg,extra)=>{const e=new Error(msg);if(extra)Object.assign(e,extra);return e};
+const alCacheStorageKey=()=>AL_CACHE_PREFIX+contentScopeKey();
 const alCache=()=>{
-  if(alCacheMem)return alCacheMem;
-  try{const o=JSON.parse(localStorage.getItem(AL_CACHE_KEY)||"{}");alCacheMem=(o&&typeof o==="object"&&!Array.isArray(o))?o:{}}catch(e){alCacheMem={}}
+  const k=alCacheStorageKey();
+  if(alCacheMem&&alCacheMemKey===k)return alCacheMem;
+  try{const o=JSON.parse(localStorage.getItem(k)||"{}");alCacheMem=(o&&typeof o==="object"&&!Array.isArray(o))?o:{}}catch(e){alCacheMem={}}
+  alCacheMemKey=k;
   return alCacheMem;
 };
 function alCacheGet(key,maxAge){
@@ -1161,11 +1319,12 @@ function alCacheSet(key,data){
   const c=alCache();c[key]={at:Date.now(),data};
   const keys=Object.keys(c);
   if(keys.length>140){keys.sort((a,b)=>(c[a].at||0)-(c[b].at||0));for(const k of keys.slice(0,keys.length-140))delete c[k]}
-  try{localStorage.setItem(AL_CACHE_KEY,JSON.stringify(c))}
+  const storageKey=alCacheMemKey||alCacheStorageKey();
+  try{localStorage.setItem(storageKey,JSON.stringify(c))}
   catch(e){
     const ks=Object.keys(c).sort((a,b)=>(c[a].at||0)-(c[b].at||0));
     for(const k of ks.slice(0,Math.ceil(ks.length/2)))delete c[k];
-    try{localStorage.setItem(AL_CACHE_KEY,JSON.stringify(c))}catch(e2){}
+    try{localStorage.setItem(storageKey,JSON.stringify(c))}catch(e2){}
   }
 }
 const alRetryAfterMs=r=>{
@@ -1221,38 +1380,65 @@ async function al(q,v,opts={}){
 }
 const alPending={};
 async function alCached(key,ttl,q,v,opts){
+  const scope=contentScopeKey();
+  const pendingKey=scope+"::"+key;
   const fresh=alCacheGet(key,ttl);
   if(fresh)return fresh.data;
-  if(alPending[key])return alPending[key];
+  if(alPending[pendingKey])return alPending[pendingKey];
   const p=(async()=>{
     try{
       const data=await al(q,v,{maxWait:2500,...(opts||{})});
-      alCacheSet(key,data);
+      if(scope===contentScopeKey())alCacheSet(key,data);
       return data;
     }catch(e){
-      const stale=alCacheGet(key,30*864e5);
-      if(stale){
-        if(!alStaleNoted){alStaleNoted=true;toast("AniList is busy — showing saved results")}
-        return stale.data;
+      if(scope===contentScopeKey()){
+        const stale=alCacheGet(key,30*864e5);
+        if(stale){
+          if(!alStaleNoted){alStaleNoted=true;toast("AniList is busy — showing saved results")}
+          return stale.data;
+        }
       }
       throw e;
-    }finally{delete alPending[key]}
+    }finally{delete alPending[pendingKey]}
   })();
-  alPending[key]=p;
+  alPending[pendingKey]=p;
   return p;
 }
-const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s,isAdult:false${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`;
-const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{large extraLarge}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}}}`;
+function alRatingArgs(){
+  const r=(st&&st.ratings)||{};
+  const allowPorn=r.pornographic===true;
+  const allowEcchi=r.suggestive===true||r.erotica===true||allowPorn;
+  let args="";
+  if(!allowPorn)args+=",isAdult:false";
+  if(!allowEcchi)args+=",genre_not_in:[\"Ecchi\",\"Hentai\"]";
+  return args;
+}
+function alMediaAllowed(m){
+  if(!m||typeof m!=="object")return true;
+  const r=(st&&st.ratings)||{};
+  const allowPorn=r.pornographic===true;
+  const allowEcchi=r.suggestive===true||r.erotica===true||allowPorn;
+  if(m.isAdult===true&&!allowPorn)return false;
+  const genres=Array.isArray(m.genres)?m.genres:[];
+  if(!allowEcchi&&(genres.includes("Ecchi")||genres.includes("Hentai")))return false;
+  if(!allowPorn&&genres.includes("Hentai"))return false;
+  return true;
+}
+const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{large extraLarge}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}}}`;
+const infoKey=n=>contentScopeKey()+"|"+n;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
-  if(info[n])return info[n];
+  const ik=infoKey(n);
+  if(info[ik])return info[ik];
   const d=await alCached("media:"+n,12*3600*1000,MEDIA,{id:n});
   const m=d&&d.Media;if(!m)throw new Error("Series not found");
-  return info[n]=m;
+  return info[ik]=m;
 };
 const cachedMedia=id=>{
   const n=safeNum(id);if(!n)return null;
-  if(info[n])return info[n];
+  const ik=infoKey(n);
+  if(info[ik])return info[ik];
   const c=alCacheGet("media:"+n,30*864e5);
   const m=c&&c.data&&c.data.Media;
   return m&&typeof m==="object"?m:null;
@@ -1279,8 +1465,10 @@ function mdTitles(m){
 async function mdOf(id,m,maxTitles=6){
   st.md=st.md||{};
   const cached=safeId(st.md[id]);if(cached)return cached;
-  const hinted=safeId(mdHint[id]);if(hinted){delete mdMiss[String(id)];return hinted}
-  const missKey=String(id);
+  const scope=contentScopeKey();
+  const hintKey=scope+"|"+id;
+  const hinted=safeId(mdHint[hintKey]);if(hinted){delete mdMiss[hintKey];return hinted}
+  const missKey=scope+"|"+id;
   if(mdMiss[missKey]&&Date.now()-mdMiss[missKey]<6e5)return null;
   const wantAl=String(id),wantMalRaw=safeNum(m&&m.idMal),wantMal=wantMalRaw?String(wantMalRaw):"";
   const titles=mdTitles(m),keys=new Set(titles.map(nrmT).filter(Boolean));
@@ -1290,7 +1478,7 @@ async function mdOf(id,m,maxTitles=6){
   const found=hid=>{st.md[id]=hid;delete mdMiss[missKey];save();return hid};
   for(const t of titles.slice(0,Math.max(1,Math.min(6,maxTitles)))){
     try{
-      const r=await api(`/manga?limit=100&title=${encodeURIComponent(t)}`);ok++;
+      const r=await api(`/manga?limit=100&title=${encodeURIComponent(t)}&${ratingQuery()}`);ok++;
       for(const x of (Array.isArray(r.data)?r.data:[])){const xid=safeId(x&&x.id);if(xid&&!cands.has(xid))cands.set(xid,x)}
     }catch(e){}
     const list=[...cands.values()];
@@ -1321,7 +1509,7 @@ function czChapterLabel(name){
 function czCleanName(v){return safeText(String(v??"").replace(/\s+/g," ").trim(),160)}
 async function czSearch(q){
   const query=safeText(String(q??"").trim(),120);if(!query)return[];
-  const k=query.toLowerCase(),c=czSearchCache.get(k);
+  const k=contentScopeKey()+"|"+query.toLowerCase(),c=czSearchCache.get(k);
   if(c&&Date.now()-c.at<3e5)return c.items;
   const r=await api(`/cz/titles/search?q=${encodeURIComponent(query)}&limit=12`);
   const items=(r&&r.data&&Array.isArray(r.data.items)?r.data.items:[]).filter(x=>x&&safeId(x.id)&&(x.url||x.slug));
@@ -1332,7 +1520,8 @@ async function czSearch(q){
 function czDetail(slug){
   const sl=safeText(String(slug||"").replace(/^\/+|\/+$/g,""),120);
   if(!/^[a-z0-9][a-z0-9-]{0,119}$/i.test(sl))return Promise.resolve(null);
-  const c=czInfoCache.get("slug:"+sl);
+  const ck=contentScopeKey()+"|slug:"+sl;
+  const c=czInfoCache.get(ck);
   if(c&&Date.now()-c.at<12*6e4)return c.promise;
   const p=(async()=>{
     try{
@@ -1341,7 +1530,7 @@ function czDetail(slug){
       return t&&typeof t==="object"?t:null;
     }catch(e){return null}
   })();
-  czInfoCache.set("slug:"+sl,{at:Date.now(),promise:p});
+  czInfoCache.set(ck,{at:Date.now(),promise:p});
   return p;
 }
 function czTrackId(t,name){
@@ -1396,11 +1585,12 @@ function scoreCzCandidate(t,m,titleKeys,wantAl,wantMal,wantType){
 async function czMatch(alId,m,opts={}){
   const al=safeAl(alId);if(!al)return null;
   const force=!!opts.force;
+  const ck=contentScopeKey()+"|"+al;
   if(!force){
-    const mem=czMatchMem[al];
+    const mem=czMatchMem[ck];
     if(mem&&Date.now()-mem.at<10*6e4)return mem.match;
     if(st.cz&&safeId(st.cz[al]))return {id:safeId(st.cz[al]),slug:"",name:"",chapterCount:0,partial:true};
-    if(czMiss[al]&&Date.now()-czMiss[al]<6e5)return null;
+    if(czMiss[ck]&&Date.now()-czMiss[ck]<6e5)return null;
   }
   const titles=mdTitles(m).slice(0,6);
   if(!titles.length)return null;
@@ -1429,7 +1619,7 @@ async function czMatch(alId,m,opts={}){
   }
   cands.sort((a,b)=>(Number(b.exact)-Number(a.exact))||(a.idx-b.idx));
   const top=cands.slice(0,4);
-  if(!top.length){czMiss[al]=Date.now();czMatchMem[al]={at:Date.now(),match:null};return null}
+  if(!top.length){czMiss[ck]=Date.now();czMatchMem[ck]={at:Date.now(),match:null};return null}
   const details=await Promise.all(top.map(async c=>({c,t:await czDetail(c.slug)})));
   let bestCand=null,bestT=null,bestScore=-Infinity;
   for(const {c,t} of details){
@@ -1447,14 +1637,15 @@ async function czMatch(alId,m,opts={}){
         type:czTypeName(bestT)};
     }
   }
-  czMatchMem[al]={at:Date.now(),match};
-  if(match)delete czMiss[al];else czMiss[al]=Date.now();
+  czMatchMem[ck]={at:Date.now(),match};
+  if(match)delete czMiss[ck];else czMiss[ck]=Date.now();
   return match;
 }
 async function getCzFeed(id,fresh){
   id=safeId(id);if(!id)return[];
-  if(fresh)delete czFeeds[id];
-  if(czFeeds[id])return czFeeds[id];
+  const fk=contentScopeKey()+"|"+id;
+  if(fresh)delete czFeeds[fk];
+  if(czFeeds[fk])return czFeeds[fk];
   const r=await api(`/cz/titles/${encodeURIComponent(id)}/chapters?cv=${Date.now()}`);
   const raw=(r&&r.data&&Array.isArray(r.data.chapters))?r.data.chapters:[];
   const out=[];
@@ -1472,7 +1663,7 @@ async function getCzFeed(id,fresh){
     const at=safeText(rc.updated_at||"",40);
     out.push({id:cid,ch:ch||"?",t:"",full:name||("Chapter "+(ch||"?")),pages:0,at,grp:"Comizy",src:"cz",slug:cs,mangaSlug:ms,versions:[{id:cid,pages:0,grp:"Comizy",at}]});
   }
-  return czFeeds[id]=out;
+  return czFeeds[fk]=out;
 }
 function czProxyImg(u){
   try{
@@ -1531,14 +1722,14 @@ const BROWSE_VIEWS={
 };
 const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhwa|manga|all)(?:\/|$)/);return m?BROWSE_VIEWS[m[1]]:null};
 /* Effective origin filter: preset Browse pages use their own lang; otherwise the user's personal filter. */
-const effOrigin=()=>curBrowse()?filt.lang:(st.originFilter||"");
+const effOrigin=()=>curBrowse()?filt.lang:(st.origin||"");
 const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{large}status countryOfOrigin format genres}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
 function mdLatestSlice(off){
-  const k=String(off),c=mdLatestCache.get(k);
+  const k=contentScopeKey()+"|"+String(off),c=mdLatestCache.get(k);
   if(c&&Date.now()-c.at<12e4)return c.p;
-  const p=api(`/chapter?limit=${LATEST_SLICE}&offset=${safeNum(off)}&order[readableAt]=desc&translatedLanguage[]=en&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&includeExternalUrl=0&includeFutureUpdates=0&includes[]=manga`).catch(e=>{mdLatestCache.delete(k);throw e});
+  const p=api(`/chapter?limit=${LATEST_SLICE}&offset=${safeNum(off)}&order[readableAt]=desc&translatedLanguage[]=en&${ratingQuery()}&includeExternalUrl=0&includeFutureUpdates=0&includes[]=manga`).catch(e=>{mdLatestCache.delete(k);throw e});
   mdLatestCache.set(k,{at:Date.now(),p});
   if(mdLatestCache.size>4)mdLatestCache.delete(mdLatestCache.keys().next().value);
   return p;
@@ -1577,7 +1768,7 @@ async function latestUpdates(existing){
         out.push({...m,__upd:{ch:c.ch,at:c.at}});
       }
     }
-    for(const [al,mid] of hints)mdHint[al]=mid;
+    for(const [al,mid] of hints)mdHint[contentScopeKey()+"|"+al]=mid;
     off+=LATEST_SLICE;browse.latestOff=off;
   }
   if(browse.latestOff>=LATEST_MAX_OFFSET)more=false;
@@ -1587,8 +1778,8 @@ let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
   try{
-    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC],isAdult:false){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`,{});
-    hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL");
+    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`,{});
+    hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
   }catch(e){console.error(e);hot.items=[]}
   return hot.items;
 }
@@ -1619,7 +1810,7 @@ async function loadRecs(){
     const seen=new Set([String(id),...Object.keys(st.fav||{})]);
     const items=[];
     for(const x of ((m.recommendations&&m.recommendations.nodes)||[])){
-      const r=x&&x.mediaRecommendation;if(!r||r.type!=="MANGA")continue;
+      const r=x&&x.mediaRecommendation;if(!r||r.type!=="MANGA"||!alMediaAllowed(r))continue;
       const rid=safeAl(r.id);if(!rid||seen.has(String(rid)))continue;
       seen.add(String(rid));items.push(r);
     }
@@ -1756,7 +1947,7 @@ async function serverCheckUpdates(force){
   let cachedData=null;
   if(!force){
     try{
-      const g=await syncRequest("/updates",{method:"GET"});
+      const g=await syncRequest("/updates?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
       if(g&&g.ok){
         cachedData=g;cachedData.cached=true;
         const ups=g.updates&&typeof g.updates==="object"?g.updates:{};
@@ -1766,7 +1957,7 @@ async function serverCheckUpdates(force){
   }
   const items=await resolveUpdateItems(favEntries);
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:favEntries.length,at:Date.now(),cached:false,empty:true};
-  const opts={method:"POST",body:JSON.stringify({items,force:!!force})};
+  const opts={method:"POST",body:JSON.stringify({items,force:!!force,ratings:activeRatings()})};
   if(force&&typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(90000);
   try{
     const j=await syncRequest("/updates",opts);
@@ -1820,7 +2011,7 @@ async function clientCheckUpdates(force){
       return;
     }
     try{
-      const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${RATING}`);
+      const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${ratingQuery()}`);
       const raw=Array.isArray(r.data)?r.data:[];
       const list=[];
       for(const c of raw){
@@ -1903,27 +2094,41 @@ async function home(reset=true){
     const head=browse.q?`Results for “${esc(browse.q)}”`:"Explore";
     const sortSub={LATEST:"Latest chapter updates from MangaDex",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
     const sub=browse.q?"Search results":(sortSub[filt.sort]||sortSub.LATEST);
-    app.innerHTML=`${browse.q?"":'<section class="section" id="upd" data-upd></section>'}
-      ${browse.q?"":railHTML("hist",histIds)}
-      ${browse.q?"":hotHTML()}
-      ${browse.q?"":recHTML()}
-      <section class="section" data-explore>
+    const exploreHtml=`<section class="section" data-explore>
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div></div>
         ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
-    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.originFilter=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
+    const sectionHtml={
+      upd:'<section class="section" id="upd" data-upd></section>',
+      hist:railHTML("hist",histIds),
+      hot:hotHTML(),
+      recs:recHTML(),
+      explore:exploreHtml
+    };
+    let homeBody="";
+    if(browse.q){
+      homeBody=exploreHtml;
+    }else{
+      const customizable=!curBrowse();
+      const order=normalizeHomeSections(st.homeSections);
+      const hidden=new Set(customizable?normalizeHiddenSections(st.hiddenSections):[]);
+      const ids=customizable?order.filter(id=>!hidden.has(id)):HOME_SECTION_IDS.slice();
+      homeBody=ids.map(id=>sectionHtml[id]||"").join("")||'<div class="upd-empty"><p>All home sections are hidden. Show them in Settings → Home sections.</p></div>';
+    }
+    app.innerHTML=homeBody;
+    app.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{st.origin=b.dataset.lang;filt.lang="";save();if(curBrowse())location.hash="#/";else home()});
     const rb=$("#setRand");if(rb)rb.onclick=async()=>{
       rb.disabled=true;
       try{
-        const r=await al(`query($p:Int){Page(page:$p,perPage:1){media(type:MANGA,sort:POPULARITY_DESC,isAdult:false){id}}}`,{p:1+Math.floor(Math.random()*40)});
+        const r=await al(`query($p:Int){Page(page:$p,perPage:1){media(type:MANGA,sort:POPULARITY_DESC${alRatingArgs()}){id}}}`,{p:1+Math.floor(Math.random()*40)});
         const mid=safeAl(r&&r.Page&&r.Page.media&&r.Page.media[0]&&r.Page.media[0].id);
         if(mid)location.hash="#/m/"+mid;else toast("No random pick found");
       }catch(e){toast(e&&e.rateLimited?"AniList is busy — try again shortly":"Couldn't pick a random series")}
       rb.disabled=false;
     };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
-    if(!browse.q){updRow();if(st.autoCheck!==false)checkUpdates()}
+    if(!browse.q){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
     if(browse.q)czSearchSection(browse.q);
   }catch(e){fail(e)}
@@ -2033,11 +2238,12 @@ const clearFeeds=()=>{for(const k of Object.keys(feeds))delete feeds[k];for(cons
 const chOrder=(a,b)=>{const na=chNum(a.ch),nb=chNum(b.ch);if(na!==null&&nb!==null)return na-nb;if(na!==null)return -1;if(nb!==null)return 1;return 0};
 async function getFeed(id,fresh){
   id=safeId(id);if(!id)return[];
-  if(fresh)delete feeds[id];
-  if(feeds[id])return feeds[id];
+  const fk=contentScopeKey()+"|"+id;
+  if(fresh)delete feeds[fk];
+  if(feeds[fk])return feeds[fk];
   let all=[],off=0,tot=1;
   while(off<tot){
-    const r=await api(`/manga/${encodeURIComponent(id)}/feed?limit=500&offset=${safeNum(off)}&translatedLanguage[]=en&order[chapter]=asc&includeExternalUrl=0&includes[]=scanlation_group&${RATING}`);
+    const r=await api(`/manga/${encodeURIComponent(id)}/feed?limit=500&offset=${safeNum(off)}&translatedLanguage[]=en&order[chapter]=asc&includeExternalUrl=0&includes[]=scanlation_group&${ratingQuery()}`);
     const data=Array.isArray(r.data)?r.data:[];
     tot=safeNum(r.total);off+=data.length;all.push(...data);
     if(!data.length||off>10000)break;
@@ -2060,14 +2266,15 @@ async function getFeed(id,fresh){
     out.push({id:w.id,ch:w.ch||g.raw,vol:w.vol,t:w.t,pages:w.pages,at,grp:w.grp,versions:g.list.map(v=>({id:v.id,pages:v.pages,grp:v.grp,at:v.at}))});
   }
   out.sort(chOrder);
-  return feeds[id]=out;
+  return feeds[fk]=out;
 }
 async function getExtFeed(id){
   id=safeId(id);if(!id)return[];
-  if(extFeeds[id])return extFeeds[id];
+  const ek=contentScopeKey()+"|"+id;
+  if(extFeeds[ek])return extFeeds[ek];
   let all=[],off=0,tot=1;
   while(off<tot){
-    const r=await api(`/manga/${encodeURIComponent(id)}/feed?limit=500&offset=${safeNum(off)}&translatedLanguage[]=en&order[chapter]=asc&includeExternalUrl=1&${RATING}`);
+    const r=await api(`/manga/${encodeURIComponent(id)}/feed?limit=500&offset=${safeNum(off)}&translatedLanguage[]=en&order[chapter]=asc&includeExternalUrl=1&${ratingQuery()}`);
     const data=Array.isArray(r.data)?r.data:[];
     tot=safeNum(r.total);off+=data.length;all.push(...data);
     if(!data.length||off>3000)break;
@@ -2080,7 +2287,7 @@ async function getExtFeed(id){
     out.push({ch:safeText(a.chapter??"",20).trim(),t:safeText(a.title??"",160),url,host,site:siteName(host)});
   }
   out.sort(chOrder);
-  return extFeeds[id]=out;
+  return extFeeds[ek]=out;
 }
 function officialLinks(m){
   const raw=Array.isArray(m&&m.externalLinks)?m.externalLinks:[];
@@ -2279,7 +2486,7 @@ async function series(id){
         const q=safeText(srcQ.value.trim(),120);if(!q)return;
         srcRes.innerHTML='<div class="smsg"><span class="spinner"></span>Searching MangaDex…</div>';
         try{
-          const r=await api(`/manga?limit=12&title=${encodeURIComponent(q)}`);
+          const r=await api(`/manga?limit=12&title=${encodeURIComponent(q)}&${ratingQuery()}`);
           const list=(Array.isArray(r.data)?r.data:[]).filter(x=>safeId(x&&x.id));
           if(!list.length){srcRes.innerHTML='<div class="smsg">No MangaDex results.</div>';return}
           srcRes.innerHTML=list.map(x=>{
@@ -2289,7 +2496,7 @@ async function series(id){
           }).join("");
           srcRes.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>{
             const nid=safeId(b.dataset.mid);if(!nid)return;
-            st.md=st.md||{};st.md[id]=nid;delete mdMiss[id];delete feeds[nid];delete extFeeds[nid];st.src=st.src||{};st.src[id]="md";save();series(id);
+            st.md=st.md||{};st.md[id]=nid;delete mdMiss[contentScopeKey()+"|"+id];delete feeds[contentScopeKey()+"|"+nid];delete extFeeds[contentScopeKey()+"|"+nid];st.src=st.src||{};st.src[id]="md";save();series(id);
           });
         }catch(e){srcRes.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
       };
@@ -2307,7 +2514,7 @@ async function series(id){
           }).join("");
           czres.querySelectorAll("[data-czid]").forEach(b=>b.onclick=()=>{
             const nid=safeId(b.dataset.czid);if(!nid)return;
-            st.cz=st.cz||{};st.cz[id]=nid;st.src=st.src||{};st.src[id]="cz";delete czMatchMem[id];delete czFeeds[nid];save();series(id);
+            st.cz=st.cz||{};st.cz[id]=nid;st.src=st.src||{};st.src[id]="cz";delete czMatchMem[contentScopeKey()+"|"+id];delete czFeeds[contentScopeKey()+"|"+nid];save();series(id);
           });
         }catch(e){czres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
       };
@@ -2744,15 +2951,92 @@ function armButton(btn,label,fn){
   clearTimeout(btn._armT);
   btn._armT=setTimeout(()=>{if(btn.isConnected&&btn.dataset.arm==="1"){delete btn.dataset.arm;btn.textContent=label}},3000);
 }
+function renderHomeSectionsUI(){
+  const list=$("#homeSectionsList");if(!list)return;
+  const order=normalizeHomeSections(st.homeSections);
+  const hidden=new Set(normalizeHiddenSections(st.hiddenSections));
+  list.innerHTML=order.map((id,i)=>{
+    const label=HOME_SECTION_LABELS[id]||id;
+    const vis=!hidden.has(id);
+    return `<div class="homesec-row" data-home-sec="${esc(id)}">
+      <span class="homesec-name">${esc(label)}</span>
+      <div class="homesec-ctrls">
+        <button class="sqbtn" type="button" data-home-move="-1" aria-label="Move ${esc(label)} up" title="Move up"${i===0?" disabled":""}>${IC.chevU}</button>
+        <button class="sqbtn" type="button" data-home-move="1" aria-label="Move ${esc(label)} down" title="Move down"${i===order.length-1?" disabled":""}>${IC.chevD}</button>
+        <button class="switch" type="button" role="switch" aria-label="${esc(label)} visible" aria-checked="${vis}" data-home-hide="${esc(id)}"></button>
+      </div>
+    </div>`;
+  }).join("");
+  const status=$("#homeHiddenStatus");if(status)status.textContent=hidden.size?hidden.size+" hidden":"All shown";
+}
+function bindHomeSectionsUI(){
+  const list=$("#homeSectionsList");if(!list||list.dataset.bound)return;
+  list.dataset.bound="1";
+  list.addEventListener("click",e=>{
+    const mv=e.target.closest?e.target.closest("[data-home-move]"):null;
+    if(mv&&list.contains(mv)){
+      const row=mv.closest("[data-home-sec]");const id=row&&row.dataset.homeSec;
+      const dir=Number(mv.dataset.homeMove);
+      const order=normalizeHomeSections(st.homeSections);const i=order.indexOf(id);const j=i+dir;
+      if(i>=0&&j>=0&&j<order.length){
+        [order[i],order[j]]=[order[j],order[i]];
+        st.homeSections=order;save();renderSettings();
+        if(view==="home")home();
+      }
+      return;
+    }
+    const sw=e.target.closest?e.target.closest("[data-home-hide]"):null;
+    if(sw&&list.contains(sw)){
+      const id=sw.dataset.homeHide;if(!HOME_SECTION_IDS.includes(id))return;
+      const hidden=normalizeHiddenSections(st.hiddenSections);const idx=hidden.indexOf(id);
+      if(idx>=0)hidden.splice(idx,1);else hidden.push(id);
+      st.hiddenSections=hidden;save();renderSettings();
+      if(view==="home")home();
+    }
+  });
+}
+let pendingAdultAction=null;
+function requestAdultConfirm(fn){
+  pendingAdultAction=fn;
+  const m=$("#adultModal");
+  if(!m){if(typeof confirm==="function"&&confirm("I'm 18+ — show mature content?")){pendingAdultAction=null;fn();return}pendingAdultAction=null;return}
+  if(typeof m.showModal==="function"){if(!m.open)m.showModal()}else m.setAttribute("open","");
+}
+function closeAdultConfirm(ok){
+  const m=$("#adultModal");
+  const fn=pendingAdultAction;pendingAdultAction=null;
+  if(m){if(typeof m.close==="function"&&m.open)m.close();else m.removeAttribute("open")}
+  if(ok&&typeof fn==="function")fn();
+}
+function rerenderAfterContentChange(){
+  clearContentCaches();
+  syncThemeBtn();
+  renderSettings();
+  if(view==="home")home();else if(view==="series")route();
+}
+function applyRatings(next,resetUpdates,adultOk){
+  st.ratings=normalizeRatings(next);
+  if(adultOk===true)st.adultConfirmed=true;
+  if(st.adultConfirmed!==true){st.ratings.erotica=false;st.ratings.pornographic=false}
+  else if(!st.ratings.erotica&&!st.ratings.pornographic)st.adultConfirmed=false;
+  if(resetUpdates){st.upd={};st.chkAt=0}
+  save();
+  rerenderAfterContentChange();
+}
 function renderSettings(){
   if(!settingsModal) return;
   document.querySelectorAll("[data-set-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.setTheme===themePref())));
   document.querySelectorAll("[data-set-reader]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.setReader===st.mode)));
   document.querySelectorAll("[data-set-width]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.setWidth==="fit")===!!st.fit)));
+  document.querySelectorAll("[data-set-rating]").forEach(b=>{
+    const k=b.dataset.setRating;
+    b.setAttribute("aria-checked",String(!!(st.ratings&&st.ratings[k])));
+  });
   document.querySelectorAll("[data-set-toggle]").forEach(b=>{
     const k=b.dataset.setToggle;
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
   });
+  renderHomeSectionsUI();
   const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
   const adm=isAdminUser();
   const dispName=(st.nickname||"").trim()?(st.nickname||""):(gUser&&gUser.name?gUser.name:"Google user");
@@ -2828,6 +3112,43 @@ document.querySelectorAll("[data-set-toggle]").forEach(b=>b.onclick=()=>{
     if(on)checkUpdates();
   }
 });
+document.querySelectorAll("[data-set-rating]").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.setRating;
+  if(!RATING_KEYS.includes(k))return;
+  const cur=!!(st.ratings&&st.ratings[k]);
+  const next={...normalizeRatings(st.ratings),[k]:!cur};
+  if(!RATING_KEYS.some(x=>next[x])){toast("Keep at least one content rating on");return}
+  if(!cur&&(k==="erotica"||k==="pornographic")&&st.adultConfirmed!==true){
+    requestAdultConfirm(()=>applyRatings(next,true,true));
+    return;
+  }
+  applyRatings(next,true);
+});
+const adultConfirmBtn=$("#adultConfirm");if(adultConfirmBtn)adultConfirmBtn.onclick=()=>closeAdultConfirm(true);
+const adultCancelBtn=$("#adultCancel");if(adultCancelBtn)adultCancelBtn.onclick=()=>closeAdultConfirm(false);
+const adultModal=$("#adultModal");
+if(adultModal){
+  adultModal.addEventListener("cancel",()=>{pendingAdultAction=null});
+  adultModal.addEventListener("click",e=>{
+    if(e.target!==adultModal)return;
+    const r=adultModal.getBoundingClientRect();
+    if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return;
+    closeAdultConfirm(false);
+  });
+}
+const setResetFilters=$("#setResetFilters");if(setResetFilters)setResetFilters.onclick=()=>{
+  st.ratings=defaultRatings();st.adultConfirmed=false;st.origin="";st.upd={};st.chkAt=0;
+  save();
+  rerenderAfterContentChange();
+  toast("Filters reset");
+};
+const setResetHome=$("#setResetHome");if(setResetHome)setResetHome.onclick=()=>{
+  st.homeSections=HOME_SECTION_IDS.slice();st.hiddenSections=[];
+  save();renderSettings();
+  if(view==="home")home();
+  toast("Home sections reset");
+};
+bindHomeSectionsUI();
 const setAuthBtn=$("#setAuthBtn");if(setAuthBtn)setAuthBtn.onclick=()=>{closeSettings();openAuth()};
 const setCheck=$("#setCheck");if(setCheck)setCheck.onclick=async()=>{
   if(!canUseLibrary()){toast("Sign in to check updates");return}
@@ -3043,7 +3364,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.originFilter||"",mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
@@ -3119,12 +3440,18 @@ async function pullCloudLibrary(){
   if(!syncEnabled()||syncing) return;
   syncing=true;
   try{
+    let sj=null,settingsOk=false;
+    try{sj=await syncRequest("/settings",{method:"GET"});settingsOk=true}catch(e){console.warn("Settings pull failed",e)}
+    if(settingsOk){
+      if(sj&&sj.settings&&typeof sj.settings==="object")adoptSettings(sj.settings,true);
+      else await pushSettingsNow();
+    }
     const j=await syncRequest("/library",{method:"GET"});
     const lib=j&&j.library;
     if(lib&&typeof lib==="object"){
-      st=normalizeState({...lib,mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck});
+      mergeLibraryKeepSettings({...lib});
       save();
-      renderAuth(); syncThemeBtn(); route();
+      renderSettings(); renderAuth(); syncThemeBtn(); route();
     }
   }catch(e){ console.warn("Cloud pull failed",e); }
   syncing=false;
@@ -3179,13 +3506,18 @@ function closeAuth(){
   if(typeof m.close==="function"&&m.open) m.close(); else m.removeAttribute("open");
 }
 function setActiveUser(next, token=""){
+  clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);
+  pendingAdultAction=null;
   gUser=next||null;
   syncToken=token||"";
   storeKey=storeKeyFor(gUser);
   saveUser();
-  // Each account has its own library. Logged-out users see an empty library.
+  clearContentCaches();
+  try{const am=$("#adultModal");if(am){if(typeof am.close==="function"&&am.open)am.close();else am.removeAttribute("open")}}catch(e){}
+  // Each account has its own library and settings. Logged-out users see guest defaults/empty library.
   loadState();
   resetAdminPanel(next?"account switched":"signed out");
+  renderSettings();
   renderAuth();
   syncThemeBtn();
   route();
@@ -3209,20 +3541,27 @@ async function handleGoogleCredential(resp){
       const token=safeText(j&&j.token||"",300);
       const mergedUser={provider:"google",sub:safeText(user.sub||next.sub,128),name:safeText(user.name||next.name,80),email:safeText(user.email||next.email,120),picture:safeImg(user.picture||next.picture||"","")};
       gUser=mergedUser; syncToken=token; storeKey=storeKeyFor(gUser); saveUser();
+      clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);
+      pendingAdultAction=null;
+      clearContentCaches();
+      try{const am=$("#adultModal");if(am){if(typeof am.close==="function"&&am.open)am.close();else am.removeAttribute("open")}}catch(e){}
       loadState(); // local copy for this account (may be empty)
+      let serverSettings=(j&&j.settings&&typeof j.settings==="object")?j.settings:null;
+      if(serverSettings)adoptSettings(serverSettings,true);
       const cloud=j&&j.library;
       const cloudHas=hasLibraryData(cloud);
       const localHas=hasLibraryData(st);
-      if(cloudHas || !localHas){
-        st=normalizeState({...(cloud||{}),mode:st.mode,fit:st.fit,theme:st.theme,saver:st.saver,autoCheck:st.autoCheck});
-      }
+      if(cloudHas || !localHas)mergeLibraryKeepSettings({...(cloud||{})});
       // if cloud is empty but local has data, keep local and push it below
       save();
+      if(!serverSettings){
+        try{ await pushSettingsNow(); }catch(e){ console.warn("Initial settings upload failed",e); }
+      }
       if(!cloudHas && localHas){
         try{ await syncRequest("/library",{method:"PUT",body:JSON.stringify({library:syncPayload()})}); }catch(e){ console.warn("Initial library upload failed",e); }
       }
       resetAdminPanel("google sign-in");
-      renderAuth(); syncThemeBtn(); route();
+      renderSettings(); renderAuth(); syncThemeBtn(); route();
       closeAuth();
       return;
     }catch(e){
@@ -3273,7 +3612,7 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
-const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdminPanel("account logout"); setActiveUser(null,""); closeAuth();};
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{clearTimeout(settingsSyncTimer);clearTimeout(syncTimer);try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdminPanel("account logout"); setActiveUser(null,""); closeAuth();};
 const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{
   if(e.target!==authModal) return;
   const r=authModal.getBoundingClientRect();

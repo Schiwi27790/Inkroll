@@ -159,6 +159,123 @@ function normalizeLibrary(input) {
   return lib;
 }
 
+// ---- Per-user settings ----
+const CONTENT_RATINGS = ["safe", "suggestive", "erotica", "pornographic"];
+const HOME_SECTION_IDS = ["upd", "hist", "hot", "recs", "explore"];
+let settingsTableReady = false;
+
+async function ensureSettingsTable(env) {
+  if (settingsTableReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS user_settings (
+      sub TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+    )`
+  ).run();
+  settingsTableReady = true;
+}
+
+function normalizeRatings(input) {
+  const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const out = {
+    safe: src.safe !== false,
+    suggestive: src.suggestive !== false,
+    erotica: src.erotica === true,
+    pornographic: src.pornographic === true,
+  };
+  if (!CONTENT_RATINGS.some((k) => out[k])) out.safe = true;
+  return out;
+}
+
+function normalizeRatingList(input) {
+  const arr = Array.isArray(input)
+    ? input
+    : typeof input === "string"
+      ? input.split(",")
+      : [];
+  const set = new Set(arr.map((v) => String(v || "").trim().toLowerCase()));
+  const list = CONTENT_RATINGS.filter((k) => set.has(k));
+  return list.length ? list : ["safe", "suggestive"];
+}
+
+function normalizeSettings(input) {
+  const src = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const home = [];
+  if (Array.isArray(src.homeSections)) {
+    for (const id of src.homeSections) {
+      if (HOME_SECTION_IDS.includes(id) && !home.includes(id)) home.push(id);
+    }
+  }
+  for (const id of HOME_SECTION_IDS) if (!home.includes(id)) home.push(id);
+  const hidden = [];
+  if (Array.isArray(src.hiddenSections)) {
+    for (const id of src.hiddenSections) {
+      if (HOME_SECTION_IDS.includes(id) && !hidden.includes(id)) hidden.push(id);
+    }
+  }
+  const theme = src.theme === "light" || src.theme === "system" || src.theme === "dark" ? src.theme : "dark";
+  const origin = typeof src.origin === "string" && /^(|JP|KR|CN)$/.test(src.origin) ? src.origin : "";
+  const adultConfirmed = src.adultConfirmed === true;
+  const ratings = normalizeRatings(src.ratings);
+  // Mature ratings are only allowed after the 18+ confirmation flag is set.
+  if (!adultConfirmed) {
+    ratings.erotica = false;
+    ratings.pornographic = false;
+  }
+  if (!CONTENT_RATINGS.some((k) => ratings[k])) ratings.safe = true;
+  return {
+    ratings,
+    origin,
+    theme,
+    homeSections: home,
+    hiddenSections: hidden,
+    adultConfirmed,
+    mode: src.mode === "paged" ? "paged" : "scroll",
+    fit: src.fit === true,
+    saver: src.saver === true,
+    autoCheck: src.autoCheck !== false,
+  };
+}
+
+async function getSettingsRow(env, sub) {
+  await ensureSettingsTable(env);
+  const row = await env.DB.prepare("SELECT data FROM user_settings WHERE sub = ?")
+    .bind(String(sub))
+    .first();
+  if (!row || !row.data) return null;
+  try {
+    return normalizeSettings(JSON.parse(row.data));
+  } catch {
+    return null;
+  }
+}
+
+async function handleGetSettings(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const settings = await getSettingsRow(env, session.user.sub);
+  return json({ ok: true, settings });
+}
+
+async function handlePutSettings(request, env) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const body = await readJson(request);
+  const settings = normalizeSettings(body && body.settings);
+  const t = now();
+  await ensureSettingsTable(env);
+  await env.DB.prepare(
+    `INSERT INTO user_settings (sub, data, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(sub) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`
+  )
+    .bind(session.user.sub, JSON.stringify(settings), t)
+    .run();
+  return json({ ok: true, settings, updatedAt: t });
+}
+
 async function handleAuthGoogle(request, env) {
   const body = await readJson(request);
   const credential = body && body.credential;
@@ -200,7 +317,8 @@ async function handleAuthGoogle(request, env) {
     }
   }
 
-  return json({ ok: true, token, user, library });
+  const settings = await getSettingsRow(env, user.sub);
+  return json({ ok: true, token, user, library, settings });
 }
 
 async function handleGetLibrary(request, env) {
@@ -273,11 +391,14 @@ function safeAlNum(v) {
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
 }
 
-async function mdLatestChapters(env, mdId) {
+async function mdLatestChapters(env, mdId, ratings) {
+  const ratingsParam = normalizeRatingList(ratings)
+    .map((r) => "contentRating[]=" + encodeURIComponent(r))
+    .join("&");
   const url =
     mdApiBase(env) +
     "/manga/" + encodeURIComponent(mdId) +
-    "/feed?limit=8&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&includeExternalUrl=1&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica";
+    "/feed?limit=8&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&includeExternalUrl=1&" + ratingsParam;
   const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("MangaDex returned " + r.status);
   const j = await r.json().catch(() => null);
@@ -339,13 +460,18 @@ async function putLatestCache(env, alId, srcId, latest) {
 
 // Stores the active source's series id in the existing md_id column so both
 // MangaDex UUIDs and Comizy ids fit without a schema migration.
-async function updateSeries(env, alId, src, srcId, force) {
-  const cached = await getLatestCache(env, alId);
+async function updateSeries(env, alId, src, srcId, force, ratings) {
+  const ratingList = normalizeRatingList(ratings);
+  const ratingKey = ratingList.join("-");
+  // Cache is keyed per content-rating filter so a mature-enabled response can
+  // never be reused for a safe-only reader (and vice versa).
+  const cacheKey = String(alId) + "|" + ratingKey;
+  const cached = await getLatestCache(env, cacheKey);
   if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId) : await mdLatestChapters(env, srcId);
-  await putLatestCache(env, alId, srcId, latest);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId) : await mdLatestChapters(env, srcId, ratingList);
+  await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
 
@@ -356,6 +482,13 @@ async function handleUpdatesPost(request, env) {
   const body = await readJson(request);
   const items = Array.isArray(body && body.items) ? body.items.slice(0, UPD_MAX_ITEMS) : [];
   const force = !!(body && body.force);
+  let ratings = null;
+  if (body && (Array.isArray(body.ratings) || typeof body.ratings === "string")) {
+    ratings = normalizeRatingList(body.ratings);
+  } else {
+    const saved = await getSettingsRow(env, session.user.sub);
+    ratings = saved ? normalizeRatingList(CONTENT_RATINGS.filter((k) => saved.ratings[k])) : normalizeRatingList(null);
+  }
 
   const updates = {};
   let checked = 0, matched = 0, failed = 0;
@@ -375,7 +508,7 @@ async function handleUpdatesPost(request, env) {
       if (!alId || !srcId) { failed++; return; }
       checked++;
       try {
-        const r = await updateSeries(env, alId, src, srcId, force);
+        const r = await updateSeries(env, alId, src, srcId, force, ratings);
         matched++;
         if (r.latest.length) updates[String(alId)] = r.latest;
       } catch {
@@ -391,6 +524,16 @@ async function handleUpdatesGet(request, env) {
   const session = await getSession(env, request);
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
 
+  const url = new URL(request.url);
+  let ratings = null;
+  if (url.searchParams.has("ratings")) {
+    ratings = normalizeRatingList(url.searchParams.get("ratings"));
+  } else {
+    const saved = await getSettingsRow(env, session.user.sub);
+    ratings = saved ? normalizeRatingList(CONTENT_RATINGS.filter((k) => saved.ratings[k])) : normalizeRatingList(null);
+  }
+  const ratingKey = ratings.join("-");
+
   const row = await env.DB.prepare("SELECT data FROM libraries WHERE sub = ?")
     .bind(session.user.sub)
     .first();
@@ -405,7 +548,7 @@ async function handleUpdatesGet(request, env) {
   const updates = {};
   let newest = 0;
   for (let i = 0; i < favKeys.length; i += 40) {
-    const batch = favKeys.slice(i, i + 40);
+    const batch = favKeys.slice(i, i + 40).map((k) => String(k) + "|" + ratingKey);
     const rows = await env.DB.prepare(
       `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
     )
@@ -416,7 +559,8 @@ async function handleUpdatesGet(request, env) {
       if (now() - at > 6 * 60 * 60 * 1000) continue; // stale beyond 6h
       let latest = [];
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
-      if (latest.length) { updates[String(r.al_id)] = latest; newest = Math.max(newest, at); }
+      const alKey = String(r.al_id || "").split("|")[0];
+      if (latest.length && alKey) { updates[alKey] = latest; newest = Math.max(newest, at); }
     }
   }
   return json({ ok: true, updates, at: newest || now() });
@@ -460,7 +604,7 @@ async function refreshCron(env) {
     for (let i = 0; i < jobs.length; i += UPD_CONCURRENCY) {
       const batch = jobs.slice(i, i + UPD_CONCURRENCY);
       await Promise.all(batch.map(async ([alId, src, srcId]) => {
-        try { await updateSeries(env, alId, src, srcId, true); done++; } catch { done++; }
+        try { await updateSeries(env, alId, src, srcId, true, ["safe", "suggestive"]); done++; } catch { done++; }
       }));
     }
   }
@@ -673,6 +817,10 @@ export default {
         res = await handleGetLibrary(request, env);
       } else if (request.method === "PUT" && url.pathname === "/library") {
         res = await handlePutLibrary(request, env);
+      } else if (request.method === "GET" && url.pathname === "/settings") {
+        res = await handleGetSettings(request, env);
+      } else if (request.method === "PUT" && url.pathname === "/settings") {
+        res = await handlePutSettings(request, env);
       } else if (request.method === "GET" && url.pathname === "/updates") {
         res = await handleUpdatesGet(request, env);
       } else if (request.method === "POST" && url.pathname === "/updates") {

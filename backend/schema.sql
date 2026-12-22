@@ -25,6 +25,15 @@ CREATE TABLE IF NOT EXISTS libraries (
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 
+-- Per-user app settings (content filter, content/reader preferences, theme,
+-- home section order/visibility) stored as JSON keyed by user id (sub).
+CREATE TABLE IF NOT EXISTS user_settings (
+  sub TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
+);
+
 -- Shared cache of the latest English chapters for each series (populated by
 -- POST /updates and the scheduled cron refresh). Keyed by AniList ID.
 CREATE TABLE IF NOT EXISTS series_latest (
