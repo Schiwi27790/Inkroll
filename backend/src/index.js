@@ -672,9 +672,10 @@ function catalogText(html) {
   return String(html || "").replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
 }
 function catalogAttr(tag, name) {
-  const re = new RegExp("\\b" + name + "=[\\"']([^\\"']+)[\\"']", "i");
+  const re = new RegExp("\\b" + name + "=(?:\"([^\"]+)\"|'([^']+)')", "i");
   const m = String(tag || "").match(re);
-  return m ? m[1].replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"') : "";
+  const value = m ? (m[1] || m[2] || "") : "";
+  return value.replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"');
 }
 async function catalogLatestChapters(env, source, title, paceMs) {
   const host = source === "aqua" ? "aquamanga.io" : "madarascans.net";
