@@ -277,7 +277,25 @@ export default {
     }
 
     // ---- MangaDex API passthrough ----
-    const res = await fetch("https://api.mangadex.org" + u.pathname + u.search, { headers: UA });
+    // At-home requests can be transiently rate-limited or fail at the edge.
+    // Retry transient responses before returning them to the reader.
+    let res;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        res = await fetch("https://api.mangadex.org" + u.pathname + u.search, {
+          headers: { ...UA, "Accept": "application/json", "Referer": "https://mangadex.org/" },
+          signal: AbortSignal.timeout(20000),
+        });
+        if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+          await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+          continue;
+        }
+        break;
+      } catch (e) {
+        if (attempt >= 2) throw e;
+        await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+      }
+    }
     const h = new Headers(res.headers);
     h.delete("access-control-allow-origin");
     h.delete("access-control-allow-credentials");
