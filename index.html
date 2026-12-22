@@ -708,15 +708,14 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       <h4>Admin</h4>
       <div class="set-row">
         <div>
-          <input type="password" id="setAdminPass" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px" autocomplete="off">
-          <button class="btn ghost" id="setAdminVerify" style="width:100%" onclick="verifyAdminPasscode($('#setAdminPass').value)">Verify</button>
+          <input type="password" id="setAdminPass" name="iml-admin-passcode" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
+          <button class="btn ghost" id="setAdminVerify" type="button" style="width:100%">Verify</button>
           <small style="display:block;margin-top:6px;color:var(--mute)">Enter the passcode to access admin features</small>
         </div>
       </div>
-      <div id="setAdminResult" style="margin-top:8px;display:none;"></div>
-      <span id="setAdminCounter" style="margin-top:8px;display:none;color:var(--mute);font-size:12px;">Loading…</span>
-      <button class="btn ghost" id="setAdminLogout" style="width:100%;margin-top:8px;display:none;">Log out of admin</button>
-      </div>
+      <div id="setAdminResult" data-admin-only style="margin-top:8px;display:none;"></div>
+      <span id="setAdminCounter" data-admin-only style="margin-top:8px;display:none;color:var(--mute);font-size:12px;"></span>
+      <button class="btn ghost" id="setAdminLogout" data-admin-only type="button" style="width:100%;margin-top:8px;display:none;">Log out of admin</button>
     </section>
     <section class="set-section">
       <h4>Support</h4>
@@ -2728,6 +2727,8 @@ try{
 const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
+  // Never leave a previously typed passcode sitting in the static input.
+  const adminPass=$("#setAdminPass");if(adminPass)adminPass.value="";
   renderSettings();
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
@@ -3186,6 +3187,7 @@ function setActiveUser(next, token=""){
   saveUser();
   // Each account has its own library. Logged-out users see an empty library.
   loadState();
+  resetAdmin(next?"account switched":"signed out");
   renderAuth();
   syncThemeBtn();
   route();
@@ -3221,6 +3223,7 @@ async function handleGoogleCredential(resp){
       if(!cloudHas && localHas){
         try{ await syncRequest("/library",{method:"PUT",body:JSON.stringify({library:syncPayload()})}); }catch(e){ console.warn("Initial library upload failed",e); }
       }
+      resetAdmin("google sign-in");
       renderAuth(); syncThemeBtn(); route();
       closeAuth();
       return;
@@ -3272,7 +3275,7 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
-const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; setActiveUser(null,""); closeAuth();};
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdmin("account logout"); setActiveUser(null,""); closeAuth();};
 const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{
   if(e.target!==authModal) return;
   const r=authModal.getBoundingClientRect();
@@ -3287,25 +3290,176 @@ renderAuth();
 window.addEventListener("load",()=>{ renderAuth(); if(syncEnabled()) pullCloudLibrary(); });
 
 syncClear();syncThemeBtn();route();
-</script>
+
 // --- Admin panel JS ---
-function verifyAdminPasscode(passcode){
-  const crypto=window.crypto||window.msCrypto;
-  if(!crypto||!crypto.subtle){return false;}
-  const encoder=TextEncoder?new TextEncoder():null;
-  if(!encoder){return false;}
-  crypto.subtle.digest("SHA-256",encoder.encode(passcode)).then(digest=>{const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");const adminHash=$("#setAdminHash");if(adminHash)adminHash.value=hash;if(hash===IMlADMIN_HASH){localStorage.setItem("iml_admin","1");renderSettings();toast("Admin access granted");}else{localStorage.removeItem("iml_admin");renderSettings();toast("Incorrect passcode")}}).catch(e=>{localStorage.removeItem("iml_admin");renderSettings();toast("Could not verify passcode")});
-}
-function logoutAdmin(){localStorage.removeItem("iml_admin");$("#setAdminPass").value="";renderSettings();toast("Logged out of admin")}
-
-// --- Admin counter ---
-const counterCacheKey="iml_counter_cache";
+var isAdmin=false, adminVerified=false;
+const ADMIN_LS_KEY="iml_admin";
+const ADMIN_COUNTER_KEY="iml_counter_cache";
 const counterApiKey="itzmangalol-members-a3b";
-const $counter=$("#setAdminCounter");const $result=$("#setAdminResult");
-function formatNumber(n){if(n===null||n===undefined)return"-";if(n>999)return(n/1000).toFixed(1)+"K";return n}
-function loadCounter(){const cached=sessionStorage.getItem(counterCacheKey);const now=Date.now();if(cached){const data=JSON.parse(cached);if(now-data.ts<300000){$counter.text("↑ "+formatNumber(data.count));$counter.show();$result.hide();return}}// Check admin status and show counter
-if(localStorage.getItem("iml_admin")){loadCounter();$counter.text("↑ Loading…");$counter.show();$result.hide();fetch(`https://counterapi.dev/api/${counterApiKey}`).then(r=>r.json()).then(data=>{sessionStorage.setItem(counterCacheKey,JSON.stringify({ts:Date.now(),count:data.count||0}));$counter.text("↑ "+formatNumber(data.count||0));$counter.show();$result.hide()}).catch(e=>{$counter.text("-");$counter.show();$result.hide()})}else{$counter.hide();$result.hide()}
-// --- End Admin counter ---
-
+function adminLog(...args){try{console.log("[admin]",...args)}catch(e){}}
+function adminStorageKeys(storage){
+  const out=[];
+  try{
+    for(let i=0;i<storage.length;i++){
+      const k=storage.key(i);
+      if(k&&/(admin|passcode|verified)/i.test(k))out.push(k);
+    }
+  }catch(e){}
+  return out;
+}
+function clearAdminStorage(){
+  const removed={local:[],session:[]};
+  try{
+    const ls=window.localStorage;
+    adminStorageKeys(ls).forEach(k=>{try{ls.removeItem(k);removed.local.push(k)}catch(e){}});
+    try{if(ls.getItem(ADMIN_LS_KEY)!==null){ls.removeItem(ADMIN_LS_KEY);removed.local.push(ADMIN_LS_KEY)}}catch(e){}
+  }catch(e){}
+  try{
+    const ss=window.sessionStorage;
+    adminStorageKeys(ss).forEach(k=>{try{ss.removeItem(k);removed.session.push(k)}catch(e){}});
+    try{if(ss.getItem(ADMIN_COUNTER_KEY)!==null){ss.removeItem(ADMIN_COUNTER_KEY);removed.session.push(ADMIN_COUNTER_KEY)}}catch(e){}
+  }catch(e){}
+  adminLog("storage cleared",removed);
+  return removed;
+}
+function hideAdminUI(){
+  ["setAdminLogout","setAdminCounter","setAdminResult"].forEach(id=>{
+    const el=$("#"+id);
+    if(el){el.style.display="none";el.setAttribute("hidden","");}
+  });
+  const counter=$("#setAdminCounter");if(counter)counter.textContent="";
+  const result=$("#setAdminResult");if(result)result.textContent="";
+  document.querySelectorAll("[data-admin-only]").forEach(el=>{el.style.display="none";el.setAttribute("hidden","");});
+  const adminNav=document.querySelector("#adminNav, .admin-nav, [data-admin-nav]");
+  if(adminNav){adminNav.style.display="none";adminNav.setAttribute("hidden","");adminNav.setAttribute("aria-hidden","true");}
+}
+function showAdminUI(){
+  ["setAdminLogout","setAdminCounter"].forEach(id=>{
+    const el=$("#"+id);
+    if(el){el.removeAttribute("hidden");el.style.display="";}
+  });
+  document.querySelectorAll("[data-admin-only]").forEach(el=>{el.removeAttribute("hidden");el.style.display="";});
+  const result=$("#setAdminResult");if(result){result.setAttribute("hidden","");result.style.display="none";}
+}
+function resetAdmin(reason){
+  isAdmin=false;adminVerified=false;
+  const pass=$("#setAdminPass");
+  if(pass){pass.value="";}
+  const removed=clearAdminStorage();
+  hideAdminUI();
+  try{renderAuth();}catch(e){}
+  adminLog("resetAdmin",{reason:reason||"unspecified",isAdmin,adminVerified,passcodeFieldEmpty:!pass||pass.value==="",removed});
+  return true;
+}
+function formatNumber(n){
+  if(n===null||n===undefined||isNaN(Number(n)))return"-";
+  if(Number(n)>999)return(Number(n)/1000).toFixed(1)+"K";
+  return String(n);
+}
+async function loadCounter(){
+  if(!isAdmin){adminLog("loadCounter skipped: not admin");return}
+  const counter=$("#setAdminCounter");const result=$("#setAdminResult");
+  if(!counter)return;
+  counter.removeAttribute("hidden");counter.style.display="";
+  if(result){result.setAttribute("hidden","");result.style.display="none";}
+  try{
+    const cached=sessionStorage.getItem(ADMIN_COUNTER_KEY);
+    if(cached){
+      const data=JSON.parse(cached);
+      if(data&&Date.now()-data.ts<300000){
+        counter.textContent="↑ "+formatNumber(data.count);
+        adminLog("counter from cache",data.count);
+        return;
+      }
+    }
+  }catch(e){}
+  counter.textContent="↑ Loading…";
+  try{
+    const r=await fetch("https://counterapi.dev/api/"+counterApiKey,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const data=await r.json();
+    const count=(data&&typeof data==="object")?(data.count!==undefined?data.count:data.value):data;
+    const num=Number(count||0);
+    if(!isAdmin)return;
+    try{sessionStorage.setItem(ADMIN_COUNTER_KEY,JSON.stringify({ts:Date.now(),count:num}))}catch(e){}
+    counter.textContent="↑ "+formatNumber(num);
+    adminLog("counter loaded",num);
+  }catch(e){
+    if(!isAdmin)return;
+    counter.textContent="-";
+    adminLog("counter failed",e&&e.message||e);
+  }
+}
+function verifyAdminPasscode(passcode){
+  const pass=String(passcode||"");
+  if(!pass){toast("Enter the admin passcode");adminLog("verify: empty passcode");return Promise.resolve(false)}
+  const crypto=window.crypto||window.msCrypto;
+  if(!crypto||!crypto.subtle){toast("Could not verify passcode");adminLog("verify: crypto.subtle unavailable");return Promise.resolve(false)}
+  let encoder=null;try{encoder=new TextEncoder()}catch(e){}
+  if(!encoder){toast("Could not verify passcode");adminLog("verify: TextEncoder unavailable");return Promise.resolve(false)}
+  adminLog("verify: checking passcode");
+  return crypto.subtle.digest("SHA-256",encoder.encode(pass)).then(digest=>{
+    const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+    if(hash===IMlADMIN_HASH){
+      isAdmin=true;adminVerified=true;
+      try{localStorage.setItem(ADMIN_LS_KEY,"1")}catch(e){}
+      const input=$("#setAdminPass");if(input)input.value="";
+      showAdminUI();
+      loadCounter();
+      toast("Admin access granted");
+      adminLog("verify: success",{isAdmin,adminVerified,passcodeFieldEmpty:!input||input.value===""});
+      return true;
+    }
+    resetAdmin("incorrect passcode");
+    toast("Incorrect passcode");
+    return false;
+  }).catch(e=>{
+    resetAdmin("verify error");
+    toast("Could not verify passcode");
+    adminLog("verify: error",e&&e.message||e);
+    return false;
+  });
+}
+function logoutAdmin(){
+  resetAdmin("admin logout");
+  toast("Logged out of admin");
+}
+function initAdminUI(){
+  const pass=$("#setAdminPass");
+  if(pass){
+    pass.value="";
+    if(!pass.dataset.adminBound){
+      pass.dataset.adminBound="1";
+      pass.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();verifyAdminPasscode(pass.value)}});
+    }
+  }
+  const verifyBtn=$("#setAdminVerify");
+  if(verifyBtn&&!verifyBtn.dataset.adminBound){
+    verifyBtn.dataset.adminBound="1";
+    verifyBtn.addEventListener("click",()=>verifyAdminPasscode(pass?pass.value:""));
+  }
+  const logoutBtn=$("#setAdminLogout");
+  if(logoutBtn&&!logoutBtn.dataset.adminBound){
+    logoutBtn.dataset.adminBound="1";
+    logoutBtn.addEventListener("click",logoutAdmin);
+  }
+  let unlocked=false;
+  try{unlocked=localStorage.getItem(ADMIN_LS_KEY)==="1"}catch(e){}
+  if(unlocked){
+    isAdmin=true;adminVerified=true;
+    showAdminUI();
+    loadCounter();
+    adminLog("init: existing admin session active");
+  }else{
+    resetAdmin("init: no admin session");
+  }
+  try{
+    addEventListener("storage",e=>{
+      if(e&&e.key===ADMIN_LS_KEY&&e.newValue!=="1")resetAdmin("storage event: admin locked in another tab");
+    });
+  }catch(e){}
+  adminLog("init complete",{isAdmin,adminVerified,passValue:pass?pass.value:null});
+}
+initAdminUI();
 </script>
 </body></html>
