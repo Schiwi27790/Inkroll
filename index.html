@@ -2444,7 +2444,7 @@ function updRow(){
     const t=safeText(f.t,160)||"Untitled";const cover=safeImg(f.cover,"");
     const ch=safeText(u.ch??"",20);const cid=safeId(u.cid);
     const ext=safeExternal(u.url),href=ext||("#/r/"+id+"/"+cid+(u.src==="cz"?"/cz":"/md"));
-    return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?(u.src==="wc"?"WeebCentral":"External chapter link"):"New chapter",right:agoIso(u.at),external:!!ext});
+    return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:(ext?"Official":"Update"),ch,left:ext?({wc:"WeebCentral",aqua:"Aqua Manga",madara:"Madara Scans",cz:"Comizy",md:"MangaDex"}[u.src]||"External chapter link"):(u.src==="cz"?"Comizy chapter":"MangaDex chapter"),right:agoIso(u.at),external:!!ext});
   }).filter(Boolean);
   const favCount=Object.keys(st.fav||{}).length;
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
@@ -2506,7 +2506,7 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
     const chNum = String(raw).match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if(chNum && checkedCids.has(chNum[1]))continue;
     checkedCids.add(chNum?chNum[1]:cid);
-    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&c.src==="cz"?"cz":c&&c.src==="wc"?"wc":"md"};
+    const item={cid,ch:safeText(raw,20),n,at:safeText(c.at,40),url:safeExternal(c&&c.url)||"",src:c&&["cz","wc","aqua","madara"].includes(c.src)?c.src:"md"};
     picks.push(item);
   }
   return picks;
@@ -2654,9 +2654,24 @@ async function checkUpdates(force){
   chkBusy=true;updStatus="loading";updError="";chkDone=0;chkTotal=0;updRow();
   let ok=false,err=null;
   try{
-    // Comizy is the sole source for followed-series chapter update checks.
-    // Bypass the legacy server cache because it may contain mixed MangaDex/Comizy results.
-    await clientCheckUpdates(force);
+    // Prefer the authenticated backend aggregator: Comizy, MangaDex,
+    // WeebCentral, Aqua Manga, and Madara Scans are checked independently.
+    // Keep the browser Comizy checker as a fallback for sessions without sync.
+    const server=await serverCheckUpdates(force);
+    if(server){
+      const applied=applyServerUpdates(server.updates||{},server);
+      updInfo={
+        checked:safeNum(server.checked)||favKeys.length,
+        matched:applied.matched,
+        picked:applied.picked,
+        failedIds:Array.isArray(server.failedIds)?server.failedIds:[],
+        unmatched:Array.isArray(server.unmatched)?server.unmatched.length:0,
+        source:server.cached?"cache":"server"
+      };
+      st.chkAt=Date.now();save();syncLibDot();
+    }else{
+      await clientCheckUpdates(force);
+    }
     ok=true;err=null;
   }catch(e){
     err=e;
