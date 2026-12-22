@@ -875,7 +875,7 @@ async function recordCronRun(env, startedAt, stats, error) {
 async function refreshCron(env) {
   const ratings = ["safe", "suggestive"];
   const ratingKey = normalizeRatingList(ratings).join("-");
-  const keyOf = (alId) => String(alId) + "|" + ratingKey;
+  const keyOf = (alId, src) => String(alId) + "|" + src + "|" + ratingKey;
 
   const rows = await env.DB.prepare(
     "SELECT sub, data FROM libraries ORDER BY updated_at DESC LIMIT " + CRON_MAX_LIBS
@@ -901,16 +901,11 @@ async function refreshCron(env) {
       if (jobs.length >= CRON_MAX_JOBS) break;
       const alId = safeAlNum(al);
       if (!alId) continue;
-      let src = srcMap[al] === "cz" ? "cz" : "md";
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
-      let srcId = src === "cz" ? czId : mdId;
-      if (!srcId) {
-        if (src === "cz") { src = "md"; srcId = mdId; }
-        else if (czId) { src = "cz"; srcId = czId; }
-      }
-      if (!srcId) continue;
-      jobs.push([alId, src, srcId]);
+      // Keep both providers warm; AniList IDs remain the canonical series key.
+      if (mdId) jobs.push([alId, "md", mdId]);
+      if (czId) jobs.push([alId, "cz", czId]);
     }
   }
   if (!jobs.length) return { refreshed: 0 };
@@ -925,13 +920,13 @@ async function refreshCron(env) {
       const placeholders = slice.map(() => "?").join(",");
       const res = await env.DB.prepare(
         "SELECT al_id, checked_at FROM series_latest WHERE al_id IN (" + placeholders + ")"
-      ).bind(...slice.map((j) => keyOf(j[0]))).all();
+      ).bind(...slice.map((j) => keyOf(j[0], j[1]))).all();
       const fresh = new Set();
       for (const r of res && res.results ? res.results : []) {
         checkedAtOf.set(String(r.al_id), Number(r.checked_at || 0));
         if (now() - Number(r.checked_at || 0) < CRON_STALE_MS) fresh.add(String(r.al_id));
       }
-      for (const j of slice) if (!fresh.has(keyOf(j[0]))) targets.push(j);
+      for (const j of slice) if (!fresh.has(keyOf(j[0], j[1]))) targets.push(j);
     }
   } catch {
     targets.length = 0;
@@ -941,7 +936,7 @@ async function refreshCron(env) {
   // oldest) and only then apply the per-fire cap, so imported series that were
   // just added to a large library still get refreshed instead of being skipped
   // forever behind fresh favorites.
-  targets.sort((a, b) => (checkedAtOf.get(keyOf(a[0])) || 0) - (checkedAtOf.get(keyOf(b[0])) || 0));
+  targets.sort((a, b) => (checkedAtOf.get(keyOf(a[0], a[1])) || 0) - (checkedAtOf.get(keyOf(b[0], b[1])) || 0));
   const capped = targets.slice(0, CRON_MAX_SERIES);
 
   let done = 0, failed = 0;
