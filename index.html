@@ -2191,6 +2191,14 @@ async function getCzFeed(id,fresh){
     const at=safeText(rc.updated_at||"",40);
     out.push({id:cid,ch:ch||"?",t:"",full:name||("Chapter "+(ch||"?")),pages:0,at,grp:"Comizy",src:"cz",slug:cs,mangaSlug:ms,versions:[{id:cid,pages:0,grp:"Comizy",at}]});
   }
+  // Keep the Comizy feed newest-first. The API response is reversed above;
+  // timestamps provide a stronger ordering when available.
+  out.sort((a,b)=>{
+    const am=isoMs(a.at),bm=isoMs(b.at);
+    if(am&&bm&&am!==bm)return bm-am;
+    if(am!==bm)return bm?1:-1;
+    return 0;
+  });
   return czFeeds[fk]=out;
 }
 function czProxyImg(u){
@@ -2576,13 +2584,14 @@ async function clientCheckUpdates(force){
     if(!czId){try{const cm=await czMatch(a,media);if(cm){czId=cm.id;st.cz=st.cz||{};st.cz[a]=czId}}catch(e){}}
     if(!mdId&&!czId){updDiag.push({t:f.t,s:"No MangaDex or Comizy match"});return}
     updInfo.matched++;const ls=(st.lastSeen||{})[a],dis=(st.dismissed||{})[a],jobs=[];
+    // Comizy is the preferred update fetcher; MangaDex remains a secondary source.
+    if(czId)jobs.push(cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
+      const feed=await getCzFeed(czId,true);return feed.slice(0,30).map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
+    }).then(list=>({src:"cz",list})));
     if(mdId)jobs.push(cachedList(contentScopeKey()+"|md|"+mdId,async()=>{
       const r=await api(`/manga/${mdId}/feed?limit=12&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&${ratingQuery()}`);
       return (Array.isArray(r.data)?r.data:[]).map(c=>{const at=c.attributes||{},ext=safeExternal(at.externalUrl);return{cid:safeId(c.id),ch:at.chapter,at:at.readableAt||at.publishAt||"",url:ext,src:"md",pages:at.pages}}).filter(c=>c.cid&&c.ch!=null&&(c.url||c.pages));
     }).then(list=>({src:"md",list})));
-    if(czId)jobs.push(cachedList(contentScopeKey()+"|cz|"+czId,async()=>{
-      const feed=await getCzFeed(czId,true);return feed.slice(-30).reverse().map(c=>({cid:safeId(c.id),ch:c.ch,at:c.at,url:"",src:"cz"}));
-    }).then(list=>({src:"cz",list})));
     const results=await Promise.allSettled(jobs),all=[];
     for(const result of results){if(result.status==="fulfilled")all.push(...result.value.list);else{failedCount++;lastErr=result.reason}}
     if(!all.length){if(results.every(r=>r.status==="rejected"))updDiag.push({t:f.t,s:"Both chapter sources failed"});else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter on either source"})}return}
