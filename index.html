@@ -3157,8 +3157,8 @@ async function series(id){
     }
     initComments(id);
     initCommentDelete();
-    const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+safeId(cont.id);
-    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>location.hash="#/r/"+id+"/"+safeId(b.dataset.c));
+    const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md");
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
     const srcBtn=$("#srcbtn"),srcBox=$("#srcbox"),srcQ=$("#srcq"),srcGo=$("#srcgo"),srcRes=$("#srcres");
     const setSrcPane=k=>{
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.classList.toggle("on",b.dataset.srctab===k));
