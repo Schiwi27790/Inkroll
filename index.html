@@ -490,6 +490,9 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .comment-composer .btn{width:100%;max-width:100%;box-sizing:border-box}
 .comment-empty{text-align:center;color:var(--mute);padding:20px 0;width:100%;max-width:100%;box-sizing:border-box}
 .comment-empty p{margin-bottom:12px}
+.chapter-back{display:block;flex:none;width:calc(100% - 24px);max-width:420px;min-height:52px;margin:24px auto 0;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:16px;font-weight:800;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.chapter-back:hover{box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
+.chapter-back:active{transform:scale(.95)}
 .chapter-comments{margin:24px auto 0;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line);text-align:left}
 .chapter-comments .section-title{font:800 18px/1 var(--display);color:var(--ink);margin:0 0 14px 0;text-transform:uppercase;letter-spacing:.04em}
 .reply-line{position:relative;height:24px;margin:4px 0;padding:0 12px;border-top:1px solid var(--line);border-radius:0}
@@ -3425,6 +3428,7 @@ async function communityReader(id,cid){
     setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
       <div class="chapter-comments" id="chapterComments">
         <h3 class="section-title">Chapter Comments</h3>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -3534,6 +3538,7 @@ async function reader(mid,cid){
       else{vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     }
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
       <div class="chapter-comments" id="chapterComments">
         <h3 class="section-title">Chapter Comments</h3>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -3594,6 +3599,7 @@ async function czReader(slug,cid){
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
+      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
       <div class="chapter-comments" id="chapterComments">
         <h3 class="section-title">Chapter Comments</h3>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>

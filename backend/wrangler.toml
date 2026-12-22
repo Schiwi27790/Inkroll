@@ -13,14 +13,19 @@ ALLOWED_ORIGINS = "https://itzmangalol.online,https://www.itzmangalol.online,htt
 # or set to anything else to disable without a code change.
 ENABLE_CRON = "1"
 
-# Hourly warm-cache cron (re-enabled 2026-12-22). The old every-15-minutes cron
-# forced up to 250 subrequests + 200 library parses per fire and got this Worker
-# auto-suspended on the free plan. refreshCron() is now lightweight (capped
-# libraries/series, stale-only, force=false), so an hourly fire stays well within
-# limits. Chapter updates still also work on demand via GET/POST /updates and the
-# manual "check updates" button. To disable, clear crons and/or ENABLE_CRON.
+# Every-15-minutes warm-cache cron (2026-12-22). Safe on the free plan only
+# because refreshCron() is tightly capped: <=40 source fetches per fire (free
+# plan allows 50 subrequests/invocation), <=20 libraries parsed per fire (free
+# plan cron CPU budget is 10 ms), stale-only (45 min), force=false, paced to
+# ~4 fetches/s for the sources, plus a D1 overlap lock and per-run stats in the
+# cron_runs table. The OLD heavy 15-min cron (250 subrequests + 200 library
+# parses per fire) auto-suspended this Worker — do not raise the caps without
+# re-checking https://developers.cloudflare.com/workers/platform/limits/.
+# Chapter updates also work on demand via GET/POST /updates and the manual
+# "check updates" button. To disable, clear crons and/or ENABLE_CRON.
+# Note: cron schedule changes take up to ~15 minutes to propagate after deploy.
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/15 * * * *"]
 
 # Create a D1 database, then paste its id/name here:
 #   npx wrangler d1 create itzmangalol-db

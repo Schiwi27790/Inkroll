@@ -156,6 +156,32 @@ CREATE TABLE IF NOT EXISTS sub_rate_limits (
   window_start INTEGER NOT NULL
 );
 
+-- Overlap lock for the scheduled cache refresh (single row, id='refresh').
+-- started_at = when the current/last run claimed the lock; finished_at = 0
+-- while a run is in progress. A run whose lock is older than the stale
+-- threshold may take it over (crashed-run recovery).
+CREATE TABLE IF NOT EXISTS cron_locks (
+  id TEXT PRIMARY KEY,
+  started_at INTEGER NOT NULL DEFAULT 0,
+  finished_at INTEGER NOT NULL DEFAULT 0
+);
+
+-- Per-run stats for the scheduled cache refresh, written by the scheduled()
+-- handler (including runs skipped because another run held the lock). The
+-- worker keeps only the most recent ~200 rows. Query from the D1 console:
+--   SELECT * FROM cron_runs ORDER BY id DESC LIMIT 20;
+CREATE TABLE IF NOT EXISTS cron_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at INTEGER NOT NULL,
+  finished_at INTEGER NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  scanned INTEGER NOT NULL DEFAULT 0,
+  considered INTEGER NOT NULL DEFAULT 0,
+  refreshed INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  skipped_lock INTEGER NOT NULL DEFAULT 0
+);
+
 -- Announcement board posts (admin-authored, public read).
 CREATE TABLE IF NOT EXISTS announcements (
   id TEXT PRIMARY KEY,

@@ -554,6 +554,23 @@ function mdApiBase(env) {
   return safeText(env.MD_API || "https://cool-bread-66ad.jaysw020.workers.dev", 300).replace(/\/+$/, "");
 }
 
+// Best-effort pacing of source fetches (per isolate). MangaDex asks API
+// clients to stay around 5 requests/second; cron-driven refreshes pass a
+// minimum gap between fetch starts to respect that. On-demand POST /updates
+// stays unpaced so user-facing checks remain snappy.
+let pacedFetchTail = Promise.resolve();
+let lastPacedFetchAt = 0;
+function paceFetch(gapMs) {
+  if (!gapMs || gapMs <= 0) return Promise.resolve();
+  const run = pacedFetchTail.then(() => {
+    const wait = lastPacedFetchAt + gapMs - now();
+    lastPacedFetchAt = now();
+    if (wait > 0) return new Promise((resolve) => setTimeout(resolve, wait));
+  });
+  pacedFetchTail = run.then(() => {}, () => {});
+  return run;
+}
+
 function safeIdStr(v) {
   return String(v ?? "").trim().slice(0, 64);
 }
@@ -563,7 +580,7 @@ function safeAlNum(v) {
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
 }
 
-async function mdLatestChapters(env, mdId, ratings) {
+async function mdLatestChapters(env, mdId, ratings, paceMs) {
   const ratingsParam = normalizeRatingList(ratings)
     .map((r) => "contentRating[]=" + encodeURIComponent(r))
     .join("&");
@@ -571,11 +588,14 @@ async function mdLatestChapters(env, mdId, ratings) {
     mdApiBase(env) +
     "/manga/" + encodeURIComponent(mdId) +
     "/feed?limit=8&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&includeExternalUrl=1&" + ratingsParam;
+  await paceFetch(paceMs);
   const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("MangaDex returned " + r.status);
   const j = await r.json().catch(() => null);
   const list = Array.isArray(j && j.data) ? j.data : [];
   const out = [];
+  const seenCid = new Set();
+  const seenCh = new Set();
   for (const c of list) {
     const at = (c && c.attributes) || {};
     const cid = safeIdStr(c && c.id);
@@ -583,26 +603,41 @@ async function mdLatestChapters(env, mdId, ratings) {
     if (!cid || raw == null) continue;
     const ext = String(at.externalUrl || "").trim();
     if (!ext && !at.pages) continue;
-    out.push({ cid, ch: String(raw).slice(0, 20), at: String(at.readableAt || at.publishAt || "").slice(0, 40), url: ext.startsWith("https://") ? ext : "" });
+    // Dedupe: a re-uploaded/merged chapter can appear under a new id with the
+    // same chapter number. The feed is newest-first, so keep the first entry
+    // per chapter number and drop the rest — otherwise the same chapter shows
+    // up twice in "new chapters".
+    const chStr = String(raw).trim().slice(0, 20);
+    if (seenCid.has(cid) || (chStr && seenCh.has(chStr))) continue;
+    seenCid.add(cid);
+    if (chStr) seenCh.add(chStr);
+    out.push({ cid, ch: chStr, at: String(at.readableAt || at.publishAt || "").slice(0, 40), url: ext.startsWith("https://") ? ext : "" });
     if (out.length >= 8) break;
   }
   return out;
 }
 
-async function czLatestChapters(env, czId) {
+async function czLatestChapters(env, czId, paceMs) {
   const url = mdApiBase(env) + "/cz/titles/" + encodeURIComponent(czId) + "/chapters?cv=" + now();
+  await paceFetch(paceMs);
   const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("Comizy returned " + r.status);
   const j = await r.json().catch(() => null);
   const list = j && j.data && Array.isArray(j.data.chapters) ? j.data.chapters : [];
   const out = [];
+  const seenCid = new Set();
+  const seenCh = new Set();
   for (const c of list) {
     const cid = safeIdStr(c && c.id);
     if (!cid) continue;
     const name = String((c && c.name) || "");
     const m = name.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if (!m) continue; // skip notices/specials (no numeric chapter to track)
-    out.push({ cid, ch: m[1].slice(0, 20), at: String((c && c.updated_at) || "").slice(0, 40), url: "" });
+    const chStr = m[1].slice(0, 20);
+    if (seenCid.has(cid) || seenCh.has(chStr)) continue;
+    seenCid.add(cid);
+    seenCh.add(chStr);
+    out.push({ cid, ch: chStr, at: String((c && c.updated_at) || "").slice(0, 40), url: "" });
     if (out.length >= 8) break;
   }
   return out;
@@ -632,7 +667,9 @@ async function putLatestCache(env, alId, srcId, latest) {
 
 // Stores the active source's series id in the existing md_id column so both
 // MangaDex UUIDs and Comizy ids fit without a schema migration.
-async function updateSeries(env, alId, src, srcId, force, ratings) {
+// paceMs (optional): minimum gap between source fetch starts; used by the
+// cron refresh to respect the sources' rate limits.
+async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   const ratingList = normalizeRatingList(ratings);
   const ratingKey = ratingList.join("-");
   // Cache is keyed per content-rating filter so a mature-enabled response can
@@ -642,7 +679,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings) {
   if (!force && cached && cached.srcId === srcId && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId) : await mdLatestChapters(env, srcId, ratingList);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
   await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
