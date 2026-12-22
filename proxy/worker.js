@@ -8,7 +8,9 @@ const ALLOWED_ORIGINS = new Set([
   "https://itzmangalol.jaysw020.workers.dev",
   "https://schiwi27790.github.io",
 ]);
-const USER_AGENT = "ItzMangaLoL/1.0";
+// MangaDex asks API clients to identify themselves and include contact info
+// so they can be reached before any rate-limit enforcement.
+const USER_AGENT = "ItzMangaLoL/1.0 (+https://itzmangalol.online; itzmangalol.official@gmail.com)";
 const BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 const CZ_API_BASE = "https://api.comizy.io";
 const CZ_WEB_BASE = "https://comizy.io";
