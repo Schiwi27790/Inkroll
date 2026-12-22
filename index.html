@@ -1587,7 +1587,7 @@ const api=async p=>{
   // If the Cloudflare proxy itself is unreachable, retry the public MangaDex API
   // directly. MangaDex supports browser CORS; this keeps chapter reading available
   // during a proxy/network edge failure instead of surfacing a generic "Failed to fetch".
-  if(lastError && !/MangaDex returned \d+/.test(String(lastError.message||lastError))){
+  if(lastError && /^\/(?:manga(?:\/|\?)|chapter\/|at-home\/)/.test(p) && !/MangaDex returned \d+/.test(String(lastError.message||lastError))){
     const directCtl=new AbortController(),directTm=setTimeout(()=>directCtl.abort(),20000);
     try{
       const direct=await fetch("https://api.mangadex.org"+p,{
@@ -3595,7 +3595,7 @@ async function communityReader(id,cid){
     showP();requestAnimationFrame(applyRestore);
     const realIdx=rdr.idx; const hasPrev=realIdx>0; const hasNext=realIdx>=0 && realIdx < chapters.length-1;
     $("#pv").disabled=!hasPrev; $("#nx").disabled=!hasNext;
-  }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter.</div>'}
+  }catch(e){console.error("Chapter reader failed:",e);const detail=safeText(e&&e.message||"Unknown error",220);$("#pg").innerHTML=`<div class="msg">Couldn\'t load this chapter: ${esc(detail)}</div><button class="btn" type="button" onclick="reader(${mid},${JSON.stringify(cid)},${JSON.stringify(sourceHint)})">Retry</button>`}
 }
 
 async function reader(mid,cid,sourceHint=""){
