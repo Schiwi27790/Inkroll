@@ -3872,13 +3872,16 @@ function normalizeProfilePrivacy(src){
 }
 function profileLink(publicId){ return "#/user/"+encodeURIComponent(String(publicId||"")); }
 
+async function profileApi(path){
+  return syncEnabled() ? syncRequest(path,{method:"GET"}) : syncRequestPublic(path,{method:"GET"});
+}
 async function userProfilePage(publicId, opts={}){
   upRevokeBlobs();
   const $c=app||$("#app"); if(!$c) return;
   const pid=safeText(publicId,80);
   $c.innerHTML=`<div class="pf-wrap"><div class="pf-skel" style="width:40%;height:24px"></div><div class="pf-skel" style="width:70%"></div><div class="pf-skel" style="width:55%"></div></div>`;
   try{
-    const j=await syncRequestPublic("/users/"+encodeURIComponent(pid)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+    const j=await profileApi("/users/"+encodeURIComponent(pid)+"/profile?ratings="+encodeURIComponent(ratingParam()));
     renderUserProfile(j.profile||{}, !!opts.preview);
   }catch(e){
     $c.innerHTML=""; const wrap=document.createElement("div"); wrap.className="pf-wrap";
@@ -3942,7 +3945,7 @@ function renderUserProfile(profile, previewAsOther){
     panel.appendChild(grid);
     if(active==="history" && profile.history && profile.history.hasMore){
       const more=document.createElement("button"); more.className="btn ghost"; more.type="button"; more.style.marginTop="14px"; more.textContent="Load more";
-      more.onclick=async()=>{ more.disabled=true; try{ const j=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam())+"&page="+encodeURIComponent(String((profile.history.page||0)+1)),{method:"GET"}); const p2=j.profile||{}; if(p2.history&&Array.isArray(p2.history.items)){ profile.history.items=profile.history.items.concat(p2.history.items); profile.history.page=p2.history.page; profile.history.hasMore=p2.history.hasMore; renderPanel(); } }catch(e){ more.disabled=false; toast("Couldn't load more."); } };
+      more.onclick=async()=>{ more.disabled=true; try{ const j=await profileApi("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam())+"&page="+encodeURIComponent(String((profile.history.page||0)+1))); const p2=j.profile||{}; if(p2.history&&Array.isArray(p2.history.items)){ profile.history.items=profile.history.items.concat(p2.history.items); profile.history.page=p2.history.page; profile.history.hasMore=p2.history.hasMore; renderPanel(); } }catch(e){ more.disabled=false; toast("Couldn't load more."); } };
       panel.appendChild(more);
     }
   }
@@ -3977,7 +3980,7 @@ function renderUserProfile(profile, previewAsOther){
           Object.assign(priv, normalizeProfilePrivacy(j.profilePrivacy||next));
           toast("Privacy saved.");
           // refresh view to reflect locked/unlocked sections
-          const fresh=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+          const fresh=await profileApi("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()));
           renderUserProfile(fresh.profile||profile,false);
         }catch(e){ inp.checked=!inp.checked; toast((e&&e.message)||"Couldn't save privacy."); }
       };
@@ -3990,7 +3993,7 @@ function renderUserProfile(profile, previewAsOther){
         const simulated={...profile,isOwner:false,private:!priv.showProfile,history:priv.showHistory?profile.history:null,library:priv.showLibrary?profile.library:null,stats:priv.showStats?profile.stats:null,privacy:priv};
         renderUserProfile(simulated,true);
       } else {
-        const fresh=await syncRequestPublic("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()),{method:"GET"});
+        const fresh=await profileApi("/users/"+encodeURIComponent(profile.publicId)+"/profile?ratings="+encodeURIComponent(ratingParam()));
         renderUserProfile(fresh.profile||profile,false);
       }
     };
