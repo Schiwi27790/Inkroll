@@ -2191,14 +2191,9 @@ async function getCzFeed(id,fresh){
     const at=safeText(rc.updated_at||"",40);
     out.push({id:cid,ch:ch||"?",t:"",full:name||("Chapter "+(ch||"?")),pages:0,at,grp:"Comizy",src:"cz",slug:cs,mangaSlug:ms,versions:[{id:cid,pages:0,grp:"Comizy",at}]});
   }
-  // Keep the Comizy feed newest-first. The API response is reversed above;
-  // timestamps provide a stronger ordering when available.
-  out.sort((a,b)=>{
-    const am=isoMs(a.at),bm=isoMs(b.at);
-    if(am&&bm&&am!==bm)return bm-am;
-    if(am!==bm)return bm?1:-1;
-    return 0;
-  });
+  // Chapter lists must follow chapter number, not upload/update time.
+  // The series page reverses this ascending feed for its newest-first display.
+  out.sort(chOrder);
   return czFeeds[fk]=out;
 }
 function czProxyImg(u){
