@@ -891,7 +891,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-a</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-b</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -1060,6 +1060,18 @@ function normalizeState(raw){
   }
   return base;
 }
+function capDismissed(raw){
+  const src=(raw&&typeof raw==="object")?raw:{};
+  const out={};let budget=200;
+  const keys=Object.keys(src);
+  for(let i=keys.length-1;i>=0&&budget>0;i--){
+    const k=keys[i];const arr=Array.isArray(src[k])?src[k].filter(x=>typeof x==="string"&&x):[];
+    if(!arr.length)continue;
+    const keep=arr.slice(-budget);
+    if(keep.length){out[k]=keep;budget-=keep.length;}
+  }
+  return out;
+}
 function themePref(){const t=st.theme;return (t==="light"||t==="dark"||t==="system")?t:"dark"}
 function systemLight(){try{return matchMedia("(prefers-color-scheme: light)").matches}catch(e){return false}}
 function effectiveTheme(){const p=themePref();return p==="system"?(systemLight()?"light":"dark"):p}
@@ -1158,6 +1170,7 @@ function mergeLibraryKeepSettings(lib){
   applyTheme();
 }
 const save=()=>{
+  st.dismissed=capDismissed(st.dismissed);
   writeSettingsLocal();
   syncLibDot();
   if(!canUseLibrary()) return;
@@ -3529,7 +3542,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
