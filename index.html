@@ -172,7 +172,7 @@ header.searching .searchbar{display:flex}
 @media(max-width:520px){.set-row .bmc-btn{flex:1 1 auto}}
 
 /* ---------- Request a manga (floating button + form) ---------- */
-.reqfab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid color-mix(in srgb,var(--acc) 65%,#000);border-radius:999px;background:var(--acc);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s,background .15s}
+.reqfab{position:fixed;right:16px;top:calc(68px + env(safe-area-inset-top));bottom:auto;z-index:60;display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid color-mix(in srgb,var(--acc) 65%,#000);border-radius:999px;background:var(--acc);color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s,background .15s}
 .reqfab:hover{background:var(--acc2);transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.42)}
 .reqfab:active{transform:translateY(0)}
 .reqfab svg{width:26px;height:26px}
@@ -188,7 +188,7 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .req-field.err > span{color:#e5484d}
 .req-actions{margin-top:4px}
 .req-note{margin:14px 0 0}
-@media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
+@media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;top:calc(62px + env(safe-area-inset-top));bottom:auto;width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
 
 /* ---------- Verified badge + Admin requests ---------- */
 .vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:5px;color:#2f9bff;flex-shrink:0}
