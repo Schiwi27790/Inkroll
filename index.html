@@ -424,22 +424,33 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .libstats{margin-top:12px}
 .hero-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
 /* Comments */
-.comments{margin-top:16px;padding:14px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line)}
+.comments,.comments-list,.chapter-comments{width:100%;max-width:100%;box-sizing:border-box}
 .comments-list{display:grid;gap:12px}
-.comments-pending,.comments-empty,.comments-error{color:var(--mute);font-size:13px;padding:12px 0}
-.comment{padding:10px 0;border-bottom:1px solid var(--line)}
+.comments img,.comments svg,.comments video,.chapter-comments img,.chapter-comments svg,.chapter-comments video{max-width:100%;height:auto}
+.comments{margin-top:16px;padding:14px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line)}
+.comments-pending,.comments-empty,.comments-error{color:var(--mute);font-size:13px;padding:12px 0;overflow-wrap:anywhere}
+.comment{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 .comment:last-child{border-bottom:none}
-.comment-head{display:flex;gap:10px;align-items:center;margin-bottom:6px}
-.comment-avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0}
-.comment-name{font-weight:600;font-size:13px;color:var(--ink)}
-.comment-meta{font-size:11px;color:var(--mute2);margin-top:2px}
-.comment-body{white-space:pre-wrap;color:var(--ink);font-size:14px;line-height:1.5}
-.comment-composer{margin-top:14px;display:flex;gap:10px;align-items:flex-start}
-.comment-composer textarea{flex:1;min-height:80px;background:var(--paper);color:var(--ink);border:1px solid var(--line2);border-radius:var(--radius-sm);padding:10px;resize:vertical;font:inherit}
+.comment-content{min-width:0;flex:1;width:100%;max-width:100%}
+.comment-head{display:flex;gap:10px;align-items:center;margin-bottom:4px;min-width:0;max-width:100%}
+.comment-who{min-width:0;flex:1}
+.comment-avatar{width:40px;height:40px;min-width:40px;border-radius:50%;object-fit:cover;flex-shrink:0;display:grid;place-items:center;overflow:hidden;background:var(--paper);border:1px solid var(--line2);color:var(--mute)}
+.comments .comment-avatar,.chapter-comments .comment-avatar{width:40px;height:40px;min-width:40px;max-width:40px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.comment-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.comment-avatar svg{width:22px;height:22px;max-width:22px}
+.comment-avatar[hidden]{display:none!important}
+.comment-avatar-default{display:grid;place-items:center}
+.comment-reply .comment-avatar,.comments .comment-reply .comment-avatar,.chapter-comments .comment-reply .comment-avatar{width:32px;height:32px;min-width:32px;max-width:32px}
+.comment-name{font-weight:600;font-size:13px;color:var(--ink);overflow-wrap:anywhere;word-break:break-word}
+.comment-meta{font-size:11px;color:var(--mute2);margin-top:2px;overflow-wrap:anywhere}
+.comment-body{white-space:pre-wrap;color:var(--ink);font-size:14px;line-height:1.5;min-width:0;flex:1;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.comment-composer{margin-top:14px;display:flex;flex-direction:column;gap:8px;align-items:stretch;width:100%;max-width:100%;box-sizing:border-box}
+.comment-composer textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:80px;background:var(--paper);color:var(--ink);border:1px solid var(--line2);border-radius:var(--radius-sm);padding:10px;resize:vertical;font:inherit}
 .comment-composer textarea:focus{outline:2px solid var(--acc);outline-offset:2px}
-.comment-empty{text-align:center;color:var(--mute);padding:20px 0}
+.comment-composer .btn{width:100%;max-width:100%;box-sizing:border-box}
+.comment-empty{text-align:center;color:var(--mute);padding:20px 0;width:100%;max-width:100%;box-sizing:border-box}
 .comment-empty p{margin-bottom:12px}
-.chapter-comments{margin-top:24px;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line)}
+.chapter-comments{margin:24px auto 0;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line);text-align:left}
 .chapter-comments .section-title{font:800 18px/1 var(--display);color:var(--ink);margin:0 0 14px 0;text-transform:uppercase;letter-spacing:.04em}
 /* Mobile/Android optimizations */
 @media(max-width:768px){
@@ -447,7 +458,6 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
   .comment-composer{flex-direction:column}
   .comment-composer textarea{min-height:100px;font-size:16px}
   .comment-composer .btn{width:100%}
-  .comment-avatar{width:28px;height:28px}
   .comment-name{font-size:12px}
   .comment-body{font-size:13px}
   .chapter-comments{padding:12px;margin-top:16px}
@@ -496,10 +506,11 @@ dialog#rd::backdrop{background:#050504}
 .rfoot button{padding:9px 13px;border:1px solid rgba(244,240,231,.25);border-radius:0;background:rgba(244,240,231,.05);color:#f4f0e7;font:800 11.5px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .rfoot button:hover{background:var(--acc);border-color:var(--acc)}
 #pg{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
-#pg img{display:block;margin:0 auto;max-width:100%;width:800px;min-height:240px}
+#pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
+#pg:not(.paged) > img{max-width:800px}
 #pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden}
-#pg.paged img{max-height:100%;width:auto;max-width:100%;object-fit:contain;min-height:0}
-#pg.fit img{width:100%}
+#pg.paged > img{max-height:100%;width:auto;max-width:100%;object-fit:contain;min-height:0}
+#pg.fit > img{width:100%;max-width:100%}
 #pg .msg{padding-top:42vh;color:#a9a49a}
 
 /* ---------- Official links / source picker ---------- */
@@ -879,7 +890,7 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-21-b</span>
+      <span>© 2026 ItzMangaLoL v2026-12-22-a</span>
       <span>Series data by AniList · Chapters by MangaDex</span>
     </div>
   </div>
@@ -1150,7 +1161,7 @@ const safeNum=v=>{const n=parseInt(v,10);return Number.isFinite(n)&&n>=0?n:0};
 const safeText=(v,max=300)=>String(v??"").slice(0,max);
 const safeInt=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","s4.anilist.co"]);
-const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co");
+const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co")||host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com");
 function safeExternal(url){
   try{
     const u=new URL(String(url||""));
@@ -3421,7 +3432,7 @@ const reqSendBtn=$("#reqSend");if(reqSendBtn)reqSendBtn.onclick=sendRequest;
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-a").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
@@ -3477,11 +3488,14 @@ async function loadComments(alId,chapterId,listSelector){
       return;
     }
     list.innerHTML=comments.map(function(c){
-      var avatar="";
-      if(c.user&&c.user.picture){
-        avatar='<img class="comment-avatar" src="'+esc(c.user.picture)+'" alt="" referrerpolicy="no-referrer">';
+      var avatar="", pic="";
+      try{pic=c.user&&c.user.picture?safeImg(c.user.picture,""):""}catch(e){pic=""}
+      var def='<span class="comment-avatar comment-avatar-default" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>';
+      if(pic){
+        def='<span class="comment-avatar comment-avatar-default" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>';
+        avatar='<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">';
       }
-      return '<div class="comment"><div class="comment-head">'+avatar+'<div><div class="comment-name">'+esc(c.user&&c.user.name||"Anonymous")+'</div><div class="comment-meta">'+agoIso(c.createdAt)+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div></div>';
+      return '<div class="comment">'+avatar+def+'<div class="comment-content"><div class="comment-head"><div class="comment-who"><div class="comment-name">'+esc(c.user&&c.user.name||"Anonymous")+'</div><div class="comment-meta">'+agoIso(c.createdAt)+'</div></div></div><div class="comment-body">'+esc(c.body)+'</div></div></div>';
     }).join("");
   }catch(e){
     list.innerHTML='<div class="comments-error">Failed to load comments.</div>';
