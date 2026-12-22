@@ -171,6 +171,7 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .admreq.done{opacity:.62}
 .adm-empty{color:var(--mute);font-size:13px;padding:6px 0}
 .adm-msg{color:var(--mute);font-size:12.5px;margin-top:8px}
+.adm-stat{font:800 22px/1 var(--display);letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
 
 /* ---------- Dialog ---------- */
 dialog.panel{position:fixed;inset:0;margin:auto;max-width:min(calc(100% - 32px),430px);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;color:var(--ink);width:min(100%,430px);background:var(--paper);border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -704,18 +705,17 @@ dialog.info-panel{width:min(100%,560px);max-width:calc(100% - 32px);padding:22px
       </div>
       <p class="set-note" id="setDataNote">Data actions affect your account's saved series and reading history.</p>
     </section>
-    <section class="set-section">
+    <section class="set-section" id="adminSection" hidden>
       <h4>Admin</h4>
       <div class="set-row">
-        <div>
-          <input type="password" id="setAdminPass" name="iml-admin-passcode" placeholder="Admin passcode" style="width:100%;padding:10px;border:1px solid var(--line2);border-radius:8px;background:var(--paper);color:var(--ink);font-size:13px;margin-bottom:8px" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
-          <button class="btn ghost" id="setAdminVerify" type="button" style="width:100%">Verify</button>
-          <small style="display:block;margin-top:6px;color:var(--mute)">Enter the passcode to access admin features</small>
-        </div>
+        <div><strong>Registered users</strong><small>Total accounts created on ItzMangaLoL.</small></div>
+        <span class="adm-stat" id="admUserCount">—</span>
       </div>
-      <div id="setAdminResult" data-admin-only style="margin-top:8px;display:none;"></div>
-      <span id="setAdminCounter" data-admin-only style="margin-top:8px;display:none;color:var(--mute);font-size:12px;"></span>
-      <button class="btn ghost" id="setAdminLogout" data-admin-only type="button" style="width:100%;margin-top:8px;display:none;">Log out of admin</button>
+      <div class="set-row">
+        <div><strong>Requested series</strong><small>What readers asked to have added. Mark as added or dismiss.</small></div>
+        <button class="btn save" id="admRefresh" type="button">Refresh</button>
+      </div>
+      <div id="adminReqList" class="admreqs"></div>
     </section>
     <section class="set-section">
       <h4>Support</h4>
@@ -1019,7 +1019,6 @@ const IC={
   copy:ic('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',17),
   dice:ic('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>',17),
 };
-const IMlADMIN_HASH="a6eebfc84528297d7fbd482d71b4e1c659bcf04c299eb506dc625c4f529db34d";
 const titleOf=m=>{const t=(m&&m.title)||{};const v=t.english||t.romaji||Object.values(t).find(x=>typeof x==="string"&&x)||"Untitled";return String(v)};
 const langName=c=>({JP:"Manga",KR:"Manhwa",CN:"Manhua",TW:"Manhua"}[c]||"Comic");
 const stat=x=>String(x||"").toLowerCase().replace(/_/g," ");
@@ -2727,9 +2726,8 @@ try{
 const settingsModal=$("#settingsModal");
 function openSettings(){
   if(!settingsModal||settingsModal.open||settingsModal.hasAttribute("open")) return;
-  // Never leave a previously typed passcode sitting in the static input.
-  const adminPass=$("#setAdminPass");if(adminPass)adminPass.value="";
   renderSettings();
+  if(isAdminUser())loadAdminRequests();
   if(typeof settingsModal.showModal==="function")settingsModal.showModal();else settingsModal.setAttribute("open","");
 }
 function closeSettings(){
@@ -2753,26 +2751,23 @@ function renderSettings(){
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
   });
   const acct=$("#setAcct"),sub=$("#setAcctSub"),av=$("#setAcctAv"),ab=$("#setAuthBtn");
+  const adm=isAdminUser();
   const dispName=(st.nickname||"").trim()?(st.nickname||""):(gUser&&gUser.name?gUser.name:"Google user");
   if(gUser){
-    if(acct)acct.innerHTML=esc("Signed in as "+dispName);
+    if(acct)acct.innerHTML=esc("Signed in as "+dispName)+(adm?VBADGE:"");
     if(sub)sub.textContent=syncEnabled()?"Your library syncs across devices.":"Your library is saved on this device.";
     if(av){if(gUser.picture){av.src=safeImg(gUser.picture,"");av.hidden=false}else{av.hidden=true;av.removeAttribute("src")}}
     if(ab)ab.textContent="Account";
-    // Show registration count
-    (async () => {
-      let regCount=0;
-      try{
-        const r=await fetch(SYNC_API+"/admin/registration-count",{method:"GET",headers:{"Accept":"application/json"},credentials:"omit"});
-        if(r.ok){const j=await r.json();regCount=Number(j&&j.count||0);}
-      }catch(e){}
-      sub.textContent=regCount>0?"Synd: "+regCount+" registered"+(regCount===1?" on this account":""):sub.textContent;
-    })();
   }else{
     if(acct)acct.textContent="Not signed in";
     if(sub)sub.textContent="Sign in to save series and sync your library.";
     if(av)av.hidden=true;
     if(ab)ab.textContent="Sign in";
+  }
+  const adminSec=$("#adminSection");
+  if(adminSec){
+    adminSec.hidden=!adm;
+    if(adm){loadAdminStats();if(admReqs!==null)renderAdminRequests();}
   }
   const nickIn=$("#setNick");if(nickIn)nickIn.value=st.nickname||"";
   const nickSave=$("#setNickSave");if(nickSave){
@@ -3158,7 +3153,7 @@ function renderAuth(){
     if(inn) inn.style.display="block";
     const av=$("#authAvatar"), nm=$("#authName"), em=$("#authEmail");
     if(av){av.src=safeImg(gUser.picture,""); av.style.visibility=gUser.picture?"visible":"hidden";}
-    if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80));
+    if(nm) nm.innerHTML=esc(safeText((st.nickname||"").trim()||gUser.name||"Google user",80))+(isAdminUser()?VBADGE:"");
     if(em) em.textContent=safeText(gUser.email||"",120);
     if(note) note.textContent=syncEnabled()?"You're signed in. Your library syncs to your account across devices.":"You're signed in. Your personal library is saved for this account on this device (cloud sync not configured yet).";
   } else {
@@ -3187,7 +3182,7 @@ function setActiveUser(next, token=""){
   saveUser();
   // Each account has its own library. Logged-out users see an empty library.
   loadState();
-  resetAdmin(next?"account switched":"signed out");
+  resetAdminPanel(next?"account switched":"signed out");
   renderAuth();
   syncThemeBtn();
   route();
@@ -3223,7 +3218,7 @@ async function handleGoogleCredential(resp){
       if(!cloudHas && localHas){
         try{ await syncRequest("/library",{method:"PUT",body:JSON.stringify({library:syncPayload()})}); }catch(e){ console.warn("Initial library upload failed",e); }
       }
-      resetAdmin("google sign-in");
+      resetAdminPanel("google sign-in");
       renderAuth(); syncThemeBtn(); route();
       closeAuth();
       return;
@@ -3275,7 +3270,7 @@ function initGoogleAuth(){
 const authBtn=$("#authBtn"); if(authBtn) authBtn.onclick=openAuth;
 const authClose=$("#authClose"); if(authClose) authClose.onclick=closeAuth;
 const authClose2=$("#authClose2"); if(authClose2) authClose2.onclick=closeAuth;
-const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdmin("account logout"); setActiveUser(null,""); closeAuth();};
+const authLogout=$("#authLogout"); if(authLogout) authLogout.onclick=async()=>{try{if(syncEnabled()) await syncRequest("/auth/logout",{method:"POST",body:"{}"});}catch(e){} try{if(window.google&&google.accounts&&google.accounts.id) google.accounts.id.disableAutoSelect();}catch(e){} syncToken=""; resetAdminPanel("account logout"); setActiveUser(null,""); closeAuth();};
 const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click",e=>{
   if(e.target!==authModal) return;
   const r=authModal.getBoundingClientRect();
@@ -3283,6 +3278,111 @@ const authModal=$("#authModal"); if(authModal) authModal.addEventListener("click
   closeAuth();
 });
 addEventListener("keydown",e=>{if(e.key==="Escape"){closeAuth();closeSettings();closeInfo()}});
+// --- Admin panel (official Google account) ---
+const isAdminUser=()=>!!(gUser&&String(gUser.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase());
+const VBADGE='<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified admin account"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 12.4l2.6 2.6L16.2 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let admReqs=null,admLoading=false,admStats=null,admStatsAt=0;
+function adminLog(...args){try{console.log("[admin]",...args)}catch(e){}}
+function clearLegacyAdminStorage(){
+  const removed=[];
+  try{
+    [window.localStorage,window.sessionStorage].forEach(storage=>{
+      const keys=[];
+      for(let i=0;i<storage.length;i++){
+        const k=storage.key(i);
+        if(k&&/(admin|passcode|verified)/i.test(k))keys.push(k);
+      }
+      keys.forEach(k=>{try{storage.removeItem(k);removed.push(k)}catch(e){}});
+    });
+  }catch(e){}
+  if(removed.length)adminLog("removed legacy admin keys",removed);
+  return removed;
+}
+function resetAdminPanel(reason){
+  admReqs=null;admLoading=false;admStats=null;admStatsAt=0;
+  clearLegacyAdminStorage();
+  const adminSec=$("#adminSection");if(adminSec)adminSec.hidden=true;
+  const list=$("#adminReqList");if(list)list.innerHTML="";
+  const count=$("#admUserCount");if(count){count.textContent="—";count.removeAttribute("title");}
+  adminLog("panel reset:",reason||"unspecified");
+}
+function adminCountText(n){try{return Number(n||0).toLocaleString()}catch(e){return String(Number(n||0))}}
+async function loadAdminStats(force){
+  const el=$("#admUserCount");
+  if(!el||!isAdminUser())return;
+  if(!syncEnabled()){el.textContent="—";adminLog("stats skipped: cloud sync not enabled");return}
+  if(!force&&admStats!==null&&Date.now()-admStatsAt<60000){el.textContent=adminCountText(admStats);return}
+  el.textContent="Loading…";
+  el.removeAttribute("title");
+  try{
+    const j=await syncRequest("/admin/registration-count",{method:"GET"});
+    if(!isAdminUser())return;
+    admStats=Number(j&&j.count||0);admStatsAt=Date.now();
+    el.textContent=adminCountText(admStats);
+    adminLog("registered users:",admStats);
+  }catch(e){
+    el.textContent="—";
+    const msg=String(e&&e.message||"");
+    adminLog("stats failed:",msg);
+    if(/403|Forbidden/i.test(msg))el.title="This account isn't the admin";
+    else if(/401|Unauthorized/i.test(msg))el.title="Sign in again to view admin stats";
+    else el.title="Couldn't load registered users";
+  }
+}
+async function loadAdminRequests(){
+  const list=$("#adminReqList");
+  if(!list||!isAdminUser())return;
+  if(!syncEnabled()){list.innerHTML='<div class="adm-msg">Sign in with the admin account (with cloud sync on) to view requests.</div>';return}
+  if(admLoading)return;
+  admLoading=true;
+  list.innerHTML='<div class="adm-msg"><span class="spinner"></span>Loading requests…</div>';
+  try{
+    const j=await syncRequest("/admin/requests",{method:"GET"});
+    admReqs=(j&&Array.isArray(j.requests))?j.requests:[];
+    renderAdminRequests();
+    adminLog("requests loaded:",admReqs.length);
+  }catch(e){
+    const msg=String(e&&e.message||"");
+    list.innerHTML='<div class="adm-msg">'+(/403|Forbidden/i.test(msg)?"This account isn't the admin.":"Couldn't load requests. Tap Refresh to try again.")+'</div>';
+    adminLog("requests failed:",msg);
+  }
+  admLoading=false;
+}
+function renderAdminRequests(){
+  const list=$("#adminReqList");
+  if(!list||!admReqs)return;
+  if(!admReqs.length){list.innerHTML='<div class="adm-empty">No requests yet. They\'ll show up here when readers submit them.</div>';return}
+  list.innerHTML=admReqs.map(r=>{
+    const meta=[r.chapters?("Chapters: "+esc(r.chapters)):"",r.notes?esc(r.notes):""].filter(Boolean).join(" · ");
+    const done=r.status==="added"||r.status==="dismissed";
+    const when=r.createdAt?agoIso(new Date(r.createdAt).toISOString()):"";
+    return '<div class="admreq'+(done?" done":"")+'" data-rid="'+esc(r.id)+'">'
+      +'<div class="ar-top"><span class="ar-name">'+esc(r.name)+'</span><span class="ar-time">'+esc(when)+'</span></div>'
+      +(meta?'<div class="ar-meta">'+meta+'</div>':'')
+      +'<div class="ar-acts">'
+      +(r.status!=="added"?'<button class="btn save" type="button" data-radm="added">Mark added</button>':'')
+      +(r.status!=="dismissed"?'<button class="btn ghost" type="button" data-radm="dismissed">Dismiss</button>':'')
+      +(r.status!=="new"?'<button class="btn ghost" type="button" data-radm="new">Reopen</button>':'')
+      +'<button class="btn ghost danger" type="button" data-rdel="1">Delete</button>'
+      +'</div></div>';
+  }).join("");
+  list.querySelectorAll("[data-radm]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{status:b.dataset.radm}));
+  list.querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>adminUpdateRequest(b.closest(".admreq").dataset.rid,{remove:true}));
+}
+async function adminUpdateRequest(id,patch){
+  if(!id||!patch)return;
+  try{
+    await syncRequest("/admin/requests",{method:"POST",body:JSON.stringify(Object.assign({id},patch))});
+    if(patch.remove){admReqs=(admReqs||[]).filter(r=>r.id!==id)}
+    else if(admReqs){const r=admReqs.find(x=>x.id===id);if(r)r.status=patch.status}
+    renderAdminRequests();
+    toast(patch.remove?"Request deleted":"Marked as "+patch.status);
+  }catch(e){toast("Couldn't update request");adminLog("update failed:",e&&e.message||e)}
+}
+const admRefreshBtn=$("#admRefresh");if(admRefreshBtn)admRefreshBtn.onclick=()=>{loadAdminRequests();loadAdminStats(true)};
+clearLegacyAdminStorage();
+adminLog("panel ready");
+
 loadUser();
 storeKey=storeKeyFor(gUser);
 loadState();
@@ -3291,175 +3391,5 @@ window.addEventListener("load",()=>{ renderAuth(); if(syncEnabled()) pullCloudLi
 
 syncClear();syncThemeBtn();route();
 
-// --- Admin panel JS ---
-var isAdmin=false, adminVerified=false;
-const ADMIN_LS_KEY="iml_admin";
-const ADMIN_COUNTER_KEY="iml_counter_cache";
-const counterApiKey="itzmangalol-members-a3b";
-function adminLog(...args){try{console.log("[admin]",...args)}catch(e){}}
-function adminStorageKeys(storage){
-  const out=[];
-  try{
-    for(let i=0;i<storage.length;i++){
-      const k=storage.key(i);
-      if(k&&/(admin|passcode|verified)/i.test(k))out.push(k);
-    }
-  }catch(e){}
-  return out;
-}
-function clearAdminStorage(){
-  const removed={local:[],session:[]};
-  try{
-    const ls=window.localStorage;
-    adminStorageKeys(ls).forEach(k=>{try{ls.removeItem(k);removed.local.push(k)}catch(e){}});
-    try{if(ls.getItem(ADMIN_LS_KEY)!==null){ls.removeItem(ADMIN_LS_KEY);removed.local.push(ADMIN_LS_KEY)}}catch(e){}
-  }catch(e){}
-  try{
-    const ss=window.sessionStorage;
-    adminStorageKeys(ss).forEach(k=>{try{ss.removeItem(k);removed.session.push(k)}catch(e){}});
-    try{if(ss.getItem(ADMIN_COUNTER_KEY)!==null){ss.removeItem(ADMIN_COUNTER_KEY);removed.session.push(ADMIN_COUNTER_KEY)}}catch(e){}
-  }catch(e){}
-  adminLog("storage cleared",removed);
-  return removed;
-}
-function hideAdminUI(){
-  ["setAdminLogout","setAdminCounter","setAdminResult"].forEach(id=>{
-    const el=$("#"+id);
-    if(el){el.style.display="none";el.setAttribute("hidden","");}
-  });
-  const counter=$("#setAdminCounter");if(counter)counter.textContent="";
-  const result=$("#setAdminResult");if(result)result.textContent="";
-  document.querySelectorAll("[data-admin-only]").forEach(el=>{el.style.display="none";el.setAttribute("hidden","");});
-  const adminNav=document.querySelector("#adminNav, .admin-nav, [data-admin-nav]");
-  if(adminNav){adminNav.style.display="none";adminNav.setAttribute("hidden","");adminNav.setAttribute("aria-hidden","true");}
-}
-function showAdminUI(){
-  ["setAdminLogout","setAdminCounter"].forEach(id=>{
-    const el=$("#"+id);
-    if(el){el.removeAttribute("hidden");el.style.display="";}
-  });
-  document.querySelectorAll("[data-admin-only]").forEach(el=>{el.removeAttribute("hidden");el.style.display="";});
-  const result=$("#setAdminResult");if(result){result.setAttribute("hidden","");result.style.display="none";}
-}
-function resetAdmin(reason){
-  isAdmin=false;adminVerified=false;
-  const pass=$("#setAdminPass");
-  if(pass){pass.value="";}
-  const removed=clearAdminStorage();
-  hideAdminUI();
-  try{renderAuth();}catch(e){}
-  adminLog("resetAdmin",{reason:reason||"unspecified",isAdmin,adminVerified,passcodeFieldEmpty:!pass||pass.value==="",removed});
-  return true;
-}
-function formatNumber(n){
-  if(n===null||n===undefined||isNaN(Number(n)))return"-";
-  if(Number(n)>999)return(Number(n)/1000).toFixed(1)+"K";
-  return String(n);
-}
-async function loadCounter(){
-  if(!isAdmin){adminLog("loadCounter skipped: not admin");return}
-  const counter=$("#setAdminCounter");const result=$("#setAdminResult");
-  if(!counter)return;
-  counter.removeAttribute("hidden");counter.style.display="";
-  if(result){result.setAttribute("hidden","");result.style.display="none";}
-  try{
-    const cached=sessionStorage.getItem(ADMIN_COUNTER_KEY);
-    if(cached){
-      const data=JSON.parse(cached);
-      if(data&&Date.now()-data.ts<300000){
-        counter.textContent="↑ "+formatNumber(data.count);
-        adminLog("counter from cache",data.count);
-        return;
-      }
-    }
-  }catch(e){}
-  counter.textContent="↑ Loading…";
-  try{
-    const r=await fetch("https://counterapi.dev/api/"+counterApiKey,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store"});
-    if(!r.ok)throw new Error("HTTP "+r.status);
-    const data=await r.json();
-    const count=(data&&typeof data==="object")?(data.count!==undefined?data.count:data.value):data;
-    const num=Number(count||0);
-    if(!isAdmin)return;
-    try{sessionStorage.setItem(ADMIN_COUNTER_KEY,JSON.stringify({ts:Date.now(),count:num}))}catch(e){}
-    counter.textContent="↑ "+formatNumber(num);
-    adminLog("counter loaded",num);
-  }catch(e){
-    if(!isAdmin)return;
-    counter.textContent="-";
-    adminLog("counter failed",e&&e.message||e);
-  }
-}
-function verifyAdminPasscode(passcode){
-  const pass=String(passcode||"");
-  if(!pass){toast("Enter the admin passcode");adminLog("verify: empty passcode");return Promise.resolve(false)}
-  const crypto=window.crypto||window.msCrypto;
-  if(!crypto||!crypto.subtle){toast("Could not verify passcode");adminLog("verify: crypto.subtle unavailable");return Promise.resolve(false)}
-  let encoder=null;try{encoder=new TextEncoder()}catch(e){}
-  if(!encoder){toast("Could not verify passcode");adminLog("verify: TextEncoder unavailable");return Promise.resolve(false)}
-  adminLog("verify: checking passcode");
-  return crypto.subtle.digest("SHA-256",encoder.encode(pass)).then(digest=>{
-    const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
-    if(hash===IMlADMIN_HASH){
-      isAdmin=true;adminVerified=true;
-      try{localStorage.setItem(ADMIN_LS_KEY,"1")}catch(e){}
-      const input=$("#setAdminPass");if(input)input.value="";
-      showAdminUI();
-      loadCounter();
-      toast("Admin access granted");
-      adminLog("verify: success",{isAdmin,adminVerified,passcodeFieldEmpty:!input||input.value===""});
-      return true;
-    }
-    resetAdmin("incorrect passcode");
-    toast("Incorrect passcode");
-    return false;
-  }).catch(e=>{
-    resetAdmin("verify error");
-    toast("Could not verify passcode");
-    adminLog("verify: error",e&&e.message||e);
-    return false;
-  });
-}
-function logoutAdmin(){
-  resetAdmin("admin logout");
-  toast("Logged out of admin");
-}
-function initAdminUI(){
-  const pass=$("#setAdminPass");
-  if(pass){
-    pass.value="";
-    if(!pass.dataset.adminBound){
-      pass.dataset.adminBound="1";
-      pass.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();verifyAdminPasscode(pass.value)}});
-    }
-  }
-  const verifyBtn=$("#setAdminVerify");
-  if(verifyBtn&&!verifyBtn.dataset.adminBound){
-    verifyBtn.dataset.adminBound="1";
-    verifyBtn.addEventListener("click",()=>verifyAdminPasscode(pass?pass.value:""));
-  }
-  const logoutBtn=$("#setAdminLogout");
-  if(logoutBtn&&!logoutBtn.dataset.adminBound){
-    logoutBtn.dataset.adminBound="1";
-    logoutBtn.addEventListener("click",logoutAdmin);
-  }
-  let unlocked=false;
-  try{unlocked=localStorage.getItem(ADMIN_LS_KEY)==="1"}catch(e){}
-  if(unlocked){
-    isAdmin=true;adminVerified=true;
-    showAdminUI();
-    loadCounter();
-    adminLog("init: existing admin session active");
-  }else{
-    resetAdmin("init: no admin session");
-  }
-  try{
-    addEventListener("storage",e=>{
-      if(e&&e.key===ADMIN_LS_KEY&&e.newValue!=="1")resetAdmin("storage event: admin locked in another tab");
-    });
-  }catch(e){}
-  adminLog("init complete",{isAdmin,adminVerified,passValue:pass?pass.value:null});
-}
-initAdminUI();
 </script>
 </body></html>
