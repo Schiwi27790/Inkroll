@@ -246,6 +246,36 @@ export default {
       }
     }
 
+
+    // ---- Experimental read-only WordPress manga catalogs (Aqua + Madara) ----
+    if (u.pathname === "/catalog/search" || u.pathname === "/catalog/series") {
+      const source = String(u.searchParams.get("source") || "").toLowerCase();
+      const hosts = { aqua: "aquamanga.io", madara: "madarascans.net" };
+      const host = hosts[source];
+      if (!host) return jsonResponse({ ok: false, error: "unknown catalog" }, 400, cors);
+      let target = "";
+      if (u.pathname === "/catalog/search") {
+        const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+        if (q.length < 2) return jsonResponse({ ok: true, html: "" }, 200, cors);
+        target = "https://" + host + "/?s=" + encodeURIComponent(q);
+      } else {
+        let supplied;
+        try { supplied = new URL(String(u.searchParams.get("url") || "")); } catch { supplied = null; }
+        if (!supplied || supplied.protocol !== "https:" || supplied.hostname !== host || !/^\/(?:series|manga)\/[A-Za-z0-9%._~-]+\/?$/.test(supplied.pathname)) {
+          return jsonResponse({ ok: false, error: "invalid series URL" }, 400, cors);
+        }
+        target = supplied.href;
+      }
+      try {
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,*/*", "Referer": "https://" + host + "/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "catalog returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const html = (await res.text()).slice(0, 1800000);
+        return jsonResponse({ ok: true, html }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "catalog unavailable" }, 502, cors);
+      }
+    }
+
     // ---- MangaDex API passthrough ----
     const res = await fetch("https://api.mangadex.org" + u.pathname + u.search, { headers: UA });
     const h = new Headers(res.headers);
