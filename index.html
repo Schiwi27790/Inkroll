@@ -539,7 +539,11 @@ dialog#rd::backdrop{background:#050504}
 .rt button:hover:not(:disabled){background:var(--acc);border-color:var(--acc)}
 .rt button:active:not(:disabled){transform:translate(1px,1px)}
 .rt button svg{width:19px;height:19px}
-.rt .t{flex:1;min-width:0;padding:0 6px;font:800 13px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .t{flex:1;min-width:0;display:flex;align-items:baseline;padding:0 6px;font:800 13px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden}
+.rt .rt-series{flex:0 1 auto;min-width:0;padding:4px 0;margin:-4px 0;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.rt .rt-series:hover,.rt .rt-series:focus-visible{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+.rt .rt-series:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.rt .rt-ch{flex:0 0 auto;color:inherit}
 .rt .pc{flex-shrink:0;padding:6px 9px;background:var(--acc);color:#fff;font:800 11px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rfoot{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease}
 #rd.hid .rfoot{opacity:0;pointer-events:none;transform:translate(-50%,20px)}
@@ -1143,7 +1147,7 @@ a.bd-msg-name:hover{text-decoration:underline}
   <div class="rprog" aria-hidden="true"><span id="rprogFill"></span></div>
   <div class="rt">
     <button id="x" type="button" aria-label="Close reader" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-    <span class="t" id="rt"></span>
+    <span class="t" id="rt"><a class="rt-series" id="rtSeries" href="#/"></a><span class="rt-ch" id="rtCh"></span></span>
     <span class="pc" id="pc" hidden></span>
     <button id="pv" type="button" aria-label="Previous chapter" title="Previous chapter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
     <button id="nx" type="button" aria-label="Next chapter" title="Next chapter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
@@ -3282,6 +3286,18 @@ let rdr=null,idx=0;
 let restoreP=0,userTouched=false,pSaveAt=0;
 const chLabel=c=>{const s=safeText((c&&c.ch)??"",20).trim();return s||"?"};
 function setProg(f){const b=$("#rprogFill");if(b)b.style.width=Math.max(0,Math.min(100,f*100)).toFixed(1)+"%"}
+function seriesHash(id){return "#/m/"+encodeURIComponent(String(id))}
+function setReaderTitle(title,chapterLabel){
+  const a=$("#rtSeries"),c=$("#rtCh");
+  const t=safeText(title||"",120);
+  if(a){a.textContent=t;a.setAttribute("href",(rdr&&rdr.mid)?seriesHash(rdr.mid):"#/");a.title="Open series page";}
+  if(c)c.textContent=" – Ch "+(chapterLabel||"?");
+}
+function clearReaderTitle(){
+  const a=$("#rtSeries"),c=$("#rtCh");
+  if(a){a.textContent="";a.setAttribute("href","#/");}
+  if(c)c.textContent="";
+}
 function scrollFrac(){
   const pg=$("#pg");if(!pg)return 0;
   if(st.mode==="paged"){const n=pg.querySelectorAll("img").length;return n>1?idx/(n-1):n?1:0}
@@ -3305,7 +3321,7 @@ async function communityReader(id,cid){
   const sid=communitySubId(id); cid=safeId(cid); if(!sid||!cid){location.hash="#/";return}
   openReader(); restoreP=0;userTouched=false;setProg(0);
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
-  $("#rt").textContent="";$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
+  clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
   try{
     const j=await fetchCommunityChapterPages(id, cid, ratingParam());
     const subId=communitySubId(id);
@@ -3317,7 +3333,7 @@ async function communityReader(id,cid){
     const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
     const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
     rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx};
-    $("#rt").textContent=`${safeText(sub.title,120)} – Ch ${curNum||"?"}`;
+    setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
       <div class="chapter-comments" id="chapterComments">
@@ -3350,7 +3366,7 @@ async function reader(mid,cid){
   openReader();
   restoreP=0;userTouched=false;setProg(0);
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
-  $("#rt").textContent="";$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
+  clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
   try{
     const m=await alMedia(mid);
     const pref=storedSrc(mid);
@@ -3422,7 +3438,7 @@ async function reader(mid,cid){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid,md,src,cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
-    $("#rt").textContent=`${safeText(titleOf(m),120)} – Ch ${label||"?"}`;
+    setReaderTitle(titleOf(m),label);
     const vr=$("#vr");
     if(vr){
       if(vers.length>1){vr.hidden=false;vr.textContent=`Versions ${vIdx+1}/${vers.length}`;vr.title="Switch upload (V): "+vers.map((v,k)=>`v${k+1} ${safeNum(v.pages)}p${v.grp?" "+v.grp:""}`).join(" · ")}
@@ -3463,7 +3479,7 @@ async function czReader(slug,cid){
   openReader();
   restoreP=0;userTouched=false;setProg(0);
   const pc=$("#pc");if(pc){pc.hidden=true;pc.textContent=""}
-  $("#rt").textContent="";$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
+  clearReaderTitle();$("#pg").innerHTML='<div class="msg"><span class="spinner"></span>Loading pages…</div>';
   try{
     const t=await czDetail(sl);
     const czId=safeId(t&&t.id);
@@ -3484,7 +3500,7 @@ async function czReader(slug,cid){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid:sl,md:null,src:"cz",cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
-    $("#rt").textContent=`${title} – Ch ${label||"?"}`;
+    setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
       <div class="chapter-comments" id="chapterComments">
@@ -3550,6 +3566,12 @@ function step(d){
 $("#nx").onclick=()=>chap(1);$("#pv").onclick=()=>chap(-1);
 $("#vr").onclick=()=>{if(!rdr||rdr.versions.length<2)return;const nv=rdr.versions[(rdr.vIdx+1)%rdr.versions.length];if(nv&&safeId(nv.id))location.hash="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(nv.id))};
 $("#x").onclick=()=>{if(rdr&&rdr.mid)location.hash="#/m/"+encodeURIComponent(String(rdr.mid));else location.hash="#/"};
+$("#rtSeries").onclick=e=>{
+  e.preventDefault();
+  if(!rdr||!rdr.mid)return;
+  const target=seriesHash(rdr.mid);
+  if(location.hash===target)route();else location.hash=target;
+};
 $("#md").onclick=()=>{st.mode=st.mode==="paged"?"scroll":"paged";save();idx=0;restoreP=0;modeUI()};
 $("#wd").onclick=()=>{st.fit=!st.fit;save();modeUI()};
 $("#pg").onclick=e=>{const x=e.clientX/innerWidth;if(st.mode==="paged"&&(x<.33||x>.67)){step(x>.5?1:-1);return}rdEl.classList.contains("hid")?poke():hideBar()};
