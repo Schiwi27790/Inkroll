@@ -3133,8 +3133,8 @@ async function series(id){
       <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} chapters</span></div>
       <div class="chapter-source-tabs" role="group" aria-label="Chapter list source">
         <button class="chip${selectedSrc==="all"?" on":""}" type="button" data-list-source="all">All sources</button>
-        <button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz"${czFeed.length?"":" disabled"}>Comizy${czFeed.length?" ("+czFeed.length+")":""}</button>
-        <button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md"${mdFeed.length?"":" disabled"}>MangaDex${mdFeed.length?" ("+mdFeed.length+")":""}</button>
+        <button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy${czFeed.length?" ("+czFeed.length+")":""}</button>
+        <button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex${mdFeed.length?" ("+mdFeed.length+")":""}</button>
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
@@ -3156,8 +3156,8 @@ async function series(id){
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
           </div>
         </div>
-        <button class="srclink" id="srcbtn" type="button" aria-expanded="false">Wrong series or missing chapters? Change the match</button>
-        <div id="srcbox" class="srcbox" hidden>
+        <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
+        <div id="srcbox" class="srcbox"${!mdFeed.length&&!czFeed.length?"":" hidden"}>
           <div class="srctabs">
             <button class="chip" type="button" data-srctab="md">MangaDex</button>
             <button class="chip" type="button" data-srctab="cz">Comizy</button>
@@ -3262,6 +3262,8 @@ async function series(id){
       srcQ.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doSrc()}};
       if(czgo)czgo.onclick=doCz;
       if(czq)czq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doCz()}};
+      // When both automatic providers are empty, expose the manual source matcher immediately.
+      if(!mdFeed.length&&!czFeed.length)doSrc();
     }
     const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
     if(srcMdBtn)srcMdBtn.onclick=()=>{st.src=st.src||{};st.src[id]="md";save();series(id)};
