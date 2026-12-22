@@ -1557,12 +1557,24 @@ function safePageURL(baseUrl,dir,hash,file){
 const api=async p=>{
   const url=(typeof p==="string"&&p.startsWith("/"))?(API+p):null;
   if(!url)throw new Error("Bad request");
-  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
-  try{
-    const r=await fetch(url,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
-    if(!r.ok)throw new Error("MangaDex returned "+r.status);
-    return await r.json();
-  }finally{clearTimeout(tm)}
+  let lastError=null;
+  for(let attempt=0;attempt<3;attempt++){
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),25000);
+    try{
+      const r=await fetch(url,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
+      if(!r.ok){
+        const err=new Error("MangaDex returned "+r.status);
+        if(r.status===429||r.status>=500){lastError=err;if(attempt<2){await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));continue}}
+        throw err;
+      }
+      return await r.json();
+    }catch(e){
+      lastError=e;
+      if(attempt>=2||(/MangaDex returned/.test(String(e&&e.message||e))&&!/429|5\d\d/.test(String(e&&e.message||e))))throw e;
+      if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+    }finally{clearTimeout(tm)}
+  }
+  throw lastError||new Error("MangaDex request failed");
 };
 const ic=(p,w=20)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC={
@@ -3611,7 +3623,7 @@ async function reader(mid,cid,sourceHint=""){
     const hasPrev=realIdx>=0?realIdx>0:ins>0;
     const hasNext=realIdx>=0?realIdx<feed.length-1:ins<feed.length;
     $("#pv").disabled=!hasPrev;$("#nx").disabled=!hasNext;
-  }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter. It may be unavailable or the source rejected the request.</div>'}
+  }catch(e){console.error("Chapter reader failed:",e);const msg=safeText(e&&e.message||"Unknown reader error",140);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter: '+esc(msg)+'.</div>'}
 }
 async function czReader(slug,cid){
   const sl=safeText(String(slug||""),120);
