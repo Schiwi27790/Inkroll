@@ -134,6 +134,8 @@ function normalizeLibrary(input) {
     cz: src.cz && typeof src.cz === "object" ? src.cz : {},
     src: src.src && typeof src.src === "object" ? src.src : {},
     upd: src.upd && typeof src.upd === "object" ? src.upd : {},
+    lastSeen: src.lastSeen && typeof src.lastSeen === "object" ? src.lastSeen : {},
+    dismissed: src.dismissed && typeof src.dismissed === "object" ? src.dismissed : {},
     chk: typeof src.chk === "string" ? src.chk.slice(0, 60) : "",
     chkAt: Number.isFinite(Number(src.chkAt)) ? Number(src.chkAt) : 0,
     nickname: typeof src.nickname === "string" ? src.nickname.slice(0, 40) : "",
@@ -491,6 +493,7 @@ async function handleUpdatesPost(request, env) {
   }
 
   const updates = {};
+  const failedIds = [];
   let checked = 0, matched = 0, failed = 0;
   for (let i = 0; i < items.length; i += UPD_CONCURRENCY) {
     const batch = items.slice(i, i + UPD_CONCURRENCY);
@@ -505,7 +508,7 @@ async function handleUpdatesPost(request, env) {
           srcId = alt;
         }
       }
-      if (!alId || !srcId) { failed++; return; }
+      if (!alId || !srcId) { failed++; if (alId) failedIds.push(String(alId)); return; }
       checked++;
       try {
         const r = await updateSeries(env, alId, src, srcId, force, ratings);
@@ -513,11 +516,12 @@ async function handleUpdatesPost(request, env) {
         if (r.latest.length) updates[String(alId)] = r.latest;
       } catch {
         failed++;
+        failedIds.push(String(alId));
       }
     }));
   }
 
-  return json({ ok: true, updates, checked, matched, failed, at: now() });
+  return json({ ok: true, updates, checked, matched, failed, failedIds, at: now() });
 }
 
 async function handleUpdatesGet(request, env) {
