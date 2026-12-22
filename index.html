@@ -1467,6 +1467,19 @@ function safeImg(url,fallback=""){
   }catch(e){}
   return fallback;
 }
+function mdxCoverUrl(u){
+  // Upgrade MangaDex cover from .256.jpg to .512.jpg, or use original if no size suffix
+  if(!u)return u;
+  try{
+    const x=new URL(String(u));
+    if(x.hostname.endsWith(".mangadex.network")||x.hostname.endsWith(".mangadex.org")){
+      const fn=x.pathname.match(/\/([^/]+)\.256\.jpg$/);
+      if(fn)x.pathname=x.pathname.replace(".256.jpg",".512.jpg");
+      return x.href;
+    }
+  }catch(e){}
+  return u;
+}
 function safePageURL(baseUrl,dir,hash,file){
   try{
     const base=new URL(baseUrl);
@@ -1541,7 +1554,21 @@ const fail=e=>{
 const cardMeta={};
 function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1}){
   const sid=safeId(id);if(!sid)return"";
-  const tt=safeText(t,160)||"Untitled";const cv=safeImg(cover,"");
+  const tt=safeText(t,160)||"Untitled";
+  // Prefer extraLarge > large > medium for cover quality
+  let cv=String(cover||"");
+  if(cv&&cv.includes("coverImage")){
+    // cover is an object from AniList GraphQL; pick highest available resolution
+    const extraL=cv.match(/extraLarge[":]([^,"]+)/);
+    const large=cv.match(/large[":]([^,"]+)/);
+    const med=cv.match(/medium[":]([^,"]+)/);
+    if(extraL)cv=extraL[1];
+    else if(large)cv=large[1];
+    else if(med)cv=med[1];
+  }
+  cv=safeImg(cv,"");
+  // Upgrade MangaDex cover from .256.jpg to .512.jpg
+  if(cv&&cv.includes(".mangadex")||cv.includes(".mangadex.network"))cv=mdxCoverUrl(cv);
   cardMeta[sid]={t:safeText(tt,120),cover:cv};
   const isSaved=!!st.fav[sid];
   const lab=isSaved?"Remove from saved":"Save series";
@@ -1771,8 +1798,8 @@ function alMediaAllowed(m){
   if(!allowPorn&&genres.includes("Hentai"))return false;
   return true;
 }
-const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`;
-const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{large extraLarge}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}}}`;
+const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
 const infoKey=n=>contentScopeKey()+"|"+n;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
@@ -2139,7 +2166,9 @@ const alCard=m=>{
   const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
   const badge=ch||(m.format==="ONE_SHOT"?"One-shot":origin);
   const right=u?(agoIso(u.at)||""):"";
-  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:m.coverImage&&m.coverImage.large,badge,ch,left:status,right});
+  // prefer extraLarge > large > medium
+  let mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
+  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left:status,right});
 };
 const CZ_SLUGOK=v=>/^[a-z0-9][a-z0-9-]{0,119}$/i.test(String(v||""));
 const czCard=x=>{
@@ -2160,7 +2189,7 @@ const BROWSE_VIEWS={
 const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhwa|manga|all)(?:\/|$)/);return m?BROWSE_VIEWS[m[1]]:null};
 /* Effective origin filter: preset Browse pages use their own lang; otherwise the user's personal filter. */
 const effOrigin=()=>curBrowse()?filt.lang:(st.origin||"");
-const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{large}status countryOfOrigin format genres}}}`;
+const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format genres}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
 function mdLatestSlice(off){
@@ -2215,7 +2244,7 @@ let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
   try{
-    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id title{romaji english}coverImage{large}status countryOfOrigin format startDate{year}}}}`,{});
+    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`,{});
     hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
   }catch(e){console.error(e);hot.items=[]}
   return hot.items;
@@ -2780,7 +2809,7 @@ function shelf(kind){
 }
 
 // ---- Import (.txt with AniList links, or MyAnimeList .xml) ----
-const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k==="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english}coverImage{large}}}}`;
+const qid=k=>`query($ids:[Int]){Page(perPage:50){media(type:MANGA,${k==="al"?"id_in":"idMal_in"}:$ids){id idMal title{romaji english}coverImage{extraLarge large medium}}}}`;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function importList(file){
   const say=t=>{const e=$("#imsg");if(e)e.textContent=t};
@@ -2796,7 +2825,8 @@ async function importList(file){
     let d;try{d=await al(qid(key),{ids})}catch(e){if(e&&e.rateLimited){const wait=Math.max(1000,Math.min(65000,Number(e.retryAfterMs)||60000));say(`AniList asked us to slow down. Waiting ${Math.ceil(wait/1000)} seconds…`);await sleep(wait+300);d=await al(qid(key),{ids},{maxWait:65000,retries:1})}else throw e}
     const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>by[key==="al"?m.id:m.idMal]=m);
     for(const i of ch){const m=by[i[key]];if(!m)continue;const id=safeAl(m.id);if(!id)continue;
-      st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(m.coverImage&&m.coverImage.large,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
+      const mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
+  st.fav[id]={...(st.fav[id]||{}),t:safeText(titleOf(m),160),cover:safeImg(mcv,""),since:(st.fav[id]&&safeText(st.fav[id].since,40))||new Date().toISOString(),...(i.status?{status:safeText(String(i.status),30)}:{}),...(i.ch?{ch:i.ch}:{})};added++}
     done+=ch.length;st.chkAt=0;save();await sleep(800)}};
   try{await run(A,"al");await run(B,"mal")}catch(e){save();say(`Stopped early (${safeText(e.message,80)}). Imported ${added} so far. Try again to finish.`);return}
   sf="";shelf("fav");const e=$("#imsg");if(e)e.textContent=`Imported ${added} of ${items.length} series.`+(added<items.length?" The rest weren't found on AniList.":"")}
@@ -2929,7 +2959,8 @@ async function fetchCommunityChapterPages(id, chapterNum, ratings){
 }
 function communityCoverUrl(sub){
   const u=safeText(sub&&sub.coverUrl,500); if(!u) return "";
-  return u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u);
+  const base=u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u);
+  return mdxCoverUrl(base);
 }
 function communityCard(sub){
   const sid=communitySubId("community:"+(sub&&sub.id||"")) || safeText(sub&&sub.id,80);
@@ -2965,7 +2996,7 @@ async function series(id){
     const readCh=new Set((h&&Array.isArray(h.doneCh)?h.doneCh:[]).filter(x=>typeof x==="string"));
     const isRead=c=>read.has(c.id)||(readCh.size>0&&!!chKey(c.ch)&&readCh.has(chKey(c.ch)));
     const desc=(m.description||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()||"No description.";
-    const cv=safeImg(m.coverImage&&(m.coverImage.extraLarge||m.coverImage.large),"");
+    const cv=safeImg(m.coverImage&&(m.coverImage.extraLarge||m.coverImage.large||m.coverImage.medium),"");
     const first=feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=(h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)))||first;
     const authTxt=safeText(auth,120),statusTxt=safeText(cap(stat(m.status)),30),originTxt=safeText(langName(m.countryOfOrigin),20);
     const metaLine=[originTxt,authTxt,statusTxt].filter(Boolean).map(esc).join(" · ");
@@ -2995,7 +3026,8 @@ async function series(id){
       const rid=safeAl(r.id);if(!rid||recSeen.has(String(rid)))continue;
       recSeen.add(String(rid));recs.push(r);
     }
-    const relCard=(n,badge,lbl)=>{const rid=safeAl(n.id),u=st.upd&&st.upd[rid];return posterCard({href:"#/m/"+rid,id:rid,t:titleOf(n),cover:n.coverImage&&n.coverImage.large,badge,ch:u&&u.ch?("Ch. "+safeText(u.ch,20)):"",left:lbl,right:u?(agoIso(u.at)||""):""})};
+    const relCard=(n,badge,lbl)=>{const rid=safeAl(n.id),u=st.upd&&st.upd[rid];// prefer extraLarge > large > medium
+    let nc=n.coverImage||{};const mcv=nc.extraLarge||nc.large||nc.medium||"";return posterCard({href:"#/m/"+rid,id:rid,t:titleOf(n),cover:mcv,badge,ch:u&&u.ch?("Ch. "+safeText(u.ch,20)):"",left:lbl,right:u?(agoIso(u.at)||""):""})};
     const relHtml=rels.length?secRail("Related Series","Sequels, side stories and spin-offs anchored to this title.",rels.slice(0,14).map(n=>relCard(n,n.rel,langName(n.countryOfOrigin))).join("")):"";
     const recHtml=recs.length?secRail("If You Liked This","Reader recommendations from AniList.",recs.slice(0,10).map(n=>alCard(n)).join("")):"";
     document.title=safeText(t,80)+" – ItzMangaLoL";
@@ -3462,7 +3494,9 @@ async function reader(mid,cid){
       const done=Array.isArray(h.done)?h.done.filter(x=>typeof x==="string"):[];
       const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
       const key=label&&label!=="?"?chKey(label):"";
-      Object.assign(h,{t:safeText(titleOf(m),120),cover:safeImg(m.coverImage&&m.coverImage.large,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
+      // prefer extraLarge > large > medium
+      const mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
+      Object.assign(h,{t:safeText(titleOf(m),120),cover:safeImg(mcv,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
       st.hist[mid]=h;
       st.lastSeen=st.lastSeen||{};st.lastSeen[mid]={cid,ch:label||safeText(h.ch||"?",20),at:Date.now()};
       save();
