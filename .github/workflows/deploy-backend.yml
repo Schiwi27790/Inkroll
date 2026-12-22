@@ -16,6 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+
       - name: Resolve D1 database id (create if missing)
         id: d1
         working-directory: backend
