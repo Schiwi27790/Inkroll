@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS comments (
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  parent_id TEXT DEFAULT NULL REFERENCES comments(id) ON DELETE CASCADE,
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 
@@ -176,6 +177,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   deleted_at INTEGER NOT NULL DEFAULT 0,
+  parent_id TEXT DEFAULT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 

@@ -1597,6 +1597,12 @@ async function handleGetComments(request, env) {
   } else {
     query += ` AND c.chapter_id = ''`;
   }
+  if (parentId) {
+    query += ` AND c.parent_id = ?`;
+    params.push(parentId);
+  } else {
+    query += ` AND (c.parent_id IS NULL OR c.parent_id = '')`;
+  }
   if (before) {
     query += ` AND c.created_at < ?`;
     params.push(before);
@@ -1633,13 +1639,14 @@ async function handlePostComment(request, env) {
   if (!commentBody) return json({ ok: false, error: "Comment is empty" }, 400);
   if (profanityHit(commentBody)) return json({ ok: false, error: "Please keep comments respectful — no inappropriate language." }, 400);
 
+  const parentId = safeText(body && body.parentId, 100);
   const id = makeToken();
   const t = now();
   await env.DB.prepare(
-    `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t)
+    .bind(id, alId, chapterId, session.user.sub, session.user.name, session.user.picture, commentBody, t, t, parentId || null)
     .run();
 
   return json({
@@ -1648,6 +1655,7 @@ async function handlePostComment(request, env) {
       id,
       alId,
       chapterId,
+      parentId: parentId || null,
       user: session.user,
       body: commentBody,
       createdAt: t,
@@ -2717,12 +2725,14 @@ async function handleGetBoard(request, env) {
   const annRows = await env.DB.prepare(
     "SELECT id, sub, name, body, created_at FROM announcements ORDER BY created_at DESC, id DESC LIMIT ?"
   ).bind(BOARD_ANNOUNCEMENTS_LIMIT).all();
+  const chatParentId = safeText(request.query && request.query.parentId, 100);
   const chatRows = await env.DB.prepare(
     `SELECT c.id, c.sub, c.name, c.picture, c.body, c.created_at, c.deleted_at, u.public_id, u.email
      FROM chat_messages c LEFT JOIN users u ON u.sub = c.sub
      WHERE (c.deleted_at = 0 OR c.deleted_at > ?)
+       AND (c.parent_id IS NULL OR c.parent_id = ?)
      ORDER BY c.created_at DESC, c.id DESC LIMIT ?`
-  ).bind(cutoff, BOARD_CHAT_LIMIT).all();
+  ).bind(cutoff, chatParentId || '', BOARD_CHAT_LIMIT).all();
   const annList = annRows && annRows.results ? annRows.results : [];
   const chatListRows = chatRows && chatRows.results ? chatRows.results : [];
   const nicknames = await boardNicknameMap(env, [
@@ -2795,6 +2805,7 @@ async function handlePostChat(request, env) {
   if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
   const body = await readJson(request);
   const text = safeText(body && body.body, MAX_CHAT_BODY + 1).trim();
+  const parentId = safeText(body && body.parentId, 100);
   if (!text) return json({ ok: false, error: "Message is empty" }, 400);
   if (text.length > MAX_CHAT_BODY) return json({ ok: false, error: "Message is too long" }, 400);
   if (profanityHit(text)) return json({ ok: false, error: "Please keep the chat respectful — no inappropriate language." }, 400);
@@ -2813,8 +2824,8 @@ async function handlePostChat(request, env) {
   const name = safeText(nick || session.user.name || "Reader", 120) || "Reader";
   const picture = safeText(session.user.picture || "", 500);
   await env.DB.prepare(
-    "INSERT INTO chat_messages (id, sub, name, picture, body, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-  ).bind(id, session.user.sub, name, picture, text, t).run();
+    "INSERT INTO chat_messages (id, sub, name, picture, body, created_at, parent_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  ).bind(id, session.user.sub, name, picture, text, t, parentId || null).run();
   return json({
     ok: true,
     message: {
@@ -2826,6 +2837,7 @@ async function handlePostChat(request, env) {
       mine: true,
       body: text,
       createdAt: t,
+      parentId: parentId || null,
     },
   }, 201);
 }
