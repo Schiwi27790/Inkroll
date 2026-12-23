@@ -908,6 +908,25 @@ a.bd-msg-name:hover{text-decoration:underline}
 .set-blockgenres{display:flex;flex-direction:column;gap:6px;padding:12px 0 4px;border-top:1px solid var(--line);margin-top:4px}
 .set-blockgenres strong{font:700 13px/1.3 var(--body)}
 .set-blockgenres small{color:var(--mute);font:500 11px/1.4 var(--body)}
+.set-content-preferences{display:grid;gap:15px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--paper2)}
+.pref-heading,.pref-group{display:grid;gap:8px;min-width:0}
+.pref-heading strong{font:700 14px/1.3 var(--body)}
+.pref-heading small{color:var(--mute);font-size:12px}
+.pref-label{font:700 10px/1.2 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--mute2)}
+.pref-check-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px}
+.pref-check{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+.pref-check input{width:17px;height:17px;margin:0;accent-color:var(--acc);flex:0 0 auto}
+.pref-chip-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pref-chip-grid .chip{min-width:0;white-space:normal;text-align:center;padding:8px 7px;font-size:11px}
+.pref-label-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pref-counter{color:var(--mute2);font-size:11px;font-variant-numeric:tabular-nums}
+.pref-tag-entry{display:flex;gap:7px;min-width:0}
+.pref-tag-entry input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);font:500 13px var(--body)}
+.pref-tags{display:flex;flex-wrap:wrap;gap:7px}
+.pref-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:999px;background:var(--paper);font-size:11px;max-width:100%}
+.pref-tag span{overflow-wrap:anywhere}
+.pref-tag button{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--line);color:var(--ink);font-size:14px;line-height:1}
+@media(max-width:440px){.pref-check-grid,.pref-chip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.set-content-preferences{padding:11px}}
 .latest-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px}
 .latest-head .sec-title{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em}
 .latest-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);flex-shrink:0}
@@ -1038,7 +1057,13 @@ a.bd-msg-name:hover{text-decoration:underline}
       <div class="set-blockgenres">
         <strong>Blocked genres</strong>
         <small>Tap a genre to ban it from every feed on this profile.</small>
-        <div class="genre-row" id="setBlockGenres" role="group" aria-label="Blocked genres"></div>
+        <div class="pref-chip-grid" id="setBlockGenres" role="group" aria-label="Blocked genres"></div>
+      </div>
+      <div class="set-content-preferences">
+        <div class="pref-heading"><strong>Content preferences</strong><small>Choose the titles and demographics shown in discovery feeds.</small></div>
+        <div class="pref-group"><span class="pref-label">Types</span><div class="pref-check-grid" id="setContentTypes" role="group" aria-label="Content types"></div></div>
+        <div class="pref-group"><span class="pref-label">Demographic</span><div class="pref-check-grid" id="setDemographics" role="group" aria-label="Demographics"></div></div>
+        <div class="pref-group"><div class="pref-label-row"><span class="pref-label">Blocked tags</span><span class="pref-counter" id="blockedTagCount">0 / 50</span></div><div class="pref-tag-entry"><input id="blockedTagInput" type="text" maxlength="50" autocomplete="off" placeholder="Enter a tag to block"><button class="btn save" id="blockedTagAdd" type="button">Add</button></div><div class="pref-tags" id="setBlockedTags" aria-live="polite"></div></div>
       </div>
       <p class="set-note">Applies to Explore, search, updates, and chapter feeds for this profile.</p>
       <div class="set-actions"><button class="btn ghost" id="setResetFilters" type="button">Reset filters</button></div>
@@ -1305,6 +1330,9 @@ let syncToken="";
 let syncTimer=null;
 let syncing=false;
 const RATING_KEYS=["safe","suggestive","erotica","pornographic"];
+const CONTENT_TYPES=["manga","manhwa","manhua","other"];
+const DEMOGRAPHICS=["shounen","shoujo","seinen","josei"];
+const BLOCKABLE_GENRES=["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
 const HOME_SECTION_IDS=["upd","hist","hot","recs","explore"];
 const HOME_SECTION_LABELS={upd:"New Chapters",hist:"Continue Reading",hot:"Hot Updates",recs:"Because You Saved",explore:"Explore"};
 const SETTINGS_KEY_PREFIX="settings:";
@@ -1313,7 +1341,7 @@ const storeKeyFor=user=>(user&&user.sub)?`library:${safeText(user.sub,128)}`:`li
 const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.sub,128):"guest");
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
-function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
+function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],contentTypes:CONTENT_TYPES.slice(),demographics:DEMOGRAPHICS.slice(),blockedTags:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
 function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
@@ -1321,13 +1349,27 @@ const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.r
 const ratingQuery=()=>activeRatings().map(k=>"contentRating[]="+encodeURIComponent(k)).join("&");
 const ratingParam=()=>activeRatings().join(",");
 const allowAdult=()=>!!(st.ratings&&st.ratings.pornographic===true);
-const contentScopeKey=()=>(safeText((gUser&&gUser.sub)||"guest",128)+"|"+activeRatings().join("-")+(blockedGenres().length?"|b-"+blockedGenres().map(g=>safeText(g,40)).join("_"):""));
+const contentScopeKey=()=>(safeText((gUser&&gUser.sub)||"guest",128)+"|"+activeRatings().join("-")+(blockedGenres().length?"|b-"+blockedGenres().map(g=>safeText(g,40)).join("_"):"")+"|t-"+contentTypes().join(",")+"|d-"+selectedDemographics().join(",")+"|x-"+blockedTags().join(","));
 function normalizeBlockedGenres(raw){
   const out=[];
-  if(Array.isArray(raw))for(const g of raw){const name=safeText(g,40);if(name&&GENRES.includes(name)&&!out.includes(name))out.push(name)}
+  if(Array.isArray(raw))for(const g of raw){const name=safeText(g,40);if(name&&BLOCKABLE_GENRES.includes(name)&&!out.includes(name))out.push(name)}
   return out;
 }
 function blockedGenres(){return Array.isArray(st.blockedGenres)?st.blockedGenres:[];}
+function normalizePreferenceSelection(raw,allowed){
+  if(!Array.isArray(raw))return allowed.slice();
+  const out=[];
+  for(const value of raw){const v=safeText(value,30).toLowerCase();if(allowed.includes(v)&&!out.includes(v))out.push(v)}
+  return out.length?out:allowed.slice();
+}
+function contentTypes(){return normalizePreferenceSelection(st.contentTypes,CONTENT_TYPES);}
+function selectedDemographics(){return normalizePreferenceSelection(st.demographics,DEMOGRAPHICS);}
+function normalizeBlockedTags(raw){
+  const out=[];
+  if(Array.isArray(raw))for(const value of raw){const tag=safeText(value,50).trim().replace(/\\s+/g," ");if(tag&&!out.some(x=>x.toLowerCase()===tag.toLowerCase()))out.push(tag);if(out.length>=50)break}
+  return out;
+}
+function blockedTags(){return normalizeBlockedTags(st.blockedTags);}
 function normalizeRatings(raw){
   const base=defaultRatings();
   if(raw&&typeof raw==="object"){
@@ -1370,6 +1412,9 @@ function normalizeSettings(raw){
   base.homeSections=normalizeHomeSections(raw.homeSections);
   base.hiddenSections=normalizeHiddenSections(raw.hiddenSections);
   base.blockedGenres=normalizeBlockedGenres(raw.blockedGenres);
+  base.contentTypes=normalizePreferenceSelection(raw.contentTypes,CONTENT_TYPES);
+  base.demographics=normalizePreferenceSelection(raw.demographics,DEMOGRAPHICS);
+  base.blockedTags=normalizeBlockedTags(raw.blockedTags);
   base.profilePrivacy=normalizeProfilePrivacy(raw.profilePrivacy);
   return base;
 }
@@ -1377,10 +1422,11 @@ function applySettingsToState(raw){
   const s=normalizeSettings(raw);
   st.ratings=s.ratings;st.adultConfirmed=s.adultConfirmed;st.theme=s.theme;st.mode=s.mode;st.fit=s.fit;
   st.saver=s.saver;st.autoCheck=s.autoCheck;st.origin=s.origin;st.homeSections=s.homeSections;st.hiddenSections=s.hiddenSections;
+  st.contentTypes=s.contentTypes;st.demographics=s.demographics;st.blockedTags=s.blockedTags;
   st.profilePrivacy=normalizeProfilePrivacy(s.profilePrivacy);
 }
 function settingsSnapshot(){
-  return {ratings:normalizeRatings(st.ratings),adultConfirmed:st.adultConfirmed===true,theme:themePref(),mode:st.mode==="paged"?"paged":"scroll",fit:!!st.fit,saver:!!st.saver,autoCheck:st.autoCheck!==false,origin:st.origin||"",homeSections:normalizeHomeSections(st.homeSections),hiddenSections:normalizeHiddenSections(st.hiddenSections),profilePrivacy:normalizeProfilePrivacy(st.profilePrivacy)};
+  return {ratings:normalizeRatings(st.ratings),adultConfirmed:st.adultConfirmed===true,theme:themePref(),mode:st.mode==="paged"?"paged":"scroll",fit:!!st.fit,saver:!!st.saver,autoCheck:st.autoCheck!==false,origin:st.origin||"",homeSections:normalizeHomeSections(st.homeSections),hiddenSections:normalizeHiddenSections(st.hiddenSections),blockedGenres:normalizeBlockedGenres(st.blockedGenres),contentTypes:contentTypes(),demographics:selectedDemographics(),blockedTags:blockedTags(),profilePrivacy:normalizeProfilePrivacy(st.profilePrivacy)};
 }
 function normalizeState(raw){
   const base=defaultState();
@@ -1940,11 +1986,19 @@ function alMediaAllowed(m){
   const r=(st&&st.ratings)||defaultRatings();
   if(r[rating]!==true)return false;
   const bg=blockedGenres();
-  if(bg.length&&Array.isArray(m&&m.genres)&&m.genres.some(g=>bg.includes(g)))return false;
+  const tags=Array.isArray(m&&m.tags)?m.tags:[];
+  const genreNames=[...(Array.isArray(m&&m.genres)?m.genres:[]),...tags.map(t=>t&&t.name).filter(Boolean)];
+  if(bg.length&&genreNames.some(g=>bg.some(b=>b.toLowerCase()===String(g).toLowerCase())))return false;
+  const type=({JP:"manga",KR:"manhwa",CN:"manhua"})[String(m&&m.countryOfOrigin||"").toUpperCase()]||"other";
+  if(!contentTypes().includes(type))return false;
+  const mediaDemographics=tags.filter(t=>t&&/demographic/i.test(String(t.category||""))).map(t=>String(t.name||"").toLowerCase());
+  if(mediaDemographics.length&&!mediaDemographics.some(d=>selectedDemographics().includes(d)))return false;
+  const blocked=blockedTags().map(t=>t.toLowerCase());
+  if(blocked.length&&tags.some(t=>t&&blocked.includes(String(t.name||"").toLowerCase())))return false;
   return true;
 }
-const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
-const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
+const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult category} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
 const infoKey=n=>contentScopeKey()+"|"+n;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
@@ -2458,7 +2512,7 @@ const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhw
 /* Effective origin filter: preset Browse pages use their own lang; the retired
    personal origin setting must not filter the multi-source Home New feed. */
 const effOrigin=()=>curBrowse()?filt.lang:"";
-const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format}}}`;
+const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
 function mdLatestSlice(off){
@@ -2635,7 +2689,7 @@ async function latestUpdates(existing,state=browse){
 }
 let hot={items:[]};
 
-const HOT_MEDIA_FIELDS="id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year month day} popularity averageScore favourites";
+const HOT_MEDIA_FIELDS="id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year month day} popularity averageScore favourites";
 const hotPageQ=args=>`Page(page:1,perPage:24){media(type:MANGA,${args}${alRatingArgs()},format_not_in:[NOVEL]){${HOT_MEDIA_FIELDS}}}`;
 
 function hotQuery(){
@@ -4614,8 +4668,16 @@ function renderSettings(){
   const bgWrap=$("#setBlockGenres");
   if(bgWrap){
     const bg=blockedGenres();
-    bgWrap.innerHTML=GENRES.map(g=>`<button type="button" class="chip${bg.includes(g)?" on":""}" data-block-genre="${esc(g)}" aria-pressed="${bg.includes(g)}">${esc(g)}</button>`).join("");
+    bgWrap.innerHTML=BLOCKABLE_GENRES.map(g=>`<button type="button" class="chip${bg.includes(g)?" on":""}" data-block-genre="${esc(g)}" aria-pressed="${bg.includes(g)}">${esc(g)}</button>`).join("");
   }
+  const renderPrefChecks=(id,values,selected)=>{const el=$("#"+id);if(!el)return;el.innerHTML=values.map(v=>`<label class="pref-check"><input type="checkbox" data-pref-check="${esc(id)}" value="${esc(v)}"${selected.includes(v)?" checked":""}><span>${esc(v.charAt(0).toUpperCase()+v.slice(1))}</span></label>`).join("");};
+  renderPrefChecks("setContentTypes",CONTENT_TYPES,contentTypes());
+  renderPrefChecks("setDemographics",DEMOGRAPHICS,selectedDemographics());
+  const blocked=blockedTags(),tagWrap=$("#setBlockedTags"),tagCount=$("#blockedTagCount");
+  if(tagCount)tagCount.textContent=blocked.length+" / 50";
+  if(tagWrap)tagWrap.innerHTML=blocked.map(tag=>`<span class="pref-tag"><span>${esc(tag)}</span><button type="button" data-unblock-tag="${esc(tag)}" aria-label="Unblock ${esc(tag)}">×</button></span>`).join("");
+  const tagInput=$("#blockedTagInput"),tagAdd=$("#blockedTagAdd");
+  if(tagInput&&tagAdd){const addTag=()=>{const value=safeText(tagInput.value.trim(),50).replace(/\\s+/g," ");if(!value)return;if(blockedTags().length>=50){toast("You can block up to 50 tags");return}if(blockedTags().some(x=>x.toLowerCase()===value.toLowerCase())){toast("That tag is already blocked");return}st.blockedTags=normalizeBlockedTags([...blockedTags(),value]);tagInput.value="";save();rerenderAfterContentChange();renderSettings();};tagAdd.onclick=addTag;tagInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addTag()}};}
   document.querySelectorAll("[data-set-toggle]").forEach(b=>{
     const k=b.dataset.setToggle;
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
@@ -4713,7 +4775,7 @@ document.addEventListener("click",e=>{
   const b=e.target&&e.target.closest?e.target.closest("[data-block-genre]"):null;
   if(!b)return;
   const g=safeText(b.dataset.blockGenre,40);
-  if(!GENRES.includes(g))return;
+  if(!BLOCKABLE_GENRES.includes(g))return;
   const bg=blockedGenres().slice();
   const i=bg.indexOf(g);
   if(i>=0)bg.splice(i,1);else bg.push(g);
@@ -4721,6 +4783,22 @@ document.addEventListener("click",e=>{
   save();
   rerenderAfterContentChange();
   toast(bg.includes(g)?("Blocking "+g):("Unblocked "+g));
+});
+document.addEventListener("change",e=>{
+  const input=e.target&&e.target.closest?e.target.closest("[data-pref-check]"):null;
+  if(!input)return;
+  const key=input.dataset.prefCheck==="setContentTypes"?"contentTypes":input.dataset.prefCheck==="setDemographics"?"demographics":"";
+  const allowed=key==="contentTypes"?CONTENT_TYPES:key==="demographics"?DEMOGRAPHICS:null;
+  if(!key||!allowed||!allowed.includes(input.value))return;
+  const current=(key==="contentTypes"?contentTypes():selectedDemographics()).slice();
+  const index=current.indexOf(input.value);
+  if(index>=0)current.splice(index,1);else current.push(input.value);
+  if(!current.length){input.checked=true;toast("Keep at least one option selected");return;}
+  st[key]=current;save();rerenderAfterContentChange();renderSettings();
+});
+document.addEventListener("click",e=>{
+  const remove=e.target&&e.target.closest?e.target.closest("[data-unblock-tag]"):null;
+  if(remove){const tag=safeText(remove.dataset.unblockTag,50);st.blockedTags=blockedTags().filter(x=>x.toLowerCase()!==tag.toLowerCase());save();rerenderAfterContentChange();renderSettings();}
 });
 const adultConfirmBtn=$("#adultConfirm");if(adultConfirmBtn)adultConfirmBtn.onclick=()=>closeAdultConfirm(true);
 const adultCancelBtn=$("#adultCancel");if(adultCancelBtn)adultCancelBtn.onclick=()=>closeAdultConfirm(false);
@@ -4735,7 +4813,7 @@ if(adultModal){
   });
 }
 const setResetFilters=$("#setResetFilters");if(setResetFilters)setResetFilters.onclick=()=>{
-  st.ratings=defaultRatings();st.adultConfirmed=false;st.blockedGenres=[];st.origin="";st.upd={};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle";
+  st.ratings=defaultRatings();st.adultConfirmed=false;st.blockedGenres=[];st.contentTypes=CONTENT_TYPES.slice();st.demographics=DEMOGRAPHICS.slice();st.blockedTags=[];st.origin="";st.upd={};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle";
   save();
   rerenderAfterContentChange();
   toast("Filters reset");
