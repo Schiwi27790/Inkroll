@@ -2885,7 +2885,7 @@ async function home(reset=true){
         <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"New chapters across all available sources"}</p></div>${tabs}</div>
         ${cards}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
-      </section>`;
+      </section>${active==="hot"?sectionHtml.upd:""}`;
     }else if(browse.q){
       homeBody=exploreHtml;
     }else{
@@ -2893,6 +2893,11 @@ async function home(reset=true){
       homeBody=order.map(id=>sectionHtml[id]||"").join("");
     }
     app.innerHTML=homeBody;
+    // Keep followed-series updates visible on the main Hot feed as a separate rail.
+    if($("#upd")){
+      updRow();
+      if(st.autoCheck!==false&&Object.keys(st.fav||{}).length)checkUpdates(false);
+    }
     app.querySelectorAll("[data-feed-tab]").forEach(b=>b.onclick=()=>{
       const next=b.dataset.feedTab;
       if(next!==homeFeedTab){homeFeedTab=next;home(true)}
