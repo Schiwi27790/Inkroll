@@ -182,6 +182,30 @@ function extractWeebCentralLatest(html) {
   return out;
 }
 
+function extractDynastyLatest(html) {
+  const nd = extractNextData(String(html || ""));
+  const pp = nd && nd.props && nd.props.pageProps;
+  if (!pp || typeof pp !== "object") return { ok: false, items: [], hasMore: false };
+  const rawItems = Array.isArray(pp.items) ? pp.items : [];
+  const out = [], seen = new Set();
+  for (const it of rawItems) {
+    if (!it || typeof it !== "object" || out.length >= 30) continue;
+    let slug = String(it.slug || "").trim();
+    if (!slug && typeof it.url === "string") slug = it.url.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "");
+    if (!/^[a-z0-9][a-z0-9-]{0,119}$/i.test(slug) || seen.has(slug)) continue;
+    seen.add(slug);
+    const title = cleanLatestText(it.name || slug.replace(/-/g, " "), 160) || slug.replace(/-/g, " ");
+    const chapter = cleanChapterLabel(it.lastChapter || it.chapter || "", 24);
+    const at = normalizeIsoDate(it.updatedAt || it.lastUpdated || "");
+    const cover = safeHttpsImage(it.cover, (host) => host.includes("dynasty"));
+    out.push({ slug, title, cover, chapter, at });
+  }
+  const pag = pp.pagination;
+  let hasMore = rawItems.length >= 24;
+  if (pag && typeof pag.has_next === "boolean") hasMore = pag.has_next;
+  return { ok: true, items: out, hasMore };
+}
+
 export async function handleProxy(req) {
   const u = new URL(req.url);
   const origin = req.headers.get("Origin") || "";
@@ -274,6 +298,71 @@ export async function handleProxy(req) {
         }, 200, cors, { "Cache-Control": "public, max-age=120" });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Comizy latest unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/dc/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "dynasty", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://dynasty-scans.com/latest" + (page > 1 ? "?page=" + page : "");
+        const res = await fetch(target, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": "https://dynasty-scans.com/",
+          },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: "Dynasty latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        }
+        const parsed = extractDynastyLatest((await res.text()).slice(0, 2200000));
+        if (!parsed.ok) return jsonResponse({ ok: false, error: "Dynasty latest format changed" }, 502, cors);
+        return jsonResponse({
+          ok: true,
+          source: "dynasty",
+          page,
+          hasMore: parsed.hasMore && page < LATEST_MAX_PAGE,
+          items: parsed.items,
+        }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Dynasty latest unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/mc/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "mangakc", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://mangakc.net/latest" + (page > 1 ? "?page=" + page : "");
+        const res = await fetch(target, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": "https://mangakc.net/",
+          },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: "MangaKC latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        }
+        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://mangakc.net"); } catch { continue; }
+          if (u.hostname !== "mangakc.net" || !u.pathname.startsWith("/manga/")) continue;
+          const title = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (title) out.push({ title: title.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, source: "mangakc", page, hasMore: items.length > 0 && page < LATEST_MAX_PAGE, items: out }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MangaKC latest unreachable" }, 502, cors);
       }
     }
     if (u.pathname === "/latest/weebcentral") {
@@ -424,6 +513,78 @@ export async function handleProxy(req) {
     }
 
 
+    // ---- Dynasty Scans catalog (read-only) ----
+    if (u.pathname === "/dc/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://dynasty-scans.com/search?keyword=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://dynasty-scans.com/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Dynasty Scans search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://dynasty-scans.com"); } catch { continue; }
+          if (u.hostname !== "dynasty-scans.com" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Dynasty Scans unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/dc/series") {
+      const url = String(u.searchParams.get("url") || "");
+      if (!url || new URL(url).hostname !== "dynasty-scans.com") return jsonResponse({ ok: false, error: "invalid series URL" }, 400, cors);
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://dynasty-scans.com/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Dynasty Scans series returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const html = (await res.text()).slice(0, 2200000);
+        return jsonResponse({ ok: true, html }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Dynasty Scans unavailable" }, 502, cors);
+      }
+    }
+    // ---- MangaKC catalog (read-only) ----
+    if (u.pathname === "/mc/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://mangakc.net/search?q=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://mangakc.net"); } catch { continue; }
+          if (u.hostname !== "mangakc.net" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MangaKC unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/mc/series") {
+      const url = String(u.searchParams.get("url") || "");
+      if (!url || new URL(url).hostname !== "mangakc.net") return jsonResponse({ ok: false, error: "invalid series URL" }, 400, cors);
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC series returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const html = (await res.text()).slice(0, 2200000);
+        return jsonResponse({ ok: true, html }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MangaKC unavailable" }, 502, cors);
+      }
+    }
     // ---- Experimental read-only WordPress manga catalogs (Aqua + Madara) ----
     if (u.pathname === "/catalog/search" || u.pathname === "/catalog/series") {
       const source = String(u.searchParams.get("source") || "").toLowerCase();

@@ -905,6 +905,9 @@ a.bd-msg-name:hover{text-decoration:underline}
 .genre-row::-webkit-scrollbar{display:none}
 .genre-row .chip{flex:0 0 auto}
 .genre-row .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.set-blockgenres{display:flex;flex-direction:column;gap:6px;padding:12px 0 4px;border-top:1px solid var(--line);margin-top:4px}
+.set-blockgenres strong{font:700 13px/1.3 var(--body)}
+.set-blockgenres small{color:var(--mute);font:500 11px/1.4 var(--body)}
 .latest-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px}
 .latest-head .sec-title{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em}
 .latest-tabs{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);flex-shrink:0}
@@ -1031,6 +1034,11 @@ a.bd-msg-name:hover{text-decoration:underline}
       <div class="set-row">
         <div><strong>Pornographic</strong><small>Explicit content; requires 18+ confirmation.</small></div>
         <button class="switch" type="button" role="switch" aria-label="Show pornographic content" aria-checked="false" data-set-rating="pornographic"></button>
+      </div>
+      <div class="set-blockgenres">
+        <strong>Blocked genres</strong>
+        <small>Tap a genre to ban it from every feed on this profile.</small>
+        <div class="genre-row" id="setBlockGenres" role="group" aria-label="Blocked genres"></div>
       </div>
       <p class="set-note">Applies to Explore, search, updates, and chapter feeds for this profile.</p>
       <div class="set-actions"><button class="btn ghost" id="setResetFilters" type="button">Reset filters</button></div>
@@ -1305,7 +1313,7 @@ const storeKeyFor=user=>(user&&user.sub)?`library:${safeText(user.sub,128)}`:`li
 const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.sub,128):"guest");
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
-function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
+function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
 function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
@@ -1313,7 +1321,13 @@ const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.r
 const ratingQuery=()=>activeRatings().map(k=>"contentRating[]="+encodeURIComponent(k)).join("&");
 const ratingParam=()=>activeRatings().join(",");
 const allowAdult=()=>!!(st.ratings&&st.ratings.pornographic===true);
-const contentScopeKey=()=>(safeText((gUser&&gUser.sub)||"guest",128)+"|"+activeRatings().join("-"));
+const contentScopeKey=()=>(safeText((gUser&&gUser.sub)||"guest",128)+"|"+activeRatings().join("-")+(blockedGenres().length?"|b-"+blockedGenres().map(g=>safeText(g,40)).join("_"):""));
+function normalizeBlockedGenres(raw){
+  const out=[];
+  if(Array.isArray(raw))for(const g of raw){const name=safeText(g,40);if(name&&GENRES.includes(name)&&!out.includes(name))out.push(name)}
+  return out;
+}
+function blockedGenres(){return Array.isArray(st.blockedGenres)?st.blockedGenres:[];}
 function normalizeRatings(raw){
   const base=defaultRatings();
   if(raw&&typeof raw==="object"){
@@ -1355,6 +1369,7 @@ function normalizeSettings(raw){
   base.origin="";
   base.homeSections=normalizeHomeSections(raw.homeSections);
   base.hiddenSections=normalizeHiddenSections(raw.hiddenSections);
+  base.blockedGenres=normalizeBlockedGenres(raw.blockedGenres);
   base.profilePrivacy=normalizeProfilePrivacy(raw.profilePrivacy);
   return base;
 }
@@ -1901,8 +1916,11 @@ function alRatingArgs(){
   // AniList's isAdult flag covers mature titles; classify them locally so
   // Erotica can be enabled without automatically enabling Hentai.
   if(!allowMature)args+=",isAdult:false";
-  if(!allowSuggestive)args+=",genre_not_in:[\"Ecchi\",\"Hentai\"]";
-  else if(!r.pornographic)args+=",genre_not_in:[\"Hentai\"]";
+  const notIn=new Set();
+  if(!allowSuggestive){notIn.add("Ecchi");notIn.add("Hentai")}
+  else if(!r.pornographic)notIn.add("Hentai");
+  for(const g of blockedGenres())notIn.add(g);
+  if(notIn.size)args+=`,genre_not_in:[${[...notIn].map(g=>`"${g}"`).join(",")}]`;
   return args;
 }
 function alMediaRating(m){
@@ -1920,7 +1938,10 @@ function alMediaRating(m){
 function alMediaAllowed(m){
   const rating=alMediaRating(m);
   const r=(st&&st.ratings)||defaultRatings();
-  return r[rating]===true;
+  if(r[rating]!==true)return false;
+  const bg=blockedGenres();
+  if(bg.length&&Array.isArray(m&&m.genres)&&m.genres.some(g=>bg.includes(g)))return false;
+  return true;
 }
 const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
 const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
@@ -2437,7 +2458,7 @@ const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhw
 /* Effective origin filter: preset Browse pages use their own lang; the retired
    personal origin setting must not filter the multi-source Home New feed. */
 const effOrigin=()=>curBrowse()?filt.lang:"";
-const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format genres}}}`;
+const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
 function mdLatestSlice(off){
@@ -2526,12 +2547,13 @@ async function latestUpdates(existing,state=browse){
     }
     if(cands.length){
       const ids=cands.map(c=>+c.id);
-      const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
+      const d=await alCached("latestm:v2:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
       const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
       for(const c of cands){
         if(mdItems.length>=LATEST_PAGE_SIZE)break;
         const m=by[c.id];
         if(!m||m.format==="NOVEL")continue;
+        if(!alMediaAllowed(m))continue;
         if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
         const _eo=effOrigin();if(_eo&&m.countryOfOrigin!==_eo)continue;
         if(filt.status&&m.status!==filt.status)continue;
@@ -4589,6 +4611,11 @@ function renderSettings(){
     const k=b.dataset.setRating;
     b.setAttribute("aria-checked",String(!!(st.ratings&&st.ratings[k])));
   });
+  const bgWrap=$("#setBlockGenres");
+  if(bgWrap){
+    const bg=blockedGenres();
+    bgWrap.innerHTML=GENRES.map(g=>`<button type="button" class="chip${bg.includes(g)?" on":""}" data-block-genre="${esc(g)}" aria-pressed="${bg.includes(g)}">${esc(g)}</button>`).join("");
+  }
   document.querySelectorAll("[data-set-toggle]").forEach(b=>{
     const k=b.dataset.setToggle;
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
@@ -4682,6 +4709,19 @@ document.querySelectorAll("[data-set-rating]").forEach(b=>b.onclick=()=>{
   }
   applyRatings(next,true);
 });
+document.addEventListener("click",e=>{
+  const b=e.target&&e.target.closest?e.target.closest("[data-block-genre]"):null;
+  if(!b)return;
+  const g=safeText(b.dataset.blockGenre,40);
+  if(!GENRES.includes(g))return;
+  const bg=blockedGenres().slice();
+  const i=bg.indexOf(g);
+  if(i>=0)bg.splice(i,1);else bg.push(g);
+  st.blockedGenres=normalizeBlockedGenres(bg);
+  save();
+  rerenderAfterContentChange();
+  toast(bg.includes(g)?("Blocking "+g):("Unblocked "+g));
+});
 const adultConfirmBtn=$("#adultConfirm");if(adultConfirmBtn)adultConfirmBtn.onclick=()=>closeAdultConfirm(true);
 const adultCancelBtn=$("#adultCancel");if(adultCancelBtn)adultCancelBtn.onclick=()=>closeAdultConfirm(false);
 const adultModal=$("#adultModal");
@@ -4695,7 +4735,7 @@ if(adultModal){
   });
 }
 const setResetFilters=$("#setResetFilters");if(setResetFilters)setResetFilters.onclick=()=>{
-  st.ratings=defaultRatings();st.adultConfirmed=false;st.origin="";st.upd={};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle";
+  st.ratings=defaultRatings();st.adultConfirmed=false;st.blockedGenres=[];st.origin="";st.upd={};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle";
   save();
   rerenderAfterContentChange();
   toast("Filters reset");
