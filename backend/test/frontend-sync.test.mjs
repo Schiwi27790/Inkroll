@@ -555,6 +555,8 @@ test("update check error stays visible with Retry even when saved series cards e
   fixtures.failUpdates = true;
   try {
     const sandbox = makeSandbox();
+    const loggedErrors = [];
+    sandbox.console = { ...console, error: (...args) => loggedErrors.push(args) };
     const ctx = vm.createContext(sandbox);
     vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
     const driver = `(async () => {
@@ -577,6 +579,9 @@ test("update check error stays visible with Retry even when saved series cards e
     assert.ok(result.html.includes("Broken Check Series"), "saved series card still rendered");
     assert.ok(result.html.includes("Update check failed"), "update error is shown alongside saved cards");
     assert.ok(result.html.includes('id="updRetry"'), "Retry control remains available");
+    assert.equal(loggedErrors.length, 1, "expected update failure is logged once for diagnostics");
+    assert.equal(loggedErrors[0][0], "Update check failed");
+    assert.equal(String(loggedErrors[0][1] && loggedErrors[0][1].message), "Update check failed");
   } finally {
     fixtures.failUpdates = false;
   }
@@ -726,6 +731,8 @@ test("New tab error state wires Retry to reload latest releases", async () => {
   fixtures.failLatest = true;
   try {
     const sandbox = makeSandbox();
+    const loggedErrors = [];
+    sandbox.console = { ...console, error: (...args) => loggedErrors.push(args) };
     const ctx = vm.createContext(sandbox);
     vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
     const driver = `(async () => {
@@ -758,6 +765,8 @@ test("New tab error state wires Retry to reload latest releases", async () => {
     assert.ok(result.secondHtml.includes("Latest Release A"), "Retry reloads and renders the latest releases");
     assert.ok(!result.secondHtml.includes("Could not load new updates"), "error state clears after successful Retry");
     assert.ok(result.calls >= 2, "Retry performs a fresh latest-feed request");
+    assert.equal(loggedErrors.length, 1, "expected latest-feed failure is logged once for diagnostics");
+    assert.equal(loggedErrors[0][0], "Latest updates failed");
   } finally {
     resetLatestFixtures();
   }
