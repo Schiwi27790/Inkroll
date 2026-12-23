@@ -168,6 +168,9 @@ function normalizeLibrary(input) {
 // ---- Per-user settings ----
 const CONTENT_RATINGS = ["safe", "suggestive", "erotica", "pornographic"];
 const HOME_SECTION_IDS = ["upd", "hist", "hot", "recs", "explore"];
+const CONTENT_TYPES = ["manga", "manhwa", "manhua", "other"];
+const DEMOGRAPHICS = ["shounen", "shoujo", "seinen", "josei"];
+const BLOCKABLE_GENRES = ["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
 let settingsTableReady = false;
 
 async function ensureSettingsTable(env) {
@@ -214,6 +217,34 @@ function normalizeProfilePrivacy(input) {
     showLibrary: src.showLibrary === true,
     showStats: src.showStats === true,
   };
+}
+function normalizeStringSelection(input, allowed) {
+  if (!Array.isArray(input)) return allowed.slice();
+  const selected = [];
+  for (const value of input) {
+    const item = safeText(value, 30).trim().toLowerCase();
+    if (allowed.includes(item) && !selected.includes(item)) selected.push(item);
+  }
+  return selected.length ? selected : allowed.slice();
+}
+function normalizeBlockedGenres(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const value of input) {
+    const name = safeText(value, 40).trim();
+    if (BLOCKABLE_GENRES.includes(name) && !out.includes(name)) out.push(name);
+  }
+  return out.slice(0, 40);
+}
+function normalizeBlockedTags(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const value of input) {
+    const name = safeText(value, 50).trim().replace(/\\s+/g, " ");
+    if (name && !out.some((item) => item.toLowerCase() === name.toLowerCase())) out.push(name);
+    if (out.length >= 50) break;
+  }
+  return out;
 }
 
 let usersPublicIdReady = false;
@@ -290,6 +321,10 @@ function normalizeSettings(input) {
     fit: src.fit === true,
     saver: src.saver === true,
     autoCheck: src.autoCheck !== false,
+    blockedGenres: normalizeBlockedGenres(src.blockedGenres),
+    contentTypes: normalizeStringSelection(src.contentTypes, CONTENT_TYPES),
+    demographics: normalizeStringSelection(src.demographics, DEMOGRAPHICS),
+    blockedTags: normalizeBlockedTags(src.blockedTags),
     profilePrivacy: normalizeProfilePrivacy(src.profilePrivacy),
   };
 }
