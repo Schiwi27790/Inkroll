@@ -2890,11 +2890,11 @@ async function home(reset=true,checked=false){
         :(browse.items.length?'<div class="grid">'+browse.items.map(alCard).join("")+'</div>':
           (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load hot updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
           '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>Trending series will appear here.</p></div>'));
-      homeBody=`<section class="section latest-page">
+      homeBody=`${active==="hot"?sectionHtml.upd:""}<section class="section latest-page">
         <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"New chapters across all available sources"}</p></div>${tabs}</div>
         ${cards}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
-      </section>${active==="hot"?sectionHtml.upd:""}`;
+      </section>`;
     }else if(browse.q){
       homeBody=exploreHtml;
     }else{
