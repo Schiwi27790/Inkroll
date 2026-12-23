@@ -2274,8 +2274,9 @@ async function getComixFeed(alId,fresh=false){
   const key=contentScopeKey()+"|"+al;
   if(fresh)delete comixFeeds[key];
   if(Object.prototype.hasOwnProperty.call(comixFeeds,key))return comixFeeds[key];
-  const r=await api("/comix/title/"+encodeURIComponent(slug));
-  if(!r||!r.ok||typeof r.html!=="string")return[];
+  let r;
+  try{r=await api("/comix/title/"+encodeURIComponent(slug))}catch(e){return comixFeeds[key]=[]}
+  if(!r||!r.ok||typeof r.html!=="string")return comixFeeds[key]=[];
   const doc=new DOMParser().parseFromString(r.html,"text/html");
   const out=[],seen=new Set();
   for(const a of Array.from(doc.querySelectorAll("a[href]"))){

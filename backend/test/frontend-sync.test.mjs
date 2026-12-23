@@ -77,6 +77,10 @@ function makeFetch() {
       let body = {};
       try { body = JSON.parse(init.body || "{}"); } catch {}
       const q = String(body.query || "");
+      if (q.includes("query($id:Int)")) {
+        const id = Number(body.variables && body.variables.id);
+        return json({ data: { Media: fixtures.anilist.get(id) || null } });
+      }
       if (q.includes("id_in") || q.includes("idMal_in")) {
         const ids = (body.variables && body.variables.ids) || [];
         const byMal = q.includes("idMal_in");
@@ -386,4 +390,40 @@ test("import list -> new chapter appears for imported titles (frontend pipeline)
   assert.ok(result.railIds.includes("1001"), "rail includes imported title 1001");
   assert.ok(result.railIds.includes("1002"), "rail includes imported title 1002");
   assert.ok(!result.railIds.includes("777"), "unmatched title not in rail");
+});
+
+// ---- Series page empty-source fallback -------------------------------------
+
+fixtures.anilist.set(170400, {
+  id: 170400,
+  title: { romaji: "Star-Embracing Swordmaster", english: "The Stellar Swordmaster", native: "별을 품은 검성" },
+  synonyms: ["Star-Fostered Swordmaster"],
+  coverImage: { extraLarge: "https://s4.anilist.co/file/x/large.jpg", large: "", medium: "" },
+  chapters: 20,
+});
+fixtures.feeds.set("abe0bb3b-a05e-4602-aa4f-578e0b962cf9", [
+  { cid: "s2", ch: "2", at: "2026-12-21T00:00:00Z" },
+  { cid: "s1", ch: "1", at: "2026-12-14T00:00:00Z" },
+]);
+
+test("series page shows MangaDex chapters even when stored source is an empty Comix.li feed", async () => {
+  const sandbox = makeSandbox();
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+  const driver = `(async () => {
+    gUser = { provider: "google", sub: "utest2", name: "Tester", email: "t@example.com", picture: "" };
+    syncToken = "tok123";
+    storeKey = storeKeyFor(gUser);
+    st = defaultState();
+    st.md = { "170400": "abe0bb3b-a05e-4602-aa4f-578e0b962cf9" };
+    st.src = { "170400": "comix" };
+    await series(170400);
+    return { html: app.innerHTML, selectedSourceStored: st.src["170400"] };
+  })()`;
+  const result = await vm.runInContext(driver, ctx, { filename: "driver-series.js", timeout: 30000 });
+  assert.ok(result.html.includes("The Stellar Swordmaster"), "series metadata rendered");
+  assert.ok(result.html.includes("chapter-source-tabs"), "chapter source tabs rendered");
+  assert.ok(result.html.includes("Chapter 2"), "MangaDex chapter rendered");
+  assert.ok(!result.html.includes("No readable chapters found"), "empty Comix.li source does not hide chapters");
+  assert.ok(!/data-list-source="comix"/.test(result.html), "empty Comix.li tab hidden");
 });
