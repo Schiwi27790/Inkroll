@@ -276,6 +276,27 @@ export default {
       }
     }
 
+    // ---- Comix.li title-page proxy (read-only chapter catalog) ----
+    const comixTitle = u.pathname.match(/^\\/comix\\/title\\/([a-z0-9-]{3,160})\\/?$/i);
+    if (comixTitle) {
+      const slug = comixTitle[1];
+      try {
+        const res = await fetch("https://comix.li/title/" + encodeURIComponent(slug), {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,*/*",
+            "Referer": "https://comix.li/",
+          },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.li returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const html = (await res.text()).slice(0, 2200000);
+        return jsonResponse({ ok: true, html }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.li unavailable" }, 502, cors);
+      }
+    }
+
     // ---- MangaDex API passthrough ----
     // At-home requests can be transiently rate-limited or fail at the edge.
     // Retry transient responses before returning them to the reader.
