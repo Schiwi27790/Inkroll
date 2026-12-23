@@ -277,7 +277,7 @@ export default {
     }
 
     // ---- Comix.li title-page proxy (read-only chapter catalog) ----
-    const comixTitle = u.pathname.match(/^\\/comix\\/title\\/([a-z0-9-]{3,160})\\/?$/i);
+    const comixTitle = u.pathname.match(/^\/comix\/title\/([a-z0-9-]{3,160})\/?$/i);
     if (comixTitle) {
       const slug = comixTitle[1];
       try {
