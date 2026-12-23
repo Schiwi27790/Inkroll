@@ -3756,8 +3756,6 @@ async function series(id){
     const t=titleOf(m);
     // Start optional provider resolution immediately, but never let a slow
     // provider keep the whole series page blank when MangaDex has chapters.
-    const czP=czMatch(id,m).catch(()=>null);
-    const comixP=getComixFeed(id).catch(()=>[]);
     let md=storedMd(id)||safeId(MD_KNOWN_MATCHES[id]||"")||await settleWithin(mdOf(id,m).catch(()=>null),5000,null);
     let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[];
     let extP=md?getExtFeed(md).catch(()=>[]):Promise.resolve([]);
@@ -3779,18 +3777,22 @@ async function series(id){
         }
       }
     };
+    const czP=czMatch(id,m).catch(()=>null);
+    const comixP=getComixFeed(id).catch(()=>[]);
+    const asuraP=()=>Promise.resolve(null);
     const loadCz=async()=>{czM=await czP;if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
     const loadComix=async()=>{comixFeed=await comixP};
+    const loadAsura=async()=>{asuraM=await asuraP;if(asuraM&&asuraM.id)asuraFeed=await getAsuraFeed(asuraM.id).catch(()=>[])};
     const mdP=loadMd();
-    const optP=Promise.all([loadCz(),loadComix()]);
+    const optP=Promise.all([loadCz(),loadComix(),loadAsura()]);
     await mdP;
     await settleWithin(optP,mdFeed.length?1500:5000);
     ext=await settleWithin(extP,mdFeed.length?1200:2500,[]);
-    const allFeed=mergeChapterFeeds(mdFeed,czFeed,comixFeed);
+    const allFeed=mergeChapterFeeds(mdFeed,czFeed,comixFeed,asuraFeed);
     const preferredSrc=storedSrc(id);
-    const selectedSrc=(preferredSrc==="cz"&&czFeed.length)||(preferredSrc==="md"&&mdFeed.length)||(preferredSrc==="comix"&&comixFeed.length)?preferredSrc:"all";
-    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:selectedSrc==="comix"?comixFeed:allFeed;
-    const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":""):selectedSrc;
+    const selectedSrc=(preferredSrc==="cz"&&czFeed.length)||(preferredSrc==="md"&&mdFeed.length)||(preferredSrc==="comix"&&comixFeed.length)||(preferredSrc==="asura"&&asuraFeed.length)?preferredSrc:"all";
+    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:selectedSrc==="comix"?comixFeed:selectedSrc==="asura"?asuraFeed:allFeed;
+    const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":asuraFeed.length?"asura":""):selectedSrc;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
@@ -3806,7 +3808,7 @@ async function series(id){
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
     const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from the connected sources. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
     const combinedList=[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · ");
-    const srcNote=(czFeed.length||mdFeed.length||comixFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":"Comix.li"}</span><span>${selectedSrc==="all"?"Combined list: "+combinedList:selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li."}</span></p>`:"";
+    const srcNote=(czFeed.length||mdFeed.length||comixFeed.length||asuraFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":selectedSrc==="comix"?"Comix.li":"Asura"}</span><span>${selectedSrc==="all"?"Combined list: "+[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":"",asuraFeed.length?"Asura":""].filter(Boolean).join(" · "):selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":selectedSrc==="comix"?"Showing chapters supplied by Comix.li; open chapters on Comix.li.":"Showing Asura chapters."}</span></p>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on the connected sources yet. Use the official links to read it at the source.":"No readable English chapters were found on the connected sources for this series."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)}${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
     const statCells=[];
@@ -3895,6 +3897,11 @@ async function series(id){
             <p class="srchint">Search Comizy and pick the right entry to use its chapters.${czM&&czM.id?" This replaces the automatic match for this series.":""}</p>
             <div class="srcrow"><input id="czq" type="search" placeholder="Comizy title…" autocomplete="off" aria-label="Search Comizy"><button class="btn primary" id="czgo" type="button">Search</button></div>
             <div id="czres" class="srcres"></div>
+          </div>
+          <div data-srcpane="asura"${src==="asura"?"":" hidden"}>
+            <p class="srchint">Search Asura and pick the right entry to use its chapters.${asuraM&&asuraM.id?" This replaces the automatic match for this series.":""}</p>
+            <div class="srcrow"><input id="asuraq" type="search" placeholder="Asura title…" autocomplete="off" aria-label="Search Asura"><button class="btn primary" id="agasuga" type="button">Search</button></div>
+            <div id="asureres" class="srcres"></div>
           </div>
         </div>
       </div>
@@ -4015,6 +4022,27 @@ async function series(id){
       srcQ.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doSrc()}};
       if(czgo)czgo.onclick=doCz;
       if(czq)czq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doCz()}};
+      const asuraq=$("#asuraq"),asureres=$("#asureres");
+      const doAsura=async()=>{
+        if(!asureres)return;
+        const q=safeText(asuraq.value.trim(),120);if(!q)return;
+        asureres.innerHTML='<div class="smsg"><span class="spinner"></span>Searching Asura…</div>';
+        try{
+          const r=await api(`/asura/search?q=${encodeURIComponent(q)}`);
+          const list=r.ok?r.items||[]:[];
+          if(!list.length){asureres.innerHTML='<div class="smsg">No Asura results.</div>';return}
+          asureres.innerHTML=list.map(x=>{
+            const tl=safeText(x.title||"",120),ch=x.chapter||"",at=x.at||"";
+            return `<button class="srcitem" type="button" data-asuraid="${esc(safeId(x.id))}"><span class="srcname">${esc(tl)}</span>${ch?`<span class="srcmeta">Ch. ${esc(ch)}`: ""}${at?`<span class="srcmeta">Updated ${agoIso(at)}`: ""}</button>`;
+          }).join("");
+          asureres.querySelectorAll("[data-asuraid]").forEach(b=>{
+            const nid=safeId(b.dataset.asuraid);if(!nid)return;
+            st.asura=st.asura||{};st.asura[id]=nid;st.src=st.src||{};st.src[id]="asura";save();series(id);
+          });
+        }catch(e){asureres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
+      };
+      if(asuraq)asuraq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doAsura()}};
+      if($("#agasuga"))$("#agasuga").onclick=doAsura;
       // When both automatic providers are empty, expose the manual source matcher immediately.
       if(!mdFeed.length&&!czFeed.length)doSrc();
     }
