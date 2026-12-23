@@ -2259,6 +2259,40 @@ async function getCzFeed(id,fresh){
   out.sort(chOrder);
   return czFeeds[fk]=out;
 }
+const COMIX_KNOWN_TITLES={"170400":"0j5d-star-embracing-swordmaster"};
+const comixFeeds={};
+async function getComixFeed(alId,fresh=false){
+  const al=safeAl(alId),slug=COMIX_KNOWN_TITLES[al];
+  if(!al||!slug||typeof DOMParser==="undefined")return[];
+  const key=contentScopeKey()+"|"+al;
+  if(fresh)delete comixFeeds[key];
+  if(comixFeeds[key])return comixFeeds[key];
+  const r=await api("/comix/title/"+encodeURIComponent(slug));
+  if(!r||!r.ok||typeof r.html!=="string")return[];
+  const doc=new DOMParser().parseFromString(r.html,"text/html");
+  const out=[],seen=new Set();
+  for(const a of Array.from(doc.querySelectorAll("a[href]"))){
+    let u;
+    try{u=new URL(a.getAttribute("href"),"https://comix.li")}catch(e){continue}
+    if(u.hostname!=="comix.li"||!u.pathname.startsWith("/title/"+slug+"/"))continue;
+    const match=u.pathname.match(/\/([A-Za-z0-9]+)-chapter-([0-9]+(?:\.[0-9]+)?)(?:\/|$)/i);
+    if(!match)continue;
+    const cid=safeId(match[1]),ch=match[2];
+    if(!cid||seen.has(cid))continue;
+    seen.add(cid);
+    const row=a.closest("tr,li,[class*='chapter'],[class*='Chapter']")||a.parentElement;
+    const txt=safeText((row&&row.textContent)||a.textContent||"",220);
+    const date=(txt.match(/(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+(?:hours?|days?|weeks?|months?)\\s+ago)/i)||[])[0]||"";
+    out.push({id:cid,ch,t:"",pages:0,at:date,grp:"Comix.li",src:"comix",url:u.href,versions:[{id:cid,pages:0,grp:"Comix.li",at:date}]});
+  }
+  out.sort(chOrder);
+  return comixFeeds[key]=out;
+}
+function openSeriesChapter(ch){
+  const url=safeExternal(ch&&ch.url);
+  if(url){window.open(url,"_blank","noopener,noreferrer");return true}
+  return false;
+}
 function czProxyImg(u){
   try{
     const x=new URL(String(u||""));
