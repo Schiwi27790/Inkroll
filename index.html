@@ -1356,6 +1356,9 @@ function normalizeBlockedGenres(raw){
   return out;
 }
 function blockedGenres(){return Array.isArray(st.blockedGenres)?st.blockedGenres:[];}
+// Several blockable names are AniList *tags* under a different spelling.
+const GENRE_ALIASES={"Boys Love":["Boys' Love"],"Girls Love":["Yuri"],"Harem":["Female Harem","Male Harem","Mixed Gender Harem"],"Magical Girls":["Mahou Shoujo"],"Medical":["Medicine"],"Philosophical":["Philosophy"],"Superhero":["Super Hero"]};
+function blockedNames(){return blockedGenres().flatMap(g=>[g,...(GENRE_ALIASES[g]||[])]);}
 function normalizePreferenceSelection(raw,allowed){
   if(!Array.isArray(raw))return allowed.slice();
   const out=[];
@@ -1973,7 +1976,8 @@ function alRatingArgs(){
   const notIn=new Set();
   if(!allowSuggestive){notIn.add("Ecchi");notIn.add("Hentai")}
   else if(!r.pornographic)notIn.add("Hentai");
-  for(const g of blockedGenres())notIn.add(g);
+  for(const g of blockedNames())notIn.add(g);
+  if(blockedGenres().length)args+=`,tag_not_in:${JSON.stringify(blockedNames())}`;
   if(notIn.size)args+=`,genre_not_in:[${[...notIn].map(g=>`"${g}"`).join(",")}]`;
   return args;
 }
@@ -1993,7 +1997,7 @@ function alMediaAllowed(m){
   const rating=alMediaRating(m);
   const r=(st&&st.ratings)||defaultRatings();
   if(r[rating]!==true)return false;
-  const bg=blockedGenres();
+  const bg=blockedNames();
   const tags=Array.isArray(m&&m.tags)?m.tags:[];
   const genreNames=[...(Array.isArray(m&&m.genres)?m.genres:[]),...tags.map(t=>t&&t.name).filter(Boolean)];
   if(bg.length&&genreNames.some(g=>bg.some(b=>b.toLowerCase()===String(g).toLowerCase())))return false;
@@ -2643,7 +2647,7 @@ async function latestUpdates(existing,state=browse){
   let czMore=false,wcMore=false;
   if(czRes&&czRes.ok){
     czMore=!!czRes.hasMore;state.latestCzPage=czPage+1;
-    for(const it of czRes.items){
+    for(const it of (blockedGenres().length?[]:czRes.items)){
       if(!it||typeof it!=="object")continue;
       const slug=safeText(String(it.slug||""),120);
       if(!CZ_SLUGOK(slug))continue;
@@ -2665,7 +2669,7 @@ async function latestUpdates(existing,state=browse){
   }
   if(wcRes&&wcRes.ok){
     wcMore=!!wcRes.hasMore;state.latestWcPage=wcPage+1;
-    for(const it of wcRes.items){
+    for(const it of (blockedGenres().length?[]:wcRes.items)){
       if(!it||typeof it!=="object")continue;
       const sid=safeId(String(it.seriesId||""));
       if(!sid)continue;
