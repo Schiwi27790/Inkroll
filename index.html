@@ -2674,6 +2674,12 @@ function keepExistingUnread(a){
   if(!e||typeof e!=="object"||!safeId(e.cid)||!f)return false;
   return pickUnreadCh([e],f,st.hist&&st.hist[a],st.lastSeen&&st.lastSeen[a],st.dismissed&&st.dismissed[a],1).length>0;
 }
+function rememberChapterForRail(id,ch,cid,at,src){
+  if(!id||!st.fav||!st.fav[id])return;
+  if(!safeId(cid)||ch==null||String(ch).trim()==="")return;
+  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara"].includes(src)?src:"md"});
+  flushLatest();
+}
 function applyServerUpdates(updates,meta){
   st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
   const seen=new Set(),keep=new Set((meta&&Array.isArray(meta.failedIds)?meta.failedIds:[]).map(String));
@@ -2697,14 +2703,24 @@ function applyServerUpdates(updates,meta){
         // Chapter checks must not change the library's saved date or reading progress.
         // Keep release notifications in st.upd; leave the saved entry untouched.
       }else{
-        if(!keepExistingUnread(a))delete st.upd[a];
+        const prev=st.upd&&st.upd[a];
+        if(keepExistingUnread(a)){/* keep newer unread chapter from feed */}
+        else{
+          if(prev&&typeof prev==="object"&&safeId(prev.cid))keepLatest(a,prev);
+          delete st.upd[a];
+        }
         updDiag.push({t:f.t,s:"No unread chapter"});
       }
     }else if(keep.has(String(a))){
       const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
       updDiag.push({t:f.t,s:hasMapping?"Check failed — kept previous":"Not matched to a chapter source yet"});
     }else{
-      if(!keepExistingUnread(a))delete st.upd[a];
+      const prev=st.upd&&st.upd[a];
+      if(keepExistingUnread(a)){/* keep newer unread chapter from feed */}
+      else{
+        if(prev&&typeof prev==="object"&&safeId(prev.cid))keepLatest(a,prev);
+        delete st.upd[a];
+      }
       const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
       updDiag.push({t:f.t,s:!hasMapping?"Not matched to a chapter source yet":(meta&&meta.cached)?"Not cached yet":"No updates returned"});
     }
@@ -3828,7 +3844,9 @@ async function communityReader(id,cid){
       const doneCh=Array.isArray(h.doneCh)?h.doneCh.filter(x=>typeof x==="string"):[];
       const key=curNum&&curNum!=="?"?chKey(curNum):"";
       Object.assign(h,{t:safeText(sub.title,120),cover:communityCoverUrl(sub),ch:curNum||safeText(h.ch||"?",20),cid:String(curNum),at:Date.now(),p:restoreP,kind:"community",communityId:subId,done:[...new Set([...done,String(curNum)])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
-      st.hist[id]=h; st.lastSeen=st.lastSeen||{};st.lastSeen[id]={cid:String(curNum),ch:curNum,at:Date.now()}; save();
+      st.hist[id]=h; st.lastSeen=st.lastSeen||{};st.lastSeen[id]={cid:String(curNum),ch:curNum,at:Date.now()};
+      rememberChapterForRail(id,curNum,String(curNum),"","md");
+      save();
     }
     showP();requestAnimationFrame(applyRestore);
     const realIdx=rdr.idx; const hasPrev=realIdx>0; const hasNext=realIdx>=0 && realIdx < chapters.length-1;
@@ -3944,6 +3962,7 @@ async function reader(mid,cid,sourceHint=""){
       Object.assign(h,{t:safeText(titleOf(m),120),cover:safeImg(mcv,""),ch:label||safeText(h.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
       st.hist[mid]=h;
       st.lastSeen=st.lastSeen||{};st.lastSeen[mid]={cid,ch:label||safeText(h.ch||"?",20),at:Date.now()};
+      rememberChapterForRail(mid,label||safeText(h.ch||"?",20),cid,(c&&c.at)||(known&&(known.readableAt||known.publishAt))||"",src);
       save();
     }
     showP();requestAnimationFrame(applyRestore);
@@ -4003,6 +4022,7 @@ async function czReader(slug,cid){
       Object.assign(hh,{t:title,cover,ch:label||safeText(hh.ch||"?",20),cid,at:Date.now(),p:restoreP,done:[...new Set([...done,cid])].slice(-500),doneCh:key?[...new Set([...doneCh,key])].slice(-500):doneCh});
       st.hist[sl]=hh;
       st.lastSeen=st.lastSeen||{};st.lastSeen[sl]={cid,ch:label||safeText(hh.ch||"?",20),at:Date.now()};
+      rememberChapterForRail(sl,label||safeText(hh.ch||"?",20),cid,(c&&c.at)||"","cz");
       save();
     }
     showP();requestAnimationFrame(applyRestore);

@@ -692,10 +692,17 @@ test("New tab latest releases also update followed-series rail and MangaDex mapp
       const afterOldList = JSON.parse(JSON.stringify(st.upd || {}));
       applyServerUpdates({}, {});
       const afterEmpty = JSON.parse(JSON.stringify(st.upd || {}));
+      // Reading chapter 9 clears the unread flag, but its chapter card stays
+      // visible in the followed rail as the latest known chapter.
+      st.hist["7002"] = { ch: "9", cid: "ch-7002-9", done: ["ch-7002-9"], doneCh: ["9"], at: Date.now() };
+      st.lastSeen["7002"] = { ch: "9", cid: "ch-7002-9", at: Date.now() };
+      applyServerUpdates({ "7002": [{ cid: "ch-7002-9", ch: "9", at: "2026-12-23T06:00:00Z", src: "md" }] }, {});
+      const afterRead = JSON.parse(JSON.stringify(st.upd || {}));
       return {
         upd: before,
         afterOldList,
         afterEmpty,
+        afterRead,
         md: JSON.parse(JSON.stringify(st.md || {})),
         cards: savedCards().join(""),
       };
@@ -704,8 +711,9 @@ test("New tab latest releases also update followed-series rail and MangaDex mapp
     assert.equal(result.upd && result.upd["7002"] && String(result.upd["7002"].ch), "9", "followed series gets the new chapter from the New feed");
     assert.equal(result.afterOldList && result.afterOldList["7002"] && String(result.afterOldList["7002"].ch), "9", "lagging old chapter list does not erase the newer chapter");
     assert.equal(result.afterEmpty && result.afterEmpty["7002"] && String(result.afterEmpty["7002"].ch), "9", "empty update response does not erase the newer unread chapter");
+    assert.ok(!result.afterRead["7002"], "reading the chapter clears the unread flag");
     assert.equal(result.md && result.md["7002"], "md-7002", "MangaDex mapping from the latest feed is persisted");
-    assert.ok(result.cards.includes("Latest Release B") && result.cards.includes("Ch. 9"), "followed rail renders the new chapter card");
+    assert.ok(result.cards.includes("Latest Release B") && result.cards.includes("Ch. 9") && !result.cards.includes("No chapter found yet"), "followed rail keeps the chapter card visible after it is read");
   } finally {
     resetLatestFixtures();
   }
