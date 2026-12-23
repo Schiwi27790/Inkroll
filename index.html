@@ -1353,6 +1353,8 @@ function blockedGenres(){return Array.isArray(st.blockedGenres)?st.blockedGenres
 // Several blockable names are AniList *tags* under a different spelling.
 const GENRE_ALIASES={"Boys Love":["Boys' Love"],"Girls Love":["Yuri"],"Harem":["Female Harem","Male Harem","Mixed Gender Harem"],"Magical Girls":["Mahou Shoujo"],"Medical":["Medicine"],"Philosophical":["Philosophy"],"Superhero":["Super Hero"]};
 function blockedNames(){return blockedGenres().flatMap(g=>[g,...(GENRE_ALIASES[g]||[])]);}
+// True when a preference needs genre/type data that non-AniList rows do not have.
+function prefsNeedMetadata(){return !!(blockedGenres().length||blockedTags().length||contentTypes().length<CONTENT_TYPES.length||selectedDemographics().length<DEMOGRAPHICS.length);}
 function normalizePreferenceSelection(raw,allowed){
   if(!Array.isArray(raw))return allowed.slice();
   const out=[];
@@ -2640,7 +2642,7 @@ async function latestUpdates(existing,state=browse){
   let czMore=false,wcMore=false;
   if(czRes&&czRes.ok){
     czMore=!!czRes.hasMore;state.latestCzPage=czPage+1;
-    for(const it of (blockedGenres().length?[]:czRes.items)){
+    for(const it of (prefsNeedMetadata()?[]:czRes.items)){
       if(!it||typeof it!=="object")continue;
       const slug=safeText(String(it.slug||""),120);
       if(!CZ_SLUGOK(slug))continue;
@@ -2662,7 +2664,7 @@ async function latestUpdates(existing,state=browse){
   }
   if(wcRes&&wcRes.ok){
     wcMore=!!wcRes.hasMore;state.latestWcPage=wcPage+1;
-    for(const it of (blockedGenres().length?[]:wcRes.items)){
+    for(const it of (prefsNeedMetadata()?[]:wcRes.items)){
       if(!it||typeof it!=="object")continue;
       const sid=safeId(String(it.seriesId||""));
       if(!sid)continue;
@@ -3312,7 +3314,7 @@ async function home(reset=true){
       if(browse.q)v.q=browse.q;if(filt.genre)v.g=filt.genre;const _eo=effOrigin();if(_eo)v.c=_eo;if(filt.status)v.stt=filt.status;
       const d=await alCached("list:"+JSON.stringify([v.s,v.q||"",v.g||"",v.c||"",v.stt||"",v.p]),5*60*1000,listQ(v.q,v.g,v.c,v.stt),v);
       const page=(d&&d.Page)||{};
-      media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
+      media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
       hasMore=!!(page.pageInfo&&page.pageInfo.hasNextPage);
     }
     if(view!=="home"||browse!==mine)return;
@@ -3399,7 +3401,7 @@ async function home(reset=true){
 }
 async function czSearchSection(q){
   const query=safeText(String(q||"").trim(),120);
-  if(!query)return;
+  if(!query||prefsNeedMetadata())return;
   const sec=document.createElement("section");
   sec.className="section";sec.id="czsec";sec.hidden=true;
   sec.innerHTML=`<div class="sechead"><div><h2 class="sec-title">More on Comizy</h2><p class="sec-sub">Series read from Comizy that aren't on AniList</p></div></div><div class="grid" id="czgrid"></div>`;
