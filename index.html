@@ -1282,7 +1282,7 @@ a.bd-msg-name:hover{text-decoration:underline}
       </div>
     </div>
     <div class="footbottom">
-      <span>© 2026 ItzMangaLoL v2026-12-22-w</span>
+      <span>© 2026 ItzMangaLoL v2026-12-24-a</span>
       <span>Series data by AniList · Chapters by MangaDex &amp; Comizy</span>
     </div>
   </div>
@@ -2453,6 +2453,21 @@ async function getAsuraFeed(slug){
   out.sort(chOrder);
   if(out.length)asuraFeeds[slug]=out;
   return out;
+}
+const asuraMatches={};
+// Auto-match by exact title only, so a different series is never picked.
+async function asuraMatch(id,m){
+  if(id in asuraMatches)return asuraMatches[id];
+  const norm=v=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+  const ti=(m&&m.title)||{};
+  const names=[ti.english,ti.romaji,ti.userPreferred,titleOf(m),...((m&&m.synonyms)||[])].filter(v=>norm(v));
+  const wanted=new Set(names.map(norm));
+  for(const q of [...new Set(names)].slice(0,3)){
+    const r=await api(`/asura/search?q=${encodeURIComponent(safeText(q,120))}`);
+    const hit=((r&&r.ok&&r.items)||[]).find(x=>wanted.has(norm(x.title)));
+    if(hit&&safeId(hit.slug))return asuraMatches[id]={id:safeId(hit.slug)};
+  }
+  return null;
 }
 function openSeriesChapter(ch){
   const url=safeExternal(ch&&ch.url);
@@ -3805,7 +3820,7 @@ async function series(id){
     const czP=czMatch(id,m).catch(()=>null);
     const comixP=getComixFeed(id).catch(()=>[]);
     const asuraSlug=safeId((st.asura||{})[id]||"");
-    const asuraP=Promise.resolve(asuraSlug?{id:asuraSlug}:null);
+    const asuraP=asuraSlug?Promise.resolve({id:asuraSlug}):asuraMatch(id,m).catch(()=>null);
     const loadCz=async()=>{czM=await czP;if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
     const loadComix=async()=>{comixFeed=await comixP};
     const loadAsura=async()=>{asuraM=await asuraP;if(asuraM&&asuraM.id)asuraFeed=await getAsuraFeed(asuraM.id).catch(()=>[])};
@@ -3885,7 +3900,7 @@ async function series(id){
         ${czFeed.length?`<button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy (${czFeed.length})</button>`:""}
         ${mdFeed.length?`<button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex (${mdFeed.length})</button>`:""}
         ${comixFeed.length?`<button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li (${comixFeed.length})</button>`:""}
-        ${asuraFeed.length?`<button class="chip${selectedSrc==="asura"?" on":""}" type="button" data-list-source="asura">Asura (${asuraFeed.length})</button>`:""}
+        ${asuraFeed.length?`<button class="chip${selectedSrc==="asura"?" on":""}" type="button" data-list-source="asura">Asura (${asuraFeed.length})</button>`:`<button class="chip" type="button" id="asuratab">Asura</button>`}
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
@@ -4072,6 +4087,11 @@ async function series(id){
       if(asuraq)asuraq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doAsura()}};
       if($("#agasuga"))$("#agasuga").onclick=doAsura;
       if(asuraq)asuraq.value=safeText(t,120);
+      if($("#asuratab"))$("#asuratab").onclick=()=>{
+        // Chapters may have arrived after the page rendered.
+        if(asuraFeed.length){st.src=st.src||{};st.src[id]="asura";save();series(id);return}
+        $("#srcasura")?.click();
+      };
       if($("#srcasura"))$("#srcasura").onclick=()=>{
         if(asuraFeed.length){app.querySelector('[data-list-source="asura"]')?.click();return}
         srcBox.hidden=false;srcBtn.setAttribute("aria-expanded","true");setSrcPane("asura");doAsura();
