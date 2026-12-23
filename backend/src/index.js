@@ -240,7 +240,7 @@ function normalizeBlockedTags(input) {
   if (!Array.isArray(input)) return [];
   const out = [];
   for (const value of input) {
-    const name = safeText(value, 50).trim().replace(/\\s+/g, " ");
+    const name = safeText(value, 50).trim().replace(/\s+/g, " ");
     if (name && !out.some((item) => item.toLowerCase() === name.toLowerCase())) out.push(name);
     if (out.length >= 50) break;
   }

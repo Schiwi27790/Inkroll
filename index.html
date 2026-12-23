@@ -1352,7 +1352,7 @@ const allowAdult=()=>!!(st.ratings&&st.ratings.pornographic===true);
 const contentScopeKey=()=>(safeText((gUser&&gUser.sub)||"guest",128)+"|"+activeRatings().join("-")+(blockedGenres().length?"|b-"+blockedGenres().map(g=>safeText(g,40)).join("_"):"")+"|t-"+contentTypes().join(",")+"|d-"+selectedDemographics().join(",")+"|x-"+blockedTags().join(","));
 function normalizeBlockedGenres(raw){
   const out=[];
-  if(Array.isArray(raw))for(const g of raw){const name=safeText(g,40);if(name&&BLOCKABLE_GENRES.includes(name)&&!out.includes(name))out.push(name)}
+  if(Array.isArray(raw))for(const g of raw){const name=safeText(g,40).trim();if(name&&BLOCKABLE_GENRES.includes(name)&&!out.includes(name))out.push(name)}
   return out;
 }
 function blockedGenres(){return Array.isArray(st.blockedGenres)?st.blockedGenres:[];}
@@ -1366,7 +1366,7 @@ function contentTypes(){return normalizePreferenceSelection(st.contentTypes,CONT
 function selectedDemographics(){return normalizePreferenceSelection(st.demographics,DEMOGRAPHICS);}
 function normalizeBlockedTags(raw){
   const out=[];
-  if(Array.isArray(raw))for(const value of raw){const tag=safeText(value,50).trim().replace(/\\s+/g," ");if(tag&&!out.some(x=>x.toLowerCase()===tag.toLowerCase()))out.push(tag);if(out.length>=50)break}
+  if(Array.isArray(raw))for(const value of raw){const tag=safeText(value,50).trim().replace(/\s+/g," ");if(tag&&!out.some(x=>x.toLowerCase()===tag.toLowerCase()))out.push(tag);if(out.length>=50)break}
   return out;
 }
 function blockedTags(){return normalizeBlockedTags(st.blockedTags);}
@@ -1422,7 +1422,7 @@ function applySettingsToState(raw){
   const s=normalizeSettings(raw);
   st.ratings=s.ratings;st.adultConfirmed=s.adultConfirmed;st.theme=s.theme;st.mode=s.mode;st.fit=s.fit;
   st.saver=s.saver;st.autoCheck=s.autoCheck;st.origin=s.origin;st.homeSections=s.homeSections;st.hiddenSections=s.hiddenSections;
-  st.contentTypes=s.contentTypes;st.demographics=s.demographics;st.blockedTags=s.blockedTags;
+  st.contentTypes=s.contentTypes;st.demographics=s.demographics;st.blockedTags=s.blockedTags;st.blockedGenres=s.blockedGenres;
   st.profilePrivacy=normalizeProfilePrivacy(s.profilePrivacy);
 }
 function settingsSnapshot(){
@@ -1447,6 +1447,10 @@ function normalizeState(raw){
     if(typeof raw.chk==="string")base.chk=raw.chk.slice(0,40);
     if(Number.isFinite(raw.chkAt))base.chkAt=raw.chkAt;
     if(typeof raw.nickname==="string")base.nickname=raw.nickname.slice(0,40);
+    if(Array.isArray(raw.blockedGenres))base.blockedGenres=normalizeBlockedGenres(raw.blockedGenres);
+    if(Array.isArray(raw.contentTypes))base.contentTypes=normalizePreferenceSelection(raw.contentTypes,CONTENT_TYPES);
+    if(Array.isArray(raw.demographics))base.demographics=normalizePreferenceSelection(raw.demographics,DEMOGRAPHICS);
+    if(Array.isArray(raw.blockedTags))base.blockedTags=normalizeBlockedTags(raw.blockedTags);
   }
   return base;
 }
@@ -4677,7 +4681,7 @@ function renderSettings(){
   if(tagCount)tagCount.textContent=blocked.length+" / 50";
   if(tagWrap)tagWrap.innerHTML=blocked.map(tag=>`<span class="pref-tag"><span>${esc(tag)}</span><button type="button" data-unblock-tag="${esc(tag)}" aria-label="Unblock ${esc(tag)}">×</button></span>`).join("");
   const tagInput=$("#blockedTagInput"),tagAdd=$("#blockedTagAdd");
-  if(tagInput&&tagAdd){const addTag=()=>{const value=safeText(tagInput.value.trim(),50).replace(/\\s+/g," ");if(!value)return;if(blockedTags().length>=50){toast("You can block up to 50 tags");return}if(blockedTags().some(x=>x.toLowerCase()===value.toLowerCase())){toast("That tag is already blocked");return}st.blockedTags=normalizeBlockedTags([...blockedTags(),value]);tagInput.value="";save();rerenderAfterContentChange();renderSettings();};tagAdd.onclick=addTag;tagInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addTag()}};}
+  if(tagInput&&tagAdd){const addTag=()=>{const value=safeText(tagInput.value.trim(),50).replace(/\s+/g," ");if(!value)return;if(blockedTags().length>=50){toast("You can block up to 50 tags");return}if(blockedTags().some(x=>x.toLowerCase()===value.toLowerCase())){toast("That tag is already blocked");return}st.blockedTags=normalizeBlockedTags([...blockedTags(),value]);tagInput.value="";save();rerenderAfterContentChange();renderSettings();};tagAdd.onclick=addTag;tagInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addTag()}};}
   document.querySelectorAll("[data-set-toggle]").forEach(b=>{
     const k=b.dataset.setToggle;
     b.setAttribute("aria-checked",String(k==="saver"?!!st.saver:st.autoCheck!==false));
@@ -4816,6 +4820,7 @@ const setResetFilters=$("#setResetFilters");if(setResetFilters)setResetFilters.o
   st.ratings=defaultRatings();st.adultConfirmed=false;st.blockedGenres=[];st.contentTypes=CONTENT_TYPES.slice();st.demographics=DEMOGRAPHICS.slice();st.blockedTags=[];st.origin="";st.upd={};st.chkAt=0;updMemAt=0;updMemSig="";updStatus="idle";
   save();
   rerenderAfterContentChange();
+  renderSettings();
   toast("Filters reset");
 };
 const setResetHome=$("#setResetHome");if(setResetHome)setResetHome.onclick=()=>{
