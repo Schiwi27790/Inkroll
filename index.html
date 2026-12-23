@@ -2877,7 +2877,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 }
 
 // ---- Home ----
-async function home(reset=true,checked=false){
+async function home(reset=true){
   if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
   try{
     // Don't call APIs for queries shorter than 2 chars
@@ -2886,10 +2886,12 @@ async function home(reset=true,checked=false){
     const hotP = (reset && isMainHome && homeFeedTab==="hot") ? loadHot() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
-      if(!checked&&st.autoCheck!==false&&Object.keys(st.fav||{}).length){
-        const at=location.hash,run=checkUpdates(false);
-        if(chkBusy)run.then(()=>{if(location.hash===at&&homeFeedTab==="new"&&!$("#q").value.trim())home(true,true)}).catch(e=>console.error("Followed-source updates failed",e));
-      }
+      const mine=browse;
+      try{
+        const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
+        media=r.items;hasMore=r.more;
+      }catch(e){latestErr=e;console.error("Latest updates failed",e)}
+      if(browse!==mine||homeFeedTab!=="new")return;
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
@@ -2944,17 +2946,11 @@ async function home(reset=true,checked=false){
         <button class="latest-tab${active==="hot"?" active":""}" type="button" data-feed-tab="hot" aria-pressed="${active==="hot"}">Hot</button>
         <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
       </div>`;
-      const followedCards=active==="new"?savedCards().join(""):"";
-      const cards=active==="new"
-        ?(followedCards?'<div class="grid">'+followedCards+'</div>':
-          chkBusy?'<div class="empty"><div class="orb">'+IC.refresh+'</div><h3>Checking for new chapters…</h3><p>This can take a minute for a large library.</p></div>':
-          (latestErr||updStatus==="error"?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load new updates</h3><p>'+esc(updError||"Check your connection and retry.")+'</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
-          '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>'+(Object.keys(st.fav||{}).length?"No new chapters found":"Follow series to see new chapters")+'</h3><p>'+(Object.keys(st.fav||{}).length?"Checked Comizy, MangaDex, WeebCentral, Aqua Manga and Madara Scans.":"Your followed series will be checked across all available sources.")+'</p></div>'))
-        :(browse.items.length?'<div class="grid">'+browse.items.map(alCard).join("")+'</div>':
-          (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load hot updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
-          '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>Trending series will appear here.</p></div>'));
+      const cards=browse.items.length?'<div class="grid">'+browse.items.map(alCard).join("")+'</div>':
+        (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load '+(active==="new"?"new":"hot")+' updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
+        '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>'+(active==="new"?"No new chapters match your filters.":"Trending series will appear here.")+'</p></div>');
       homeBody=`${sectionHtml.upd}<section class="section latest-page">
-        <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"New chapters across all available sources"}</p></div>${tabs}</div>
+        <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"Latest chapter releases from MangaDex"}</p></div>${tabs}</div>
         ${cards}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
