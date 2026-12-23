@@ -18,9 +18,32 @@ const WC_WEB_BASE = "https://weebcentral.com";
 const CZ_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 const CZ_ID_RE = /^[A-Za-z0-9]{1,24}$/;
 const CZ_CHAPTER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
-const ASURA_API_BASE = "https://asurascans.com";
+const ASURA_API_BASE = "https://api.asurascans.com";
 const ASURA_SEARCH_RE = /^.{2,}$/;
 const ASURA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
+
+const MAX_JSON_BYTES = 4 * 1024 * 1024;
+
+function exactHostAllowlist(host) {
+  return url => url.protocol === "https:" && url.hostname === host;
+}
+
+async function fetchUpstream(target, init, { allowUrl }) {
+  if (!allowUrl(new URL(target))) throw new Error("blocked host");
+  const res = await fetch(target, { ...init, redirect: "manual" });
+  if (!res.ok) console.log("upstream " + res.status + " " + target);
+  return res;
+}
+
+function contentTypeBase(res) {
+  return String(res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+}
+
+async function readBytesLimited(res, max) {
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > max) throw new Error("response too large");
+  return new TextDecoder().decode(buf);
+}
 
 function corsHeaders(origin) {
   const h = new Headers({ Vary: "Origin" });
@@ -516,10 +539,10 @@ export async function handleProxy(req) {
       const q = String(u.searchParams.get("q") || "").trim();
       if (!q || !ASURA_SEARCH_RE.test(q)) return jsonResponse({ ok: true, items: [] }, 200, cors);
       try {
-        const target = ASURA_API_BASE + "/api/search?q=" + encodeURIComponent(q);
+        const target = ASURA_API_BASE + "/api/series?offset=0&limit=12&search=" + encodeURIComponent(q);
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
@@ -541,8 +564,8 @@ export async function handleProxy(req) {
         if (offset < 0) return jsonResponse({ ok: true, items: [], meta: { total: 0, per_page: 0, has_more: false } }, 200, cors);
         const target = ASURA_API_BASE + "/api/series?limit=" + Math.min(200, Math.max(1, limit)) + "&offset=" + Math.max(0, offset);
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
@@ -557,14 +580,14 @@ export async function handleProxy(req) {
         return jsonResponse({ ok: false, error: "Asura series unreachable" }, 502, cors);
       }
     }
-    if (u.pathname.startsWith("/asura/series/")) {
+    if (/^\/asura\/series\/[^/]+$/.test(u.pathname)) {
       const slug = u.pathname.substring("/asura/series/".length);
       if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
       try {
         const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug);
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
@@ -577,20 +600,17 @@ export async function handleProxy(req) {
         return jsonResponse({ ok: false, error: "Asura series detail unreachable" }, 502, cors);
       }
     }
-    if (u.pathname.startsWith("/asura/series/") && u.pathname.includes("/chapters")) {
+    if (/^\/asura\/series\/[^/]+\/chapters$/.test(u.pathname)) {
       const afterSlug = u.pathname.substring("/asura/series/".length);
       const slashIdx = afterSlug.indexOf("/");
       if (slashIdx < 0) return jsonResponse({ ok: false, error: "invalid chapter lookup" }, 400, cors);
       const slug = afterSlug.slice(0, slashIdx);
       if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
-      const chapterPart = afterSlug.slice(slashIdx + 1);
-      const chapterNum = chapterPart.match(/^(\d+(\.\d+)?|\d+)$/);
-      if (!chapterNum) return jsonResponse({ ok: false, error: "invalid chapter number" }, 400, cors);
       try {
         const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters";
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
@@ -598,7 +618,7 @@ export async function handleProxy(req) {
         }
         const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
         const chapters = JSON.parse(String(bytes));
-        const data = (chapters && chapters.data && Array.isArray(chapters.data)) ? chapters.data.slice(0, 200) : [];
+        const data = (chapters && chapters.data && Array.isArray(chapters.data)) ? chapters.data.slice(0, 2000) : [];
         return jsonResponse({ ok: true, data }, 200, cors, { "Cache-Control": "public, max-age=300" });
       } catch (e) {
         return jsonResponse({ ok: false, error: "Asura chapters unreachable" }, 502, cors);
@@ -614,8 +634,8 @@ export async function handleProxy(req) {
       try {
         const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters/" + chapterNum;
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
@@ -634,8 +654,8 @@ export async function handleProxy(req) {
       try {
         const target = ASURA_API_BASE + "/api/trending/anything?limit=" + Math.min(50, Math.max(1, limit));
         const res = await fetchUpstream(target, {
-          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
-        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": "https://asurascans.com/" },
+        }, { allowUrl: exactHostAllowlist("api.asurascans.com") });
         const ct = contentTypeBase(res);
         if (!ct || ct !== "application/json") {
           try { await res.body.cancel(); } catch (e) {}
