@@ -2474,7 +2474,7 @@ function storedMd(id){
   if(!md){for(const [m,alv] of Object.entries(st.mdal||{})){if(String(alv)===String(id)&&safeId(m)){md=safeId(m);break}}}
   return md;
 }
-function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"?v:""}
+function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"?v:""}
 const alCard=(m,opts)=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
@@ -3877,6 +3877,7 @@ async function series(id){
             ${czFeed.length?`<button class="btn ghost" type="button" id="srccz"${src==="cz"?" disabled":""}>Use Comizy</button>`:""}
             ${comixFeed.length?`<button class="btn ghost" type="button" id="srccomix"${src==="comix"?" disabled":""}>Use Comix.li</button>`:""}
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
+            ${`<button class="btn ghost" type="button" id="srcasura">Use Asura</button>`}
           </div>
         </div>
         <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>

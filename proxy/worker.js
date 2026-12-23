@@ -18,6 +18,9 @@ const WC_WEB_BASE = "https://weebcentral.com";
 const CZ_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 const CZ_ID_RE = /^[A-Za-z0-9]{1,24}$/;
 const CZ_CHAPTER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+const ASURA_API_BASE = "https://asurascans.com";
+const ASURA_SEARCH_RE = /^.{2,}$/;
+const ASURA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 
 function corsHeaders(origin) {
   const h = new Headers({ Vary: "Origin" });
@@ -27,6 +30,10 @@ function corsHeaders(origin) {
 
 function isCzImageHost(host) {
   return host.endsWith(".cmzcdna.site") || host.endsWith(".cmzcdnb.site");
+}
+
+function isAllowedImageHost(host) {
+  return host === "cdn.asurascans.com" || isCzImageHost(host);
 }
 
 function czImageUrl(raw) {
@@ -256,6 +263,13 @@ export async function handleProxy(req) {
           "User-Agent": BROWSER_UA,
           "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
           "Referer": "https://comizy.io/",
+        });
+      }
+      if (imgHost === "cdn.asurascans.com") {
+        return image(t.href, {
+          "User-Agent": BROWSER_UA,
+          "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+          "Referer": "https://asurascans.com/",
         });
       }
       if (wcHost) {
@@ -495,6 +509,144 @@ export async function handleProxy(req) {
         return jsonResponse({ ok: true, items: extractWeebCentralSearch(await res.text()) }, 200, cors, { "Cache-Control": "public, max-age=300" });
       } catch (e) {
         return jsonResponse({ ok: false, error: "WeebCentral unavailable" }, 502, cors);
+      }
+    }
+    // ---- Asura Scans JSON API (read-only proxy) ----
+    if (u.pathname === "/asura/search") {
+      const q = String(u.searchParams.get("q") || "").trim();
+      if (!q || !ASURA_SEARCH_RE.test(q)) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = ASURA_API_BASE + "/api/search?q=" + encodeURIComponent(q);
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura search returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const data = JSON.parse(String(bytes));
+        const items = (data && data.data && Array.isArray(data.data)) ? data.data.slice(0, 50) : [];
+        return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura search unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/asura/series") {
+      try {
+        const limit = Number(u.searchParams.get("limit") || 50);
+        const offset = Number(u.searchParams.get("offset") || 0);
+        if (limit < 1 || limit > 200) return jsonResponse({ ok: true, items: [], meta: { total: 0, per_page: 0, has_more: false } }, 200, cors);
+        if (offset < 0) return jsonResponse({ ok: true, items: [], meta: { total: 0, per_page: 0, has_more: false } }, 200, cors);
+        const target = ASURA_API_BASE + "/api/series?limit=" + Math.min(200, Math.max(1, limit)) + "&offset=" + Math.max(0, offset);
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura series returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const data = JSON.parse(String(bytes));
+        const items = (data && data.data && Array.isArray(data.data)) ? data.data.slice(0, limit) : [];
+        const meta = data && data.meta ? { total: data.meta.total || 0, per_page: data.meta.per_page || limit, has_more: data.meta.has_more !== undefined ? data.meta.has_more : items.length + offset < (data.meta.total || 0) } : { total: 0, per_page: limit, has_more: false };
+        return jsonResponse({ ok: true, items, meta }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura series unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname.startsWith("/asura/series/")) {
+      const slug = u.pathname.substring("/asura/series/".length);
+      if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
+      try {
+        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug);
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura series detail returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const detail = JSON.parse(String(bytes));
+        return jsonResponse({ ok: true, detail }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura series detail unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname.startsWith("/asura/series/") && u.pathname.includes("/chapters")) {
+      const afterSlug = u.pathname.substring("/asura/series/".length);
+      const slashIdx = afterSlug.indexOf("/");
+      if (slashIdx < 0) return jsonResponse({ ok: false, error: "invalid chapter lookup" }, 400, cors);
+      const slug = afterSlug.slice(0, slashIdx);
+      if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
+      const chapterPart = afterSlug.slice(slashIdx + 1);
+      const chapterNum = chapterPart.match(/^(\d+(\.\d+)?|\d+)$/);
+      if (!chapterNum) return jsonResponse({ ok: false, error: "invalid chapter number" }, 400, cors);
+      try {
+        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters";
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura chapters returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const chapters = JSON.parse(String(bytes));
+        const data = (chapters && chapters.data && Array.isArray(chapters.data)) ? chapters.data.slice(0, 200) : [];
+        return jsonResponse({ ok: true, data }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura chapters unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname.startsWith("/asura/series/") && u.pathname.match(/\/chapters\//)) {
+      const afterSlug = u.pathname.substring("/asura/series/".length);
+      const parts = afterSlug.split("/");
+      if (parts.length < 3) return jsonResponse({ ok: false, error: "invalid chapter lookup" }, 400, cors);
+      const slug = parts[0];
+      const chapterNum = parts[2];
+      if (!ASURA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid slug" }, 400, cors);
+      try {
+        const target = ASURA_API_BASE + "/api/series/" + encodeURIComponent(slug) + "/chapters/" + chapterNum;
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura chapter detail returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const chapter = JSON.parse(String(bytes));
+        return jsonResponse({ ok: true, chapter }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura chapter detail unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/asura/trending") {
+      const limit = Number(u.searchParams.get("limit") || 10);
+      if (limit < 1 || limit > 50) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = ASURA_API_BASE + "/api/trending/anything?limit=" + Math.min(50, Math.max(1, limit));
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": USER_AGENT, "Accept": "application/json", "Referer": ASURA_API_BASE + "/" },
+        }, { allowUrl: exactHostAllowlist("asurascans.com") });
+        const ct = contentTypeBase(res);
+        if (!ct || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "Asura trending returned " + ct }, 502, cors);
+        }
+        const bytes = await readBytesLimited(res, MAX_JSON_BYTES, { strict: true });
+        const data = JSON.parse(String(bytes));
+        const items = (data && data.data && Array.isArray(data.data)) ? data.data.slice(0, limit) : [];
+        return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Asura trending unreachable" }, 502, cors);
       }
     }
     const wcRss = u.pathname.match(/^\/wc\/series\/([A-Za-z0-9]{10,40})\/rss\/?$/);
