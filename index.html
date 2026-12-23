@@ -2669,6 +2669,11 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
 }
 function updAnnounceId(a,u){const id=safeAl(a)||safeId(a)||String(a||"");const cid=safeId(u&&u.cid);return (id&&cid)?(id+":"+cid):"";}
 function currentFeedIds(){return updList().map(({id,u})=>updAnnounceId(id,u)).filter(Boolean)}
+function keepExistingUnread(a){
+  const e=st.upd&&st.upd[a],f=st.fav&&st.fav[a];
+  if(!e||typeof e!=="object"||!safeId(e.cid)||!f)return false;
+  return pickUnreadCh([e],f,st.hist&&st.hist[a],st.lastSeen&&st.lastSeen[a],st.dismissed&&st.dismissed[a],1).length>0;
+}
 function applyServerUpdates(updates,meta){
   st.upd=(st.upd&&typeof st.upd==="object")?st.upd:{};
   const seen=new Set(),keep=new Set((meta&&Array.isArray(meta.failedIds)?meta.failedIds:[]).map(String));
@@ -2691,12 +2696,15 @@ function applyServerUpdates(updates,meta){
         else updDiag.push({t:f.t,s:picks.length+" new chapter"+(picks.length>1?"s ":"")+" — "+picks[0].ch+(picks[0].url?" (external)":"")});
         // Chapter checks must not change the library's saved date or reading progress.
         // Keep release notifications in st.upd; leave the saved entry untouched.
-      }else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
+      }else{
+        if(!keepExistingUnread(a))delete st.upd[a];
+        updDiag.push({t:f.t,s:"No unread chapter"});
+      }
     }else if(keep.has(String(a))){
       const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
       updDiag.push({t:f.t,s:hasMapping?"Check failed — kept previous":"Not matched to a chapter source yet"});
     }else{
-      delete st.upd[a];
+      if(!keepExistingUnread(a))delete st.upd[a];
       const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
       updDiag.push({t:f.t,s:!hasMapping?"Not matched to a chapter source yet":(meta&&meta.cached)?"Not cached yet":"No updates returned"});
     }

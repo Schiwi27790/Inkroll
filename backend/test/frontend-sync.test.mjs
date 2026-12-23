@@ -683,15 +683,27 @@ test("New tab latest releases also update followed-series rail and MangaDex mapp
       storeKey = storeKeyFor(gUser);
       st = defaultState();
       st.fav = { "7002": { t: "Latest Release B", cover: "", since: "2026-12-01T00:00:00Z" } };
+      st.hist = { "7002": { ch: "8", cid: "ch-old-read", at: Date.now() - 86400000 } };
       await latestUpdates(new Set(), browse);
+      const before = JSON.parse(JSON.stringify(st.upd || {}));
+      // A lagging update check that only knows the already-read chapter (or
+      // nothing at all) must not erase the newer chapter from the New feed.
+      applyServerUpdates({ "7002": [{ cid: "ch-old", ch: "8", at: "2026-12-20T00:00:00Z", src: "md" }] }, {});
+      const afterOldList = JSON.parse(JSON.stringify(st.upd || {}));
+      applyServerUpdates({}, {});
+      const afterEmpty = JSON.parse(JSON.stringify(st.upd || {}));
       return {
-        upd: JSON.parse(JSON.stringify(st.upd || {})),
+        upd: before,
+        afterOldList,
+        afterEmpty,
         md: JSON.parse(JSON.stringify(st.md || {})),
         cards: savedCards().join(""),
       };
     })()`;
     const result = await vm.runInContext(driver, ctx, { filename: "driver-new-followed-sync.js", timeout: 30000 });
     assert.equal(result.upd && result.upd["7002"] && String(result.upd["7002"].ch), "9", "followed series gets the new chapter from the New feed");
+    assert.equal(result.afterOldList && result.afterOldList["7002"] && String(result.afterOldList["7002"].ch), "9", "lagging old chapter list does not erase the newer chapter");
+    assert.equal(result.afterEmpty && result.afterEmpty["7002"] && String(result.afterEmpty["7002"].ch), "9", "empty update response does not erase the newer unread chapter");
     assert.equal(result.md && result.md["7002"], "md-7002", "MangaDex mapping from the latest feed is persisted");
     assert.ok(result.cards.includes("Latest Release B") && result.cards.includes("Ch. 9"), "followed rail renders the new chapter card");
   } finally {
