@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'proxy/worker.js'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 

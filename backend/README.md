@@ -37,7 +37,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 4. Confirm vars in `wrangler.toml`:
    - `GOOGLE_CLIENT_ID` = your Google Web OAuth client ID
    - `ALLOWED_ORIGINS` = `https://itzmangalol.online,https://www.itzmangalol.online,https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev` (or your site origins)
-   - `MD_API` (optional) = MangaDex API/proxy base; defaults to `https://cool-bread-66ad.jaysw020.workers.dev`
+   - `MD_API` (optional) = external proxy base for outbound chapter-source fetches; when unset the backend serves the proxy routes (`/manga`, `/cz`, `/wc`, `/catalog`, `/img`, `/covers`) in-process using `proxy/worker.js`
 
 5. Deploy:
    ```bash

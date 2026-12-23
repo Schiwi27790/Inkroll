@@ -1,3 +1,5 @@
+import { handleProxy } from "../../proxy/worker.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -550,8 +552,19 @@ const UPD_CACHE_TTL = 5 * 60 * 1000; // ms; cache considered fresh for 5 min
 const UPD_MAX_ITEMS = 400;
 const UPD_CONCURRENCY = 8;
 
-function mdApiBase(env) {
-  return safeText(env.MD_API || "https://cool-bread-66ad.jaysw020.workers.dev", 300).replace(/\/+$/, "");
+// Fetch from a chapter source through the same proxy routes the browser uses.
+// When MD_API is configured (tests use a stub; deployments may point at an
+// external proxy), call it over HTTP. Otherwise handle the proxy route in
+// process so the API worker never fetch()es its own hostname.
+async function sourceFetch(env, path, opts = {}) {
+  const base = safeText(env && env.MD_API || "", 300).replace(/\/+$/, "");
+  if (base) return fetch(base + path, opts);
+  const req = new Request("https://proxy.internal" + path, {
+    method: opts.method || "GET",
+    headers: opts.headers || {},
+    ...(opts.signal ? { signal: opts.signal } : {}),
+  });
+  return handleProxy(req);
 }
 
 // Best-effort pacing of source fetches (per isolate). MangaDex asks API
@@ -585,11 +598,10 @@ async function mdLatestChapters(env, mdId, ratings, paceMs) {
     .map((r) => "contentRating[]=" + encodeURIComponent(r))
     .join("&");
   const url =
-    mdApiBase(env) +
     "/manga/" + encodeURIComponent(mdId) +
     "/feed?limit=8&translatedLanguage[]=en&order[chapter]=desc&order[readableAt]=desc&includeExternalUrl=1&" + ratingsParam;
   await paceFetch(paceMs);
-  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  const r = await sourceFetch(env, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("MangaDex returned " + r.status);
   const j = await r.json().catch(() => null);
   const list = Array.isArray(j && j.data) ? j.data : [];
@@ -629,9 +641,8 @@ function wcXmlValue(block, tag) {
 async function wcLatestChapters(env, title, paceMs) {
   const wanted = wcNormTitle(title);
   if (!wanted || wanted.length < 3) return [];
-  const base = mdApiBase(env);
   await paceFetch(paceMs);
-  const sr = await fetch(base + "/wc/search?q=" + encodeURIComponent(String(title).slice(0, 120)), {
+  const sr = await sourceFetch(env, "/wc/search?q=" + encodeURIComponent(String(title).slice(0, 120)), {
     headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000)
   });
   if (!sr.ok) throw new Error("WeebCentral search returned " + sr.status);
@@ -641,7 +652,7 @@ async function wcLatestChapters(env, title, paceMs) {
   if (exact.length !== 1) throw new Error(exact.length ? "WeebCentral title match is ambiguous" : "No exact WeebCentral match");
   const seriesId = exact[0].id;
   await paceFetch(paceMs);
-  const rr = await fetch(base + "/wc/series/" + encodeURIComponent(seriesId) + "/rss", {
+  const rr = await sourceFetch(env, "/wc/series/" + encodeURIComponent(seriesId) + "/rss", {
     headers: { Accept: "application/rss+xml,application/xml,text/xml" }, signal: AbortSignal.timeout(12000)
   });
   if (!rr.ok) throw new Error("WeebCentral RSS returned " + rr.status);
@@ -679,10 +690,9 @@ function catalogAttr(tag, name) {
 }
 async function catalogLatestChapters(env, source, title, paceMs) {
   const host = source === "aqua" ? "aquamanga.io" : "madarascans.net";
-  const base = mdApiBase(env);
   const requestHtml = async path => {
     await paceFetch(paceMs);
-    const r = await fetch(base + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(16000) });
+    const r = await sourceFetch(env, path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(16000) });
     if (!r.ok) throw new Error(source + " catalog returned " + r.status);
     const j = await r.json().catch(() => null);
     if (!j || !j.ok || typeof j.html !== "string") throw new Error(source + " catalog response invalid");
@@ -729,9 +739,9 @@ async function catalogLatestChapters(env, source, title, paceMs) {
 }
 
 async function czLatestChapters(env, czId, paceMs) {
-  const url = mdApiBase(env) + "/cz/titles/" + encodeURIComponent(czId) + "/chapters?cv=" + now();
+  const url = "/cz/titles/" + encodeURIComponent(czId) + "/chapters?cv=" + now();
   await paceFetch(paceMs);
-  const r = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+  const r = await sourceFetch(env, url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("Comizy returned " + r.status);
   const j = await r.json().catch(() => null);
   const list = j && j.data && Array.isArray(j.data.chapters) ? j.data.chapters : [];
@@ -756,7 +766,7 @@ async function czLatestChapters(env, czId, paceMs) {
     const cid = safeIdStr(c && c.id);
     if (!cid) continue;
     const name = String((c && c.name) || "");
-    const m = name.match(/(?:chapter|ch\\.?)\\s*([0-9]+(?:\\.[0-9]+)?)/i);
+    const m = name.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
     if (!m) continue; // skip notices/specials (no numeric chapter to track)
     const chStr = m[1].slice(0, 20);
     if (seenCid.has(cid) || seenCh.has(chStr)) continue;
@@ -793,12 +803,20 @@ async function putLatestCache(env, alId, srcId, latest) {
 // MangaDex UUIDs and Comizy ids fit without a schema migration.
 // paceMs (optional): minimum gap between source fetch starts; used by the
 // cron refresh to respect the sources' rate limits.
+function latestCacheKey(alId, src, ratingKey) {
+  const id = String(alId);
+  const rk = String(ratingKey || "");
+  // MangaDex keeps the historical "alId|ratingKey" key shape so existing
+  // cached rows remain valid. Other providers get their own source segment.
+  return src === "md" ? id + "|" + rk : id + "|" + src + "|" + rk;
+}
+
 async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   const ratingList = normalizeRatingList(ratings);
   const ratingKey = ratingList.join("-");
   // Cache is keyed per content-rating filter so a mature-enabled response can
   // never be reused for a safe-only reader (and vice versa).
-  const cacheKey = String(alId) + "|" + src + "|" + ratingKey;
+  const cacheKey = latestCacheKey(alId, src, ratingKey);
   const cached = await getLatestCache(env, cacheKey);
   if (!force && cached && cached.srcId === safeIdStr(srcId) && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
@@ -903,6 +921,7 @@ async function handleUpdatesGet(request, env) {
   let newest = 0;
   for (let i = 0; i < favKeys.length; i += 20) {
     const batch = favKeys.slice(i, i + 20).flatMap(k => [
+      latestCacheKey(k, "md", ratingKey),
       String(k) + "|md|" + ratingKey,
       String(k) + "|cz|" + ratingKey,
       String(k) + "|wc|" + ratingKey,
@@ -921,7 +940,7 @@ async function handleUpdatesGet(request, env) {
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const cacheParts = String(r.al_id || "").split("|");
       const alKey = cacheParts[0];
-      const source = ["cz","wc","aqua","madara"].includes(cacheParts[1]) ? cacheParts[1] : "md";
+      const source = cacheParts.length >= 3 && ["cz","wc","aqua","madara","md"].includes(cacheParts[1]) ? cacheParts[1] : "md";
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
@@ -1013,7 +1032,7 @@ async function recordCronRun(env, startedAt, stats, error) {
 async function refreshCron(env) {
   const ratings = ["safe", "suggestive"];
   const ratingKey = normalizeRatingList(ratings).join("-");
-  const keyOf = (alId, src) => String(alId) + "|" + src + "|" + ratingKey;
+  const keyOf = (alId, src) => latestCacheKey(alId, src, ratingKey);
 
   const rows = await env.DB.prepare(
     "SELECT sub, data FROM libraries ORDER BY updated_at DESC LIMIT " + CRON_MAX_LIBS
@@ -1041,13 +1060,13 @@ async function refreshCron(env) {
       if (!alId) continue;
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
-      const wcTitle = safeText(fav[al] && (fav[al].t || fav[al].title) || "", 120).trim();
-      const aquaTitle = wcTitle, madaraTitle = wcTitle;
-      // Keep both providers warm; AniList IDs remain the canonical series key.
-      // Comizy is preferred; MangaDex remains a fallback and is still checked.
+      // Cron only refreshes concrete provider mappings (MangaDex/Comizy).
+      // Title-based providers (WeebCentral/Aqua/Madara) are resolved on demand
+      // by POST /updates; running them for every favorite every 15 minutes
+      // multiplied jobs per series and starved imported/stale series under the
+      // per-fire cap.
       if (czId) jobs.push([alId, "cz", czId]);
       if (mdId) jobs.push([alId, "md", mdId]);
-      if (wcTitle) { jobs.push([alId, "wc", wcTitle]); jobs.push([alId, "aqua", aquaTitle]); jobs.push([alId, "madara", madaraTitle]); }
     }
   }
   if (!jobs.length) return { refreshed: 0 };
@@ -3251,6 +3270,14 @@ async function handleDeleteChat(request, env, id) {
   });
 }
 
+function isProxyPath(pathname) {
+  return pathname === "/manga" || pathname.startsWith("/manga/") ||
+    pathname.startsWith("/chapter/") || pathname.startsWith("/at-home/") ||
+    pathname.startsWith("/covers/") || pathname === "/img" ||
+    pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
+    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/");
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -3260,6 +3287,13 @@ export default {
     }
 
     try {
+      // The dedicated proxy worker has been unreliable at the workers.dev edge;
+      // serve the same read-only chapter proxy from this live API worker too so
+      // the app can fall back without breaking MangaDex/Comizy/Comix reads.
+      if (isProxyPath(url.pathname)) {
+        const proxied = await handleProxy(request);
+        return withCors(env, request, proxied);
+      }
       let res;
       if (request.method === "GET" && url.pathname === "/health") {
         res = json({ ok: true, service: "itzmangalol-backend" });

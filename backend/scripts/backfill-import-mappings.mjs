@@ -41,7 +41,7 @@ const ONLY_SUB = val("--sub", "");
 const DB_NAME = val("--db", "itzmangalol-db");
 let ACCOUNT = val("--account", "");
 let DATABASE_ID = val("--database-id", "");
-const MD_API = (val("--md-api", "https://cool-bread-66ad.jaysw020.workers.dev")).replace(/\/+$/, "");
+const MD_API = (val("--md-api", "https://itzmangalol-api.jaysw020.workers.dev")).replace(/\/+$/, "");
 const API_BASE = val("--api-base", "https://api.cloudflare.com/client/v4").replace(/\/+$/, "");
 const TOKEN_FILE = val("--token-file", path.join(os.homedir(), ".cloudflare_api_token"));
 

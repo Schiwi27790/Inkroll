@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#111315">
@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
 <link rel="preconnect" href="https://cool-bread-66ad.jaysw020.workers.dev" crossorigin>
+<link rel="preconnect" href="https://itzmangalol-api.jaysw020.workers.dev" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ItzMangaLoL">
 <!-- Short abbreviation: IML = ItzMangaLol -->
@@ -1280,7 +1281,7 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 })();
 </script>
 <script>
-const API="https://cool-bread-66ad.jaysw020.workers.dev",COVER="https://cool-bread-66ad.jaysw020.workers.dev/covers/";
+const API="https://cool-bread-66ad.jaysw020.workers.dev",API_FALLBACK="https://itzmangalol-api.jaysw020.workers.dev",COVER=API_FALLBACK+"/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
 const SYNC_API_DEFAULT="https://itzmangalol-api.jaysw020.workers.dev";
@@ -1513,7 +1514,7 @@ const safeAl=v=>/^\d{1,12}$/.test(String(v??""))?String(v):"";
 const safeNum=v=>{const n=parseInt(v,10);return Number.isFinite(n)&&n>=0?n:0};
 const safeText=(v,max=300)=>String(v??"").slice(0,max);
 const safeInt=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
-const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","s4.anilist.co"]);
+const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","itzmangalol-api.jaysw020.workers.dev","s4.anilist.co"]);
 const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co")||host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com")||host.endsWith(".kitsu.app");
 function safeExternal(url){
   try{
@@ -1564,41 +1565,47 @@ function safePageURL(baseUrl,dir,hash,file){
     return `${base.origin}/${dir}/${hash}/${encodeURIComponent(file)}`;
   }catch(e){return ""}
 }
+function settleWithin(p,ms,fallback){
+  return new Promise(resolve=>{
+    let done=false;
+    const tm=setTimeout(()=>{if(!done){done=true;resolve(fallback)}},ms);
+    Promise.resolve(p).then(v=>{if(!done){done=true;clearTimeout(tm);resolve(v)}},()=>{if(!done){done=true;clearTimeout(tm);resolve(fallback)}});
+  });
+}
+let apiUseFallback=false;
 const api=async p=>{
-  const url=(typeof p==="string"&&p.startsWith("/"))?(API+p):null;
-  if(!url)throw new Error("Bad request");
+  const path=(typeof p==="string"&&p.startsWith("/"))?p:null;
+  if(!path)throw new Error("Bad request");
+  const bases=apiUseFallback?[API_FALLBACK,API]:[API,API_FALLBACK];
   let lastError=null;
-  for(let attempt=0;attempt<3;attempt++){
-    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),25000);
-    try{
-      const r=await fetch(url,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
-      if(!r.ok){
-        const err=new Error("MangaDex returned "+r.status);
-        if(r.status===429||r.status>=500){lastError=err;if(attempt<2){await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));continue}}
-        throw err;
-      }
-      return await r.json();
-    }catch(e){
-      lastError=e;
-      if(attempt>=2||(/MangaDex returned/.test(String(e&&e.message||e))&&!/429|5\d\d/.test(String(e&&e.message||e))))throw e;
-      if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
-    }finally{clearTimeout(tm)}
-  }
-  // If the Cloudflare proxy itself is unreachable, retry the public MangaDex API
-  // directly. MangaDex supports browser CORS; this keeps chapter reading available
-  // during a proxy/network edge failure instead of surfacing a generic "Failed to fetch".
-  if(lastError && /^\/(?:manga(?:\/|\?)|chapter\/|at-home\/)/.test(p) && !/MangaDex returned \d+/.test(String(lastError.message||lastError))){
-    const directCtl=new AbortController(),directTm=setTimeout(()=>directCtl.abort(),20000);
-    try{
-      const direct=await fetch("https://api.mangadex.org"+p,{
-        method:"GET",headers:{"Accept":"application/json"},credentials:"omit",
-        cache:"no-store",referrerPolicy:"no-referrer",signal:directCtl.signal
-      });
-      if(!direct.ok)throw new Error("MangaDex returned "+direct.status);
-      return await direct.json();
-    }catch(e){
-      throw new Error("MangaDex connection failed (proxy and direct API): "+safeText(e&&e.message||e,180));
-    }finally{clearTimeout(directTm)}
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  for(let bi=0;bi<bases.length;bi++){
+    const base=bases[bi];
+    for(let attempt=0;attempt<2;attempt++){
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
+      let baseDead=false;
+      try{
+        const r=await fetch(base+path,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
+        if(!r.ok){
+          const err=new Error("MangaDex returned "+r.status);
+          const ct=(r.headers&&r.headers.get&&r.headers.get("content-type"))||"";
+          // The legacy proxy host sometimes returns an empty 404 when its
+          // worker route is missing/overwritten. Switch to the API worker host.
+          if(bi===0&&r.status===404&&!/json/i.test(ct)){lastError=err;baseDead=true;break}
+          if((r.status===429||r.status>=500)&&attempt<1){lastError=err;await sleep(500);continue}
+          if(r.status>=400&&r.status<500){err.immediate=true;throw err}
+          lastError=err;break;
+        }
+        return await r.json();
+      }catch(e){
+        lastError=e;
+        if(e&&e.immediate)throw e;
+        if(attempt>=1)break;
+        await sleep(500);
+      }finally{clearTimeout(tm)}
+      if(baseDead)break;
+    }
+    if(bi===0&&lastError){apiUseFallback=true;continue}
   }
   throw lastError||new Error("MangaDex request failed");
 };
@@ -2266,7 +2273,7 @@ async function getComixFeed(alId,fresh=false){
   if(!al||!slug||typeof DOMParser==="undefined")return[];
   const key=contentScopeKey()+"|"+al;
   if(fresh)delete comixFeeds[key];
-  if(comixFeeds[key])return comixFeeds[key];
+  if(Object.prototype.hasOwnProperty.call(comixFeeds,key))return comixFeeds[key];
   const r=await api("/comix/title/"+encodeURIComponent(slug));
   if(!r||!r.ok||typeof r.html!=="string")return[];
   const doc=new DOMParser().parseFromString(r.html,"text/html");
@@ -2282,7 +2289,7 @@ async function getComixFeed(alId,fresh=false){
     seen.add(cid);
     const row=a.closest("tr,li,[class*='chapter'],[class*='Chapter']")||a.parentElement;
     const txt=safeText((row&&row.textContent)||a.textContent||"",220);
-    const date=(txt.match(/(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+(?:hours?|days?|weeks?|months?)\\s+ago)/i)||[])[0]||"";
+    const date=(txt.match(/(?:\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:hours?|days?|weeks?|months?)\s+ago)/i)||[])[0]||"";
     out.push({id:cid,ch,t:"",pages:0,at:date,grp:"Comix.li",src:"comix",url:u.href,versions:[{id:cid,pages:0,grp:"Comix.li",at:date}]});
   }
   out.sort(chOrder);
@@ -2297,14 +2304,14 @@ function czProxyImg(u){
   try{
     const x=new URL(String(u||""));
     if(x.protocol!=="https:"||!/\.(?:cmzcdna|cmzcdnb)\.site$/i.test(x.hostname))return "";
-    return API+"/img?u="+encodeURIComponent(x.href);
+    return API_FALLBACK+"/img?u="+encodeURIComponent(x.href);
   }catch(e){return ""}
 }
 function czCoverImg(u){
   try{
     const x=new URL(String(u||""));
     if(x.protocol!=="https:")return "";
-    if(x.hostname==="rx.comizy.io"||/\.(?:cmzcdna|cmzcdnb)\.site$/i.test(x.hostname))return API+"/img?u="+encodeURIComponent(x.href);
+    if(x.hostname==="rx.comizy.io"||/\.(?:cmzcdna|cmzcdnb)\.site$/i.test(x.hostname))return API_FALLBACK+"/img?u="+encodeURIComponent(x.href);
     return "";
   }catch(e){return ""}
 }
@@ -2594,10 +2601,12 @@ function applyServerUpdates(updates,meta){
         // Keep release notifications in st.upd; leave the saved entry untouched.
       }else{delete st.upd[a];updDiag.push({t:f.t,s:"No unread chapter"})}
     }else if(keep.has(String(a))){
-      updDiag.push({t:f.t,s:"Check failed — kept previous"});
+      const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
+      updDiag.push({t:f.t,s:hasMapping?"Check failed — kept previous":"Not matched to a chapter source yet"});
     }else{
       delete st.upd[a];
-      updDiag.push({t:f.t,s:(meta&&meta.cached)?"Not cached yet":"No updates returned"});
+      const hasMapping=!!storedMd(a)||!!safeId((st.cz||{})[a]||"");
+      updDiag.push({t:f.t,s:!hasMapping?"Not matched to a chapter source yet":(meta&&meta.cached)?"Not cached yet":"No updates returned"});
     }
     seen.add(a);
   }
@@ -2643,11 +2652,20 @@ async function resolveUpdateItems(favEntries){
       const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
       const aquaTitle=wcTitle,madaraTitle=wcTitle;
       if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle,aquaTitle,madaraTitle});
-      else unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
+      // No confirmed chapter source yet: title-based providers are still tried,
+      // but report the series as unmatched unless the response contains data.
+      if(!md&&!cz)unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
     }));
   }
   if(dirty)save();
   return {items,unmatched};
+}
+function filterUnmatched(unmatched,updates){
+  const ups=updates&&typeof updates==="object"?updates:{};
+  return (Array.isArray(unmatched)?unmatched:[]).filter(x=>{
+    const list=ups[String(x&&x.al)];
+    return !(Array.isArray(list)&&list.length);
+  });
 }
 async function serverCheckUpdates(force){
   if(!syncEnabled())return null;
@@ -2669,7 +2687,7 @@ async function serverCheckUpdates(force){
   const j=await syncRequest("/updates",opts);
   if(!j||!j.ok)throw new Error("Update request failed");
   j.cached=false;
-  j.unmatched=unmatched;
+  j.unmatched=filterUnmatched(unmatched,j.updates);
   return j;
 }
 async function clientCheckUpdates(force){
@@ -2681,8 +2699,8 @@ async function clientCheckUpdates(force){
   updDiag=[];updStatus="loading";updRow();
   if(!favEntries.length)return;
   const {items,unmatched}=await resolveUpdateItems(favEntries);
-  updInfo.unmatched=unmatched.length;
   if(!items.length){
+    updInfo.unmatched=unmatched.length;
     updInfo.source="server";
     updStatus="ready";
     return;
@@ -2697,6 +2715,7 @@ async function clientCheckUpdates(force){
     failedIds:Array.isArray(result.failedIds)?result.failedIds:[],
     cached:false
   });
+  const unresolved=filterUnmatched(unmatched,result.updates);
   updInfo={
     checked:favEntries.length,
     matched:applied.matched,
@@ -2704,7 +2723,7 @@ async function clientCheckUpdates(force){
     source:"server",
     failed:safeNum(result.failed),
     failedIds:Array.isArray(result.failedIds)?result.failedIds:[],
-    unmatched:unmatched.length
+    unmatched:unresolved.length
   };
   chkDone=favEntries.length;
   if(result.failed&&applied.picked===0&&result.matched===0){
@@ -3194,9 +3213,12 @@ async function series(id){
       if(!m)throw alErr;
     }
     const t=titleOf(m);
-    let [md,czM,comixFeed]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null),getComixFeed(id).catch(()=>[])]);
-    let mdFeed=[],ext=[],czFeed=[];
-    // Fetch both providers at the same time; a slow source must not hold back the other.
+    // Start optional provider resolution immediately, but never let a slow
+    // provider keep the whole series page blank when MangaDex has chapters.
+    const czP=czMatch(id,m).catch(()=>null);
+    const comixP=getComixFeed(id).catch(()=>[]);
+    let md=storedMd(id)||safeId(MD_KNOWN_MATCHES[id]||"")||await settleWithin(mdOf(id,m).catch(()=>null),5000,null);
+    let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[];
     const loadMd=async()=>{
       if(!md)return;
       mdFeed=await getFeed(md).catch(()=>[]);
@@ -3208,15 +3230,20 @@ async function series(id){
         delete mdMiss[scope+"|"+id];
         delete feeds[scope+"|"+oldMd];
         delete extFeeds[scope+"|"+oldMd];
-        md=await mdOf(id,m,12).catch(()=>null);
+        md=await settleWithin(mdOf(id,m,12).catch(()=>null),5000,null);
         if(md&&md!==oldMd)mdFeed=await getFeed(md,true).catch(()=>[]);
       }
       if(md)ext=await getExtFeed(md).catch(()=>[]);
     };
-    const loadCz=async()=>{if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
-    await Promise.all([loadMd(),loadCz()]);
+    const loadCz=async()=>{czM=await czP;if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
+    const loadComix=async()=>{comixFeed=await comixP};
+    const mdP=loadMd();
+    const optP=Promise.all([loadCz(),loadComix()]);
+    await mdP;
+    await settleWithin(optP,mdFeed.length?1500:5000);
     const allFeed=mergeChapterFeeds(mdFeed,czFeed,comixFeed);
-    const selectedSrc=storedSrc(id)||"all";
+    const preferredSrc=storedSrc(id);
+    const selectedSrc=(preferredSrc==="cz"&&czFeed.length)||(preferredSrc==="md"&&mdFeed.length)||(preferredSrc==="comix"&&comixFeed.length)?preferredSrc:"all";
     const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:selectedSrc==="comix"?comixFeed:allFeed;
     const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":""):selectedSrc;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
@@ -3232,8 +3259,9 @@ async function series(id){
     const tagsHtml=(Array.isArray(m.genres)?m.genres:[]).map(g=>`<span>${esc(safeText(g,40))}</span>`).join("");
     const officials=officialLinks(m),totalCh=safeNum(m.chapters);
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
-    const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from Comizy and MangaDex. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
-    const srcNote=(czFeed.length||mdFeed.length||comixFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":"Comix.li"}</span><span>${selectedSrc==="all"?"Combined list: "+comixFeed.length+" Comix.li · "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex.":selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li."}</span></p>`:"";
+    const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from the connected sources. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
+    const combinedList=[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · ");
+    const srcNote=(czFeed.length||mdFeed.length||comixFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":"Comix.li"}</span><span>${selectedSrc==="all"?"Combined list: "+combinedList:selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li."}</span></p>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on the connected sources yet. Use the official links to read it at the source.":"No readable English chapters were found on the connected sources for this series."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)}${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
     const statCells=[];
@@ -3281,9 +3309,9 @@ async function series(id){
       <div class="section sechead chaphead"><h2 class="sec-title">Chapters</h2><span class="pill-count">${feed.length} chapters</span></div>
       <div class="chapter-source-tabs" role="group" aria-label="Chapter list source">
         <button class="chip${selectedSrc==="all"?" on":""}" type="button" data-list-source="all">All sources</button>
-        <button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy${czFeed.length?" ("+czFeed.length+")":""}</button>
-        <button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex${mdFeed.length?" ("+mdFeed.length+")":""}</button>
-        <button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li${comixFeed.length?" ("+comixFeed.length+")":""}</button>
+        ${czFeed.length?`<button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy (${czFeed.length})</button>`:""}
+        ${mdFeed.length?`<button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex (${mdFeed.length})</button>`:""}
+        ${comixFeed.length?`<button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li (${comixFeed.length})</button>`:""}
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
@@ -3356,7 +3384,7 @@ async function series(id){
       const note= document.createElement("p");
       note.className="srcnote";
       if(czFeed.length||mdFeed.length||comixFeed.length){
-        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":"Comix.li")+'</span><span>'+(next==="all"?"Combined list: "+comixFeed.length+" Comix.li · "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex.":next==="cz"?"Showing chapters supplied by Comizy.":next==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li.")+'</span>';
+        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":"Comix.li")+'</span><span>'+(next==="all"?"Combined list: "+[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · "):next==="cz"?"Showing chapters supplied by Comizy.":next==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li.")+'</span>';
         list?.insertAdjacentElement("afterend",note);
       }
       const chapterHtml=nextFeed.length?'<div class="chs">'+[...nextFeed].reverse().map(c=>{
@@ -3380,10 +3408,8 @@ async function series(id){
       if(srcAutoBtn)srcAutoBtn.hidden=next==="all";
     });
     bindRails(app);
-    // Load my profile publicId first, so Delete buttons work on own comments
-    if (!myProfilePublicId) {
-      try{ await fetchMyProfilePrivacy(); }catch(e){}
-    }
+    // Load my profile publicId in the background; comment handlers must not wait.
+    if (!myProfilePublicId) fetchMyProfilePrivacy().catch(()=>{});
     initComments(id);
     initCommentDelete();
     const go=$("#go");if(go)go.onclick=()=>{if(cont&&cont.src==="comix"){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md")};

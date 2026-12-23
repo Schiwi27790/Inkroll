@@ -74,10 +74,9 @@ function extractWeebCentralSearch(html) {
   return out;
 }
 
-export default {
-  async fetch(req) {
-    const u = new URL(req.url);
-    const origin = req.headers.get("Origin") || "";
+export async function handleProxy(req) {
+  const u = new URL(req.url);
+  const origin = req.headers.get("Origin") || "";
     const allowed = ALLOWED_ORIGINS.has(origin);
     const cors = corsHeaders(origin);
 
@@ -323,5 +322,10 @@ export default {
     h.set("Vary", "Origin");
     if (allowed) h.set("Access-Control-Allow-Origin", origin);
     return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
+}
+
+export default {
+  async fetch(req) {
+    return handleProxy(req);
   },
 };

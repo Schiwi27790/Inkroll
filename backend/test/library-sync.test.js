@@ -435,3 +435,74 @@ test("cron stores deduplicated chapters (re-uploads do not duplicate)", async (t
     globalThis.fetch = origFetch;
   }
 });
+
+// ---- Proxy route fallback + Comizy chapter parsing -------------------------
+
+test("proxy routes are served in-process when MD_API is not configured", async (t) => {
+  const { default: worker } = await import("../src/index.js");
+  const env = { DB: makeDb(), ALLOWED_ORIGINS: "https://itzmangalol.online" };
+  const origFetch = globalThis.fetch;
+  let seen = "";
+  globalThis.fetch = async (url) => {
+    seen = String(url);
+    return new Response(JSON.stringify({ data: { id: "md-1" } }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  try {
+    const res = await worker.fetch(new Request("https://api.test/manga?limit=1", {
+      headers: { Origin: "https://itzmangalol.online" },
+    }), env);
+    assert.equal(res.status, 200);
+    assert.match(seen, /^https:\/\/api\.mangadex\.org\/manga\?limit=1$/);
+    assert.equal(res.headers.get("access-control-allow-origin"), "https://itzmangalol.online");
+    const j = await res.json();
+    assert.equal(j.data.id, "md-1");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("POST /updates uses in-process proxy and parses Comizy chapter names", async (t) => {
+  const db = makeDb();
+  seedUser(db);
+  seedLibrary(db, "u1", {
+    fav: { "111": { t: "Alpha One", cover: "", since: "2026-12-01T00:00:00.000Z" } },
+    hist: {}, md: {}, mdal: {}, cz: { "111": "cz1" }, src: {}, upd: {}, lastSeen: {},
+    dismissed: {}, announced: [], chk: "", chkAt: 0, mdv: 2,
+  });
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db);
+  delete env.MD_API; // production default: no external proxy configured
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("/titles/cz1/chapters")) {
+      return new Response(JSON.stringify({
+        data: {
+          chapters: [
+            { id: "c201", name: "Chapter 201", updated_at: "2026-12-20T00:00:00Z" },
+            { id: "c202", name: "Chapter 202", updated_at: "2026-12-21T00:00:00Z" },
+          ],
+        },
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ error: "unexpected " + url }), { status: 500 });
+  };
+  try {
+    const res = await worker.fetch(authedRequest("/updates", {
+      method: "POST",
+      body: JSON.stringify({ items: [{ al: 111, src: "cz", cz: "cz1" }], force: true, ratings: ["safe", "suggestive"] }),
+    }), env);
+    const j = await res.json();
+    assert.equal(j.ok, true);
+    assert.ok(j.updates["111"] && j.updates["111"].length, "Comizy chapters returned");
+    assert.equal(j.updates["111"][0].ch, "202", "chapter number parsed from 'Chapter 202'");
+    assert.ok(!calls.some((u) => u.includes("workers.dev")), "backend did not fetch itself over HTTP");
+    assert.ok(db.tables.series_latest.has("111|cz|safe-suggestive"), "Comizy cache key keeps source segment");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
