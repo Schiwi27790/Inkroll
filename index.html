@@ -2699,7 +2699,7 @@ async function latestUpdates(existing,state=browse){
   ].sort((a,b)=>b.at-a.at);
   const out=ordered.slice(0,LATEST_PAGE_SIZE).map(x=>x.item);
   // Only throw if absolutely no sources succeeded; otherwise return whatever we have
-  if(!out.length&&mdErr) console.error("Latest updates feed error:", mdErr);
+  if(!out.length&&mdErr) throw mdErr;
   const followedChanged=mergeFollowedFeedUpdates(mdItems);
   if(followedChanged||mapDirty)save();
   const more=!!(mdMore||czMore||wcMore);
@@ -2967,6 +2967,7 @@ function updRow(){
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const loading=chkBusy||updStatus==="loading";
   const errHtml=updStatus==="error"?`<div class="upd-empty" style="margin-bottom:14px"><span class="orb sm" aria-hidden="true">${IC.alert}</span><div class="upd-msg"><p>${esc(updError||"Couldn't check for new chapters.")}</p><button class="btn primary" id="updRetry" type="button">${IC.refresh}Retry</button></div></div>`:"";
+  const signIn=favCount&&!syncEnabled()?`<div class="upd-empty" style="margin-bottom:14px"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>Sign in to check for updates.</p></div></div>`:"";
   let body;
   if(!favCount){
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Save or follow series to get new chapter updates here.</p></div>`;
@@ -2980,6 +2981,7 @@ function updRow(){
   }else{
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
+  if(signIn)body=signIn+(cards.length?`<div class="rail">${cards.join("")}</div>`:"");
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
     <div class="sechd-r">${l.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
@@ -3225,6 +3227,7 @@ function checkUpdates(force){
 async function runCheckUpdates(force){
   const favKeys=Object.keys(st.fav||{});
   if(chkBusy||!favKeys.length)return;
+  if(!syncEnabled()){updStatus="ready";updError="";updRow();return}
   const sig=favKeys.slice().sort().join(",");
   if(!force&&updMemSig===sig&&Date.now()-updMemAt<UPD_ITEM_TTL)return;
   chkBusy=true;updStatus="loading";updError="";chkDone=0;chkTotal=0;updRow();
