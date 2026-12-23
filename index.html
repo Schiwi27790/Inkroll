@@ -4031,7 +4031,7 @@ async function communitySeries(id){
         <div id="commentsWrap" class="comments"><p class="muted">Loading comments…</p></div>
       </div>
     </div>`;
-    $("#bk").onclick=()=>{if(history.length>1)history.back();else location.hash="#/"};
+    $("#bk").onclick=()=>{location.hash="#/"};
     const go=$("#go"); if(go&&cont) go.onclick=()=>location.hash="#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(String(cont.number));
     app.querySelectorAll("[data-comm-ch]").forEach(btn=>btn.onclick=()=>location.hash="#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(btn.getAttribute("data-comm-ch")));
     const sv=$("#sv"); if(sv) sv.onclick=()=>{
