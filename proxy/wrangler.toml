@@ -4,3 +4,5 @@ compatibility_date = "2026-12-18"
 
 # MangaDex API/image proxy used by the ItzMangaLoL frontend and backend.
 # No bindings or secrets are required.
+
+[previews]
