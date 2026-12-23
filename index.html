@@ -2400,7 +2400,7 @@ async function latestUpdates(existing,state=browse){
       if(cands.length>=50)break;
     }
     if(cands.length){
-      const ids=cands.map(c=>c.id);
+      const ids=cands.map(c=>+c.id);
       const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
       const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
       for(const c of cands){
