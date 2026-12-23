@@ -1376,7 +1376,7 @@ const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.s
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
 function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],contentTypes:CONTENT_TYPES.slice(),demographics:DEMOGRAPHICS.slice(),blockedTags:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
-function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
+function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asuraFeeds:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
 const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.ratings:{};const out=RATING_KEYS.filter(k=>r[k]);return out.length?out:["safe"];};
@@ -2432,6 +2432,25 @@ async function getComixFeed(alId,fresh=false){
   }
   out.sort(chOrder);
   return comixFeeds[key]=out;
+}
+async function getAsuraFeed(id,fresh){
+  id=safeId(id);if(!id)return[];
+  const fk=contentScopeKey()+"|"+id;
+  if(fresh)delete asuraFeeds[fk];
+  if(asuraFeeds[fk])return asuraFeeds[fk];
+  try{
+    const r=await api(`/asura/series/${id}/chapters`);
+    const raw=r&&r.data&&Array.isArray(r.data)?r.data:[];
+    const out=[];
+    for(const rc of raw.slice().reverse()){
+      const cid=safeId(rc&&rc.id);if(!cid)continue;
+      const ch=rc.chapter||"?";const tl=safeText(rc.title||"",120);
+      const at=safeText(rc.created_at||rc.uploaded_at||rc.updated_at||"",40);
+      out.push({id:cid,ch:ch||"?",t:tl,full:tl+" Ch. "+ch,pages:0,at,grp:"Asura",src:"asura",slug:rc.slug||""});
+    }
+    out.sort(chOrder);
+    return asuraFeeds[fk]=out;
+  }catch(e){return asuraFeeds[fk]=[];}
 }
 function openSeriesChapter(ch){
   const url=safeExternal(ch&&ch.url);
@@ -3757,7 +3776,7 @@ async function series(id){
     // Start optional provider resolution immediately, but never let a slow
     // provider keep the whole series page blank when MangaDex has chapters.
     let md=storedMd(id)||safeId(MD_KNOWN_MATCHES[id]||"")||await settleWithin(mdOf(id,m).catch(()=>null),5000,null);
-    let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[];
+    let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[],asuraFeed=[];
     let extP=md?getExtFeed(md).catch(()=>[]):Promise.resolve([]);
     const loadMd=async()=>{
       if(!md)return;
