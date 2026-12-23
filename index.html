@@ -3757,7 +3757,7 @@ async function series(id){
     // Start optional provider resolution immediately, but never let a slow
     // provider keep the whole series page blank when MangaDex has chapters.
     let md=storedMd(id)||safeId(MD_KNOWN_MATCHES[id]||"")||await settleWithin(mdOf(id,m).catch(()=>null),5000,null);
-    let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[];
+    let mdFeed=[],ext=[],czFeed=[],czM=null,comixFeed=[],asuraM=null,asuraFeed=[];
     let extP=md?getExtFeed(md).catch(()=>[]):Promise.resolve([]);
     const loadMd=async()=>{
       if(!md)return;
@@ -3779,7 +3779,7 @@ async function series(id){
     };
     const czP=czMatch(id,m).catch(()=>null);
     const comixP=getComixFeed(id).catch(()=>[]);
-    const asuraP=()=>Promise.resolve(null);
+    const asuraP=Promise.resolve(null);
     const loadCz=async()=>{czM=await czP;if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
     const loadComix=async()=>{comixFeed=await comixP};
     const loadAsura=async()=>{asuraM=await asuraP;if(asuraM&&asuraM.id)asuraFeed=await getAsuraFeed(asuraM.id).catch(()=>[])};
@@ -4037,7 +4037,7 @@ async function series(id){
           }).join("");
           asureres.querySelectorAll("[data-asuraid]").forEach(b=>{
             const nid=safeId(b.dataset.asuraid);if(!nid)return;
-            st.asura=st.asura||{};st.asura[id]=nid;st.src=st.src||{};st.src[id]="asura";save();series(id);
+            b.onclick=()=>{st.asura=st.asura||{};st.asura[id]=nid;st.src=st.src||{};st.src[id]="asura";save();series(id)};
           });
         }catch(e){asureres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
       };
