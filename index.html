@@ -950,6 +950,15 @@ a.bd-msg-name:hover{text-decoration:underline}
 .btn:focus-visible,.more:focus-visible,.sqbtn:focus-visible,.iconbtn:focus-visible,.chip:focus-visible{outline:2px solid var(--neon-b);outline-offset:3px}
 .btn:disabled,.more:disabled,.sqbtn:disabled{box-shadow:none;scale:1}
 @media (prefers-reduced-motion:reduce){.btn,.more,.sqbtn,.iconbtn,.chip,.latest-tab,.seg button,.txtbtn,.reqfab{transition:none}.btn:active,.more:active,.sqbtn:active,.iconbtn:active,.chip:active,.latest-tab:active,.seg button:active,.txtbtn:active,.reqfab:active{scale:1}}
+/* delete buttons: same glow and press, in red */
+.btn.danger,.bd-del,.comment-delete{border-radius:12px;scale:1;transition:scale .14s cubic-bezier(.3,1.8,.5,1),background-color .14s,color .14s,border-color .14s,box-shadow .14s}
+.btn.danger:active,.btn.danger-solid:active,.bd-del:active,.comment-delete:active{scale:.94}
+.btn.danger,.btn.ghost.danger,.bd-del,.comment-delete{border:1px solid rgba(229,72,77,.55);box-shadow:0 0 10px rgba(229,72,77,.22);color:#ff6b5e}
+.btn.danger-solid{background:linear-gradient(135deg,#ff5a3c,#d92d4a);color:#fff;border-color:transparent;box-shadow:0 4px 16px rgba(229,72,77,.45)}
+@media (hover:hover){.btn.danger:hover,.btn.ghost.danger:hover,.bd-del:hover,.comment-delete:hover{border-color:#e5484d;box-shadow:0 0 16px rgba(229,72,77,.45)}
+  .btn.danger-solid:hover{background:linear-gradient(135deg,#ff5a3c,#d92d4a);box-shadow:0 6px 22px rgba(229,72,77,.6)}}
+.btn.danger:disabled,.bd-del:disabled{box-shadow:none;scale:1}
+@media (prefers-reduced-motion:reduce){.btn.danger,.bd-del,.comment-delete{transition:none}.btn.danger:active,.btn.danger-solid:active,.bd-del:active,.comment-delete:active{scale:1}}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
