@@ -1891,26 +1891,35 @@ async function alCached(key,ttl,q,v,opts){
 }
 function alRatingArgs(){
   const r=(st&&st.ratings)||{};
-  const allowPorn=r.pornographic===true;
-  const allowEcchi=r.suggestive===true||r.erotica===true||allowPorn;
+  const allowMature=r.erotica===true||r.pornographic===true;
+  const allowSuggestive=r.suggestive===true||allowMature;
   let args="";
-  if(!allowPorn)args+=",isAdult:false";
-  if(!allowEcchi)args+=",genre_not_in:[\"Ecchi\",\"Hentai\"]";
+  // AniList's isAdult flag covers mature titles; classify them locally so
+  // Erotica can be enabled without automatically enabling Hentai.
+  if(!allowMature)args+=",isAdult:false";
+  if(!allowSuggestive)args+=",genre_not_in:[\"Ecchi\",\"Hentai\"]";
+  else if(!r.pornographic)args+=",genre_not_in:[\"Hentai\"]";
   return args;
 }
-function alMediaAllowed(m){
-  if(!m||typeof m!=="object")return true;
-  const r=(st&&st.ratings)||{};
-  const allowPorn=r.pornographic===true;
-  const allowEcchi=r.suggestive===true||r.erotica===true||allowPorn;
-  if(m.isAdult===true&&!allowPorn)return false;
+function alMediaRating(m){
+  if(!m||typeof m!=="object")return "safe";
   const genres=Array.isArray(m.genres)?m.genres:[];
-  if(!allowEcchi&&(genres.includes("Ecchi")||genres.includes("Hentai")))return false;
-  if(!allowPorn&&genres.includes("Hentai"))return false;
-  return true;
+  const tags=Array.isArray(m.tags)?m.tags:[];
+  const tagAdult=tags.some(t=>t&&t.isAdult===true);
+  const hentai=genres.some(g=>String(g).toLowerCase()==="hentai")||
+    tags.some(t=>t&&/hentai|explicit sexual content/i.test(String(t.name||"")));
+  if(hentai)return "pornographic";
+  if(m.isAdult===true||tagAdult)return "erotica";
+  if(genres.some(g=>String(g).toLowerCase()==="ecchi"))return "suggestive";
+  return "safe";
 }
-const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
-const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
+function alMediaAllowed(m){
+  const rating=alMediaRating(m);
+  const r=(st&&st.ratings)||defaultRatings();
+  return r[rating]===true;
+}
+const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult}{id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
 const infoKey=n=>contentScopeKey()+"|"+n;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
@@ -2599,7 +2608,7 @@ let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
   try{
-    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`,{});
+    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`,{});
     hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
   }catch(e){console.error(e);hot.items=[]}
   return hot.items;
