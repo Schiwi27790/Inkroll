@@ -3079,7 +3079,9 @@ function expireChapterCaches(){
 if(typeof window!=="undefined"&&window.addEventListener)window.addEventListener("hashchange",expireChapterCaches);
 if(typeof document!=="undefined"&&document.addEventListener)document.addEventListener("visibilitychange",expireChapterCaches);
 const clearFeeds=()=>{for(const k of Object.keys(feeds))delete feeds[k];for(const k of Object.keys(extFeeds))delete extFeeds[k]};
-const chOrder=(a,b)=>{const na=chNum(a.ch),nb=chNum(b.ch);if(na!==null&&nb!==null)return na-nb;if(na!==null)return -1;if(nb!==null)return 1;return 0};
+const chOrder=(a,b)=>{const na=chNum(a.ch),nb=chNum(b.ch);if(na!==null&&nb!==null)return na-nb;if(na!==null)return 1;if(nb!==null)return -1;return 0};
+// Start/Continue should land on a real chapter, not a notice.
+const pickCont=(feed,cont,isRead)=>(cont&&chNum(cont.ch)!==null)?cont:([...feed].reverse().find(c=>chNum(c.ch)!==null&&isRead(c))||feed.find(c=>chNum(c.ch)!==null)||feed[0]);
 async function getFeed(id,fresh){
   id=safeId(id);if(!id)return[];
   const fk=contentScopeKey()+"|"+id;
@@ -3290,7 +3292,7 @@ async function series(id){
     const isRead=c=>read.has(c.id)||(readCh.size>0&&!!chKey(c.ch)&&readCh.has(chKey(c.ch)));
     const desc=(m.description||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()||"No description.";
     const cv=safeImg(m.coverImage&&(m.coverImage.extraLarge||m.coverImage.large||m.coverImage.medium),"");
-    const first=feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=(h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)))||first;
+    const first=feed.find(c=>chNum(c.ch)!==null)||feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=pickCont(feed,h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)),isRead);
     const authTxt=safeText(auth,120),statusTxt=safeText(cap(stat(m.status)),30),originTxt=safeText(langName(m.countryOfOrigin),20);
     const metaLine=[originTxt,authTxt,statusTxt].filter(Boolean).map(esc).join(" · ");
     const tagsHtml=(Array.isArray(m.genres)?m.genres:[]).map(g=>`<span>${esc(safeText(g,40))}</span>`).join("");
@@ -3603,8 +3605,8 @@ async function czSeries(slug){
     const fv=!!st.fav[sl];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
     const isRead=c=>read.has(c.id);
-    const first=feed[0];
-    const cont=(h&&h.cid&&feed.find(c=>c.id===h.cid))||first;
+    const first=feed.find(c=>chNum(c.ch)!==null)||feed[0];
+    const cont=pickCont(feed,h&&h.cid&&feed.find(c=>c.id===h.cid),isRead);
     document.title=safeText(title,80)+" – ItzMangaLoL";
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c);const when=c.at?("Updated "+agoIso(c.at)):"";return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
     const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>Comizy has no readable chapters for this series yet.</p></div>`;
