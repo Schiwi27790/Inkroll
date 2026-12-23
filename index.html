@@ -3616,7 +3616,7 @@ let chCacheAt=Date.now();
 function expireChapterCaches(){
   if(Date.now()-chCacheAt<CH_CACHE_TTL)return;
   chCacheAt=Date.now();
-  for(const o of [feeds,extFeeds,czFeeds,comixFeeds])for(const k of Object.keys(o))delete o[k];
+  for(const o of [feeds,extFeeds,czFeeds,comixFeeds,asuraFeeds])for(const k of Object.keys(o))delete o[k];
 }
 if(typeof window!=="undefined"&&window.addEventListener)window.addEventListener("hashchange",expireChapterCaches);
 if(typeof document!=="undefined"&&document.addEventListener)document.addEventListener("visibilitychange",expireChapterCaches);
