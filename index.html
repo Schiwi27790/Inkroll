@@ -2673,10 +2673,22 @@ async function serverCheckUpdates(force){
   const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
   const {items,unmatched}=await resolveUpdateItems(favEntries);
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
-  const opts={method:"POST",body:JSON.stringify({items,force:!!force,ratings:activeRatings()})};
-  if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(force?90000:30000);
-  const j=await syncRequest("/updates",opts);
-  if(!j||!j.ok)throw new Error("Update request failed");
+  const j={ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],at:Date.now()};
+  let okCount=0,lastErr=null;
+  for(let i=0;i<items.length;i+=8){
+    const part=items.slice(i,i+8);
+    try{
+      const opts={method:"POST",body:JSON.stringify({items:part,force:!!force,ratings:activeRatings()})};
+      if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(force?90000:45000);
+      const r=await syncRequest("/updates",opts);
+      if(!r||!r.ok)throw new Error("Update request failed");
+      Object.assign(j.updates,r.updates||{});
+      for(const k of ["checked","matched","failed"])j[k]+=safeNum(r[k]);
+      j.failedIds.push(...(Array.isArray(r.failedIds)?r.failedIds:[]));
+      okCount++;
+    }catch(e){lastErr=e;j.failed+=part.length;j.failedIds.push(...part.map(x=>String(x.al)))}
+  }
+  if(!okCount)throw lastErr;
   j.cached=false;
   j.unmatched=filterUnmatched(unmatched,j.updates);
   return j;
@@ -2796,7 +2808,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 }
 
 // ---- Home ----
-async function home(reset=true){
+async function home(reset=true,checked=false){
   if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
   try{
     // Don't call APIs for queries shorter than 2 chars
@@ -2805,10 +2817,9 @@ async function home(reset=true){
     const hotP = (reset && isMainHome && homeFeedTab==="hot") ? loadHot() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
-      if(st.autoCheck!==false&&Object.keys(st.fav||{}).length){
-        const at=location.hash;
-        try{await checkUpdates(false)}catch(e){latestErr=e;console.error("Followed-source updates failed",e)}
-        if(location.hash!==at||homeFeedTab!=="new")return;
+      if(!checked&&st.autoCheck!==false&&Object.keys(st.fav||{}).length){
+        const at=location.hash,run=checkUpdates(false);
+        if(chkBusy)run.then(()=>{if(location.hash===at&&homeFeedTab==="new"&&!$("#q").value.trim())home(true,true)}).catch(e=>console.error("Followed-source updates failed",e));
       }
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
@@ -2873,6 +2884,7 @@ async function home(reset=true){
       }).join(""):"";
       const cards=active==="new"
         ?(followedCards?'<div class="grid">'+followedCards+'</div>':
+          chkBusy?'<div class="empty"><div class="orb">'+IC.refresh+'</div><h3>Checking for new chapters…</h3><p>This can take a minute for a large library.</p></div>':
           (latestErr||updStatus==="error"?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load new updates</h3><p>'+esc(updError||"Check your connection and retry.")+'</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
           '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>'+(Object.keys(st.fav||{}).length?"No new chapters found":"Follow series to see new chapters")+'</h3><p>'+(Object.keys(st.fav||{}).length?"Checked Comizy, MangaDex, WeebCentral, Aqua Manga and Madara Scans.":"Your followed series will be checked across all available sources.")+'</p></div>'))
         :(browse.items.length?'<div class="grid">'+browse.items.map(alCard).join("")+'</div>':
