@@ -3132,9 +3132,8 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
   if(mdFeed.length)return "md";
   return "";
 }
-function mergeChapterFeeds(mdFeed,czFeed){
+function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[]){
   const byChapter=new Map();
-  // Keep both providers in one list; prefer Comizy for duplicate chapter numbers.
   for(const c of (Array.isArray(mdFeed)?mdFeed:[])){
     const key=chKey(c&&c.ch);if(!key)continue;
     byChapter.set(key,{...c,src:"md",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"md"}))});
@@ -3142,6 +3141,11 @@ function mergeChapterFeeds(mdFeed,czFeed){
   for(const c of (Array.isArray(czFeed)?czFeed:[])){
     const key=chKey(c&&c.ch);if(!key)continue;
     byChapter.set(key,{...c,src:"cz",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"cz"}))});
+  }
+  // Comix.li has the most complete English feed for The Stellar Swordmaster.
+  for(const c of (Array.isArray(comixFeed)?comixFeed:[])){
+    const key=chKey(c&&c.ch);if(!key)continue;
+    byChapter.set(key,{...c,src:"comix",versions:(Array.isArray(c.versions)?c.versions:[]).map(v=>({...v,src:"comix"}))});
   }
   return [...byChapter.values()].sort(chOrder);
 }
@@ -3190,7 +3194,7 @@ async function series(id){
       if(!m)throw alErr;
     }
     const t=titleOf(m);
-    let [md,czM]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null)]);
+    let [md,czM,comixFeed]=await Promise.all([mdOf(id,m),czMatch(id,m).catch(()=>null),getComixFeed(id).catch(()=>[])]);
     let mdFeed=[],ext=[],czFeed=[];
     // Fetch both providers at the same time; a slow source must not hold back the other.
     const loadMd=async()=>{
@@ -3211,10 +3215,10 @@ async function series(id){
     };
     const loadCz=async()=>{if(czM&&czM.id)czFeed=await getCzFeed(czM.id).catch(()=>[])};
     await Promise.all([loadMd(),loadCz()]);
-    const allFeed=mergeChapterFeeds(mdFeed,czFeed);
+    const allFeed=mergeChapterFeeds(mdFeed,czFeed,comixFeed);
     const selectedSrc=storedSrc(id)||"all";
-    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:allFeed;
-    const src=selectedSrc==="all"?(czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":""):selectedSrc;
+    const feed=selectedSrc==="cz"?czFeed:selectedSrc==="md"?mdFeed:selectedSrc==="comix"?comixFeed:allFeed;
+    const src=selectedSrc==="all"?(comixFeed.length?"comix":czFeed.length&&mdFeed.length?"both":czFeed.length?"cz":mdFeed.length?"md":""):selectedSrc;
     const auth=Array.isArray(m.staff&&m.staff.edges)?m.staff.edges.map(e=>e&&e.node&&e.node.name&&e.node.name.full).filter(Boolean).join(", "):"";
     const h=(st.hist[id]&&typeof st.hist[id]==="object")?st.hist[id]:null,fv=!!st.fav[id];
     const read=new Set((h&&Array.isArray(h.done)?h.done:[]).filter(x=>typeof x==="string"));
@@ -3229,8 +3233,8 @@ async function series(id){
     const officials=officialLinks(m),totalCh=safeNum(m.chapters);
     const offHtml=officials.length?`<div class="official"><span class="offlabel">${officials.some(o=>o.kind==="read")?"Read officially":"Official links"}</span><div class="offbtns">${officials.map(o=>`<a class="offa" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.site)} ${IC.extSm}</a>`).join("")}</div></div>`:"";
     const gapNote=feed.length&&totalCh&&feed.length<totalCh?`<p class="gapnote">Showing ${feed.length} readable chapters from Comizy and MangaDex. AniList lists the series chapter count but does not provide readable chapters.</p>`:"";
-    const srcNote=(czFeed.length||mdFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":"MangaDex"}</span><span>${selectedSrc==="all"?"Combined list: "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex. Comizy takes priority for duplicate chapter numbers.":selectedSrc==="cz"?"Showing chapters supplied by Comizy.":"Showing chapters supplied by MangaDex."}</span></p>`:"";
-    const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on MangaDex or Comizy yet. Use the official links to read it at the source.":"No readable English chapters were found on MangaDex or Comizy for this series. It may be licensed elsewhere."}</p></div>`;
+    const srcNote=(czFeed.length||mdFeed.length||comixFeed.length)?`<p class="srcnote"><span class="srcbadge">${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":"Comix.li"}</span><span>${selectedSrc==="all"?"Combined list: "+comixFeed.length+" Comix.li · "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex.":selectedSrc==="cz"?"Showing chapters supplied by Comizy.":selectedSrc==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li."}</span></p>`:"";
+    const emptyCh=feed.length?"":`<div class="empty"><div class="orb">${IC.bookBig}</div><h3>No readable chapters found</h3><p>${ext.length||officials.length?"This series has no readable chapters on the connected sources yet. Use the official links to read it at the source.":"No readable English chapters were found on the connected sources for this series."}</p></div>`;
     const chsHtml=feed.length?`<div class="chs">${[...feed].reverse().map(c=>{const rd=isRead(c),nv=(c.versions||[]).length;const when=c.at?("Updated "+agoIso(c.at)):(safeNum(c.pages)?safeNum(c.pages)+" pages":"");return `<button class="ch${rd?" read":""}" type="button" data-c="${esc(c.id)}"><span class="chnum">${rd?IC.checkSm:""}Chapter ${esc(chLabel(c))}</span>${c.t?`<span class="cht">${esc(c.t)}</span>`:""}<em>${esc(when)}${nv>1?` · ${nv} versions`:""} ${IC.chevRsm}</em></button>`}).join("")}</div>`:"";
     const statCells=[];
     if(safeNum(m.averageScore))statCells.push(`<div><b>${safeNum(m.averageScore)}<em>/100</em></b><span>AniList score</span></div>`);
@@ -3279,6 +3283,7 @@ async function series(id){
         <button class="chip${selectedSrc==="all"?" on":""}" type="button" data-list-source="all">All sources</button>
         <button class="chip${selectedSrc==="cz"?" on":""}" type="button" data-list-source="cz">Comizy${czFeed.length?" ("+czFeed.length+")":""}</button>
         <button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex${mdFeed.length?" ("+mdFeed.length+")":""}</button>
+        <button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li${comixFeed.length?" ("+comixFeed.length+")":""}</button>
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
@@ -3293,10 +3298,11 @@ async function series(id){
       </div>
       <div class="srcpanel">
         <div class="srcnow">
-          <span>Chapter list: <b>${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":"MangaDex"}</b></span>
+          <span>Chapter list: <b>${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":"Comix.li"}</b></span>
           <div class="srcacts">
             ${mdFeed.length?`<button class="btn ghost" type="button" id="srcmd"${src==="md"?" disabled":""}>Use MangaDex</button>`:""}
             ${czFeed.length?`<button class="btn ghost" type="button" id="srccz"${src==="cz"?" disabled":""}>Use Comizy</button>`:""}
+            ${comixFeed.length?`<button class="btn ghost" type="button" id="srccomix"${src==="comix"?" disabled":""}>Use Comix.li</button>`:""}
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
           </div>
         </div>
@@ -3337,11 +3343,11 @@ async function series(id){
     };
     app.querySelectorAll("[data-list-source]").forEach(b=>b.onclick=()=>{
       const next=b.dataset.listSource;
-      if(!["all","cz","md"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
+      if(!["all","cz","md","comix"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
       st.src=st.src||{};
       if(next==="all")delete st.src[id];else st.src[id]=next;
       save();
-      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:allFeed;
+      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:next==="comix"?comixFeed:allFeed;
       const list=app.querySelector(".chapter-source-tabs");
       if(list)list.querySelectorAll("[data-list-source]").forEach(x=>x.classList.toggle("on",x.dataset.listSource===next));
       const count=app.querySelector(".chaphead .pill-count");
@@ -3349,8 +3355,8 @@ async function series(id){
       app.querySelectorAll(".srcnote,.gapnote,.chs,.empty").forEach(x=>x.remove());
       const note= document.createElement("p");
       note.className="srcnote";
-      if(czFeed.length||mdFeed.length){
-        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":"MangaDex")+'</span><span>'+(next==="all"?"Combined list: "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex. Comizy takes priority for duplicate chapter numbers.":next==="cz"?"Showing chapters supplied by Comizy.":"Showing chapters supplied by MangaDex.")+'</span>';
+      if(czFeed.length||mdFeed.length||comixFeed.length){
+        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":"Comix.li")+'</span><span>'+(next==="all"?"Combined list: "+comixFeed.length+" Comix.li · "+czFeed.length+" Comizy · "+mdFeed.length+" MangaDex.":next==="cz"?"Showing chapters supplied by Comizy.":next==="md"?"Showing chapters supplied by MangaDex.":"Showing chapters supplied by Comix.li; open chapters on Comix.li.")+'</span>';
         list?.insertAdjacentElement("afterend",note);
       }
       const chapterHtml=nextFeed.length?'<div class="chs">'+[...nextFeed].reverse().map(c=>{
@@ -3362,13 +3368,15 @@ async function series(id){
       noteAnchor?.insertAdjacentHTML("afterend",chapterHtml);
       app.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{
         const c=nextFeed.find(v=>v.id===safeId(x.dataset.c));
+        if(c&&c.src==="comix"){openSeriesChapter(c);return}
         location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md");
       });
       const srcLabel=app.querySelector(".srcnow b");
-      if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":"MangaDex";
-      const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcAutoBtn=$("#srcauto");
+      if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":"Comix.li";
+      const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcComixBtn=$("#srccomix"),srcAutoBtn=$("#srcauto");
       if(srcMdBtn)srcMdBtn.disabled=next==="md";
       if(srcCzBtn)srcCzBtn.disabled=next==="cz";
+      if(srcComixBtn)srcComixBtn.disabled=next==="comix";
       if(srcAutoBtn)srcAutoBtn.hidden=next==="all";
     });
     bindRails(app);
@@ -3378,8 +3386,8 @@ async function series(id){
     }
     initComments(id);
     initCommentDelete();
-    const go=$("#go");if(go)go.onclick=()=>location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md");
-    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
+    const go=$("#go");if(go)go.onclick=()=>{if(cont&&cont.src==="comix"){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md")};
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&c.src==="comix"){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
     const srcBtn=$("#srcbtn"),srcBox=$("#srcbox"),srcQ=$("#srcq"),srcGo=$("#srcgo"),srcRes=$("#srcres");
     const setSrcPane=k=>{
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.classList.toggle("on",b.dataset.srctab===k));
