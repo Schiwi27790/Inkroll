@@ -2331,10 +2331,11 @@ function storedMd(id){
   return md;
 }
 function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"?v:""}
-const alCard=m=>{
+const alCard=(m,opts)=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
-  const u=m.__upd||(st.upd&&st.upd[id]);
+  const localOk=!opts||opts.local!==false;
+  const u=m.__upd||(localOk&&st.upd&&st.upd[id]);
   const ch=u&&u.ch?("Ch. "+safeText(u.ch,20)):"";
   const badge=ch||(m.format==="ONE_SHOT"?"One-shot":origin);
   const right=u?(agoIso(u.at)||""):"";
@@ -2434,7 +2435,7 @@ function hotHTML(){
     <div class="sechead"><div><h2 class="sec-title">Trending</h2><p class="sec-sub">Popular series on AniList — not a live chapter feed</p></div>
       <div class="sechd-r"><span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button></div>
     </div>
-    <div class="rail">${hot.items.map(alCard).join("")}</div>
+    <div class="rail">${hot.items.map(m=>alCard(m,{local:false})).join("")}</div>
   </section>`;
 }
 // ---- "Because you saved ..." recommendations ----
@@ -2946,7 +2947,7 @@ async function home(reset=true){
         <button class="latest-tab${active==="hot"?" active":""}" type="button" data-feed-tab="hot" aria-pressed="${active==="hot"}">Hot</button>
         <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
       </div>`;
-      const cards=browse.items.length?'<div class="grid">'+browse.items.map(alCard).join("")+'</div>':
+      const cards=browse.items.length?'<div class="grid">'+browse.items.map(m=>alCard(m,{local:active!=="hot"})).join("")+'</div>':
         (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load '+(active==="new"?"new":"hot")+' updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
         '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>'+(active==="new"?"No new chapters match your filters.":"Trending series will appear here.")+'</p></div>');
       homeBody=`${sectionHtml.upd}<section class="section latest-page">
