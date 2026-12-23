@@ -2642,14 +2642,15 @@ async function resolveUpdateItems(favEntries){
   let dirty=false;
   const deadline=Date.now()+25000;
   for(let i=0;i<favEntries.length;i+=4){
-    if(Date.now()>deadline)break;
     await Promise.all(favEntries.slice(i,i+4).map(async([alKey,f])=>{
       const al=safeAl(alKey)||safeId(alKey);if(!al)return;
       // AniList is the canonical series identity; resolve both reading sources independently.
       const m=cachedMedia(al)||favAsMedia(f);
       let md=storedMd(al),cz=safeId((st.cz||{})[al]||"");
-      if(!md){try{md=await mdOf(al,m,3)}catch(e){}}
-      if(!cz){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
+      // Out of lookup time: still check the series (by title); match it on a later run.
+      const late=Date.now()>deadline;
+      if(!md&&!late){try{md=await mdOf(al,m,3)}catch(e){}}
+      if(!cz&&!late){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
       const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
       const aquaTitle=wcTitle,madaraTitle=wcTitle;
       if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle,aquaTitle,madaraTitle});
