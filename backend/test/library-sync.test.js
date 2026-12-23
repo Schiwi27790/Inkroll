@@ -451,14 +451,19 @@ test("proxy routes are served in-process when MD_API is not configured", async (
     });
   };
   try {
-    const res = await worker.fetch(new Request("https://api.test/manga?limit=1", {
-      headers: { Origin: "https://itzmangalol.online" },
-    }), env);
-    assert.equal(res.status, 200);
-    assert.match(seen, /^https:\/\/api\.mangadex\.org\/manga\?limit=1$/);
-    assert.equal(res.headers.get("access-control-allow-origin"), "https://itzmangalol.online");
-    const j = await res.json();
-    assert.equal(j.data.id, "md-1");
+    for (const [path, upstream] of [
+      ["/manga?limit=1", /^https:\/\/api\.mangadex\.org\/manga\?limit=1$/],
+      ["/chapter?limit=1", /^https:\/\/api\.mangadex\.org\/chapter\?limit=1$/],
+    ]) {
+      const res = await worker.fetch(new Request("https://api.test" + path, {
+        headers: { Origin: "https://itzmangalol.online" },
+      }), env);
+      assert.equal(res.status, 200, `${path} is served by the in-process proxy`);
+      assert.match(seen, upstream);
+      assert.equal(res.headers.get("access-control-allow-origin"), "https://itzmangalol.online");
+      const j = await res.json();
+      assert.equal(j.data.id, "md-1");
+    }
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -3272,7 +3272,8 @@ async function handleDeleteChat(request, env, id) {
 
 function isProxyPath(pathname) {
   return pathname === "/manga" || pathname.startsWith("/manga/") ||
-    pathname.startsWith("/chapter/") || pathname.startsWith("/at-home/") ||
+    pathname === "/chapter" || pathname.startsWith("/chapter/") ||
+    pathname.startsWith("/at-home/") ||
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/");
