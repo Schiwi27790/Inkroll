@@ -1925,7 +1925,7 @@ const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
   const ik=infoKey(n);
   if(info[ik])return info[ik];
-  const d=await alCached("media:"+n,12*3600*1000,MEDIA,{id:n});
+  const d=await alCached("media:v2:"+n,12*3600*1000,MEDIA,{id:n});
   const m=d&&d.Media;if(!m)throw new Error("Series not found");
   return info[ik]=m;
 };
@@ -1933,7 +1933,7 @@ const cachedMedia=id=>{
   const n=safeNum(id);if(!n)return null;
   const ik=infoKey(n);
   if(info[ik])return info[ik];
-  const c=alCacheGet("media:"+n,30*864e5);
+  const c=alCacheGet("media:v2:"+n,30*864e5);
   const m=c&&c.data&&c.data.Media;
   return m&&typeof m==="object"?m:null;
 };
@@ -2608,7 +2608,7 @@ let hot={items:[]};
 async function loadHot(){
   if(hot.items.length) return hot.items;
   try{
-    const d=await alCached("hot",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`,{});
+    const d=await alCached("hot:rating-v2",10*60*1000,`query{Page(page:1,perPage:12){media(type:MANGA,sort:[TRENDING_DESC,POPULARITY_DESC]${alRatingArgs()}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`,{});
     hot.items=((d&&d.Page&&d.Page.media)||[]).filter(m=>m&&m.format!=="NOVEL"&&alMediaAllowed(m));
   }catch(e){console.error(e);hot.items=[]}
   return hot.items;
