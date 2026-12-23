@@ -2322,7 +2322,7 @@ function storedMd(id){
   if(!md){for(const [m,alv] of Object.entries(st.mdal||{})){if(String(alv)===String(id)&&safeId(m)){md=safeId(m);break}}}
   return md;
 }
-function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"?v:""}
+function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"?v:""}
 const alCard=m=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
