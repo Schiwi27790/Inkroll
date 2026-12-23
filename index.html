@@ -3289,6 +3289,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 
 // ---- Home ----
 async function home(reset=true){
+  if(filt.genre&&blockedNames().includes(filt.genre))filt.genre="";
   if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0,latestCzPage:1,latestWcPage:1};skeletonHome();}
   const mine=browse;
   try{
@@ -3336,7 +3337,7 @@ async function home(reset=true){
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
     const genreChips=()=>`<div class="genre-row" role="group" aria-label="Genre filter">
         <button type="button" class="chip${filt.genre?"":" on"}" data-genre="" aria-pressed="${!filt.genre}">All</button>
-        ${GENRES.map(g=>`<button type="button" class="chip${filt.genre===g?" on":""}" data-genre="${esc(g)}" aria-pressed="${filt.genre===g}">${esc(g)}</button>`).join("")}
+        ${GENRES.filter(g=>!blockedNames().includes(g)).map(g=>`<button type="button" class="chip${filt.genre===g?" on":""}" data-genre="${esc(g)}" aria-pressed="${filt.genre===g}">${esc(g)}</button>`).join("")}
       </div>`;
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:(isMainHome?"Latest Update":"Browse");
