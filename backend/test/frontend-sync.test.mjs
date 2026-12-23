@@ -669,6 +669,36 @@ test("New tab renders latest MangaDex chapter releases", async () => {
   }
 });
 
+test("New tab latest releases also update followed-series rail and MangaDex mapping", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  try {
+    const sandbox = makeSandbox();
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest9", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      st.fav = { "7002": { t: "Latest Release B", cover: "", since: "2026-12-01T00:00:00Z" } };
+      await latestUpdates(new Set(), browse);
+      return {
+        upd: JSON.parse(JSON.stringify(st.upd || {})),
+        md: JSON.parse(JSON.stringify(st.md || {})),
+        cards: savedCards().join(""),
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-followed-sync.js", timeout: 30000 });
+    assert.equal(result.upd && result.upd["7002"] && String(result.upd["7002"].ch), "9", "followed series gets the new chapter from the New feed");
+    assert.equal(result.md && result.md["7002"], "md-7002", "MangaDex mapping from the latest feed is persisted");
+    assert.ok(result.cards.includes("Latest Release B") && result.cards.includes("Ch. 9"), "followed rail renders the new chapter card");
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
 test("pending New tab fetch does not clobber navigation or a reset browse state", async () => {
   resetLatestFixtures();
   fixtures.latest = latestRows();

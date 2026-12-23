@@ -2374,9 +2374,30 @@ function mdLatestSlice(off){
   if(mdLatestCache.size>4)mdLatestCache.delete(mdLatestCache.keys().next().value);
   return p;
 }
+function mergeFollowedFeedUpdates(items){
+  if(!Array.isArray(items)||!items.length)return 0;
+  let changed=0;
+  for(const m of items){
+    const id=safeAl(m&&m.id),u=m&&m.__upd;
+    if(!id||!u||!st.fav||!st.fav[id])continue;
+    const cid=safeId(u.cid)||safeId("md-"+String(u.ch||"").replace(/[^A-Za-z0-9._-]/g,""));
+    if(!cid)continue;
+    const c={cid,ch:safeText(u.ch??"",20),at:safeText(u.at||"",40),url:"",src:"md"};
+    keepLatest(id,c);
+    const picks=pickUnreadCh([c],st.fav[id],st.hist&&st.hist[id],st.lastSeen&&st.lastSeen[id],st.dismissed&&st.dismissed[id],3);
+    if(picks&&picks.length){
+      const old=st.upd&&st.upd[id];
+      keepNewestUpdate(id,picks[0]);
+      const now=st.upd&&st.upd[id];
+      if(now&&(!old||old.cid!==now.cid||old.ch!==now.ch||old.at!==now.at))changed++;
+    }
+  }
+  flushLatest();
+  return changed;
+}
 async function latestUpdates(existing,state=browse){
   const out=[],seen=new Set(existing||[]);
-  let off=safeNum(state.latestOff),more=off<LATEST_MAX_OFFSET;
+  let off=safeNum(state.latestOff),more=off<LATEST_MAX_OFFSET,mapDirty=false;
   for(let n=0;n<3&&out.length<LATEST_PAGE_SIZE&&more;n++){
     if(off>=LATEST_MAX_OFFSET){more=false;break}
     const r=await mdLatestSlice(off);
@@ -2397,7 +2418,7 @@ async function latestUpdates(existing,state=browse){
       const al=safeAl(links.al);
       if(!mid||!al||seen.has(al))continue;
       seen.add(al);hints.push([al,mid]);
-      cands.push({id:al,ch:safeText(a.chapter??"",20).trim(),at:safeText(a.readableAt||"",40)});
+      cands.push({id:al,cid:safeId(ch.id),ch:safeText(a.chapter??"",20).trim(),at:safeText(a.readableAt||"",40)});
       if(cands.length>=50)break;
     }
     if(cands.length){
@@ -2411,13 +2432,22 @@ async function latestUpdates(existing,state=browse){
         if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
         const _eo=effOrigin();if(_eo&&m.countryOfOrigin!==_eo)continue;
         if(filt.status&&m.status!==filt.status)continue;
-        out.push({...m,__upd:{ch:c.ch,at:c.at}});
+        out.push({...m,__upd:{cid:c.cid,ch:c.ch,at:c.at,src:"md"}});
       }
     }
-    for(const [al,mid] of hints)mdHint[contentScopeKey()+"|"+al]=mid;
+    for(const [al,mid] of hints){
+      mdHint[contentScopeKey()+"|"+al]=mid;
+      // Persist the MangaDex link resolved from the global latest feed so
+      // followed-series update checks find the same series/chapters.
+      if(st.fav&&st.fav[al]&&safeId(st.md&&st.md[al])!==mid){
+        st.md=st.md||{};st.md[al]=mid;mapDirty=true;
+      }
+    }
     off+=LATEST_SLICE;state.latestOff=off;
   }
   if(state.latestOff>=LATEST_MAX_OFFSET)more=false;
+  const followedChanged=mergeFollowedFeedUpdates(out);
+  if(followedChanged||mapDirty)save();
   return {items:out,more};
 }
 let hot={items:[]};
