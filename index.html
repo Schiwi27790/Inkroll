@@ -3061,6 +3061,16 @@ async function importList(file){
   if(added)checkUpdates(false)}
 // ---- Series ----
 const feeds={},extFeeds={};
+// Chapter lists are only reused for 2 minutes, so reopening a series shows new chapters.
+const CH_CACHE_TTL=2*60*1000;
+let chCacheAt=Date.now();
+function expireChapterCaches(){
+  if(Date.now()-chCacheAt<CH_CACHE_TTL)return;
+  chCacheAt=Date.now();
+  for(const o of [feeds,extFeeds,czFeeds,comixFeeds])for(const k of Object.keys(o))delete o[k];
+}
+if(typeof window!=="undefined"&&window.addEventListener)window.addEventListener("hashchange",expireChapterCaches);
+if(typeof document!=="undefined"&&document.addEventListener)document.addEventListener("visibilitychange",expireChapterCaches);
 const clearFeeds=()=>{for(const k of Object.keys(feeds))delete feeds[k];for(const k of Object.keys(extFeeds))delete extFeeds[k]};
 const chOrder=(a,b)=>{const na=chNum(a.ch),nb=chNum(b.ch);if(na!==null&&nb!==null)return na-nb;if(na!==null)return -1;if(nb!==null)return 1;return 0};
 async function getFeed(id,fresh){
@@ -3218,6 +3228,7 @@ function communityCard(sub){
   return posterCard({href:"#/m/"+encodeURIComponent(id),id,t,cover,badge:"Community",left:safeText(sub&&sub.type||"Manga",20),right:chCount?(chCount+" ch"):""});
 }
 async function series(id){
+  expireChapterCaches();
   id=safeAl(id);if(!id){location.hash="#/";return}
   view="series";loading();window.scrollTo(0,0);
   try{
