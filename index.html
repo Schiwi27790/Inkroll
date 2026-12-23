@@ -1346,7 +1346,9 @@ function normalizeSettings(raw){
   if(typeof raw.fit==="boolean")base.fit=raw.fit;
   if(typeof raw.saver==="boolean")base.saver=raw.saver;
   if(typeof raw.autoCheck==="boolean")base.autoCheck=raw.autoCheck;
-  if(typeof raw.origin==="string"&&/^(|JP|KR|CN)$/.test(raw.origin))base.origin=raw.origin;
+  // The home origin filter UI was removed; ignore any stale synced/legacy origin
+  // so it cannot silently turn the New feed into MangaDex-only old releases.
+  base.origin="";
   base.homeSections=normalizeHomeSections(raw.homeSections);
   base.hiddenSections=normalizeHiddenSections(raw.hiddenSections);
   base.profilePrivacy=normalizeProfilePrivacy(raw.profilePrivacy);
@@ -2416,8 +2418,9 @@ const BROWSE_VIEWS={
   all:{lang:"",sort:"LATEST",title:"Browse all – ItzMangaLoL"}
 };
 const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhwa|manga|all)(?:\/|$)/);return m?BROWSE_VIEWS[m[1]]:null};
-/* Effective origin filter: preset Browse pages use their own lang; otherwise the user's personal filter. */
-const effOrigin=()=>curBrowse()?filt.lang:(st.origin||"");
+/* Effective origin filter: preset Browse pages use their own lang; the retired
+   personal origin setting must not filter the multi-source Home New feed. */
+const effOrigin=()=>curBrowse()?filt.lang:"";
 const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format genres}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
@@ -4649,7 +4652,7 @@ app.addEventListener("click",e=>{
 const infoModal=$("#infoModal");
 const INFO={
   help:{title:"How it works",html:`<h4>Finding series</h4>
-<p>Explore shows English chapter updates from MangaDex by default. You can also filter by genre, origin, status, or switch to AniList popularity and trending lists. Search works across both sources.</p>
+<p>Explore shows English chapter updates from MangaDex, Comizy and WeebCentral by default. You can also switch to AniList popularity and trending lists. Search works across both sources.</p>
 <h4>Reading</h4>
 <p>Open a series and pick a chapter. Scroll mode reads continuously; paged mode flips one page at a time. Tap the reader to show controls, and change the default in Settings.</p>
 <h4>Where chapters come from</h4>

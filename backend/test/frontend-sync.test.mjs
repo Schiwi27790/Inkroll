@@ -761,6 +761,60 @@ test("New tab merges latest chapters from MangaDex, Comizy and WeebCentral", asy
   }
 });
 
+test("New tab ignores a stale saved origin filter and still merges all sources", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  fixtures.comizyLatest = [
+    { slug: "fresh-comizy", title: "Fresh Comizy", cover: "", chapter: "8", at: "2026-12-23T09:30:00.000Z" },
+  ];
+  fixtures.weebLatest = [
+    {
+      seriesId: "01STALEORIGIN0000000000000",
+      title: "Fresh Weeb",
+      cover: "https://temp.compsci88.com/cover/fallback/fresh.jpg",
+      chapter: "2",
+      at: "2026-12-23T09:20:00.000Z",
+      url: "https://weebcentral.com/chapters/01STALEORIGINCHAPTER000001",
+      seriesUrl: "https://weebcentral.com/series/01STALEORIGIN0000000000000",
+    },
+  ];
+  try {
+    const sandbox = makeSandbox();
+    sandbox.__fx = fixtures;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest14", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      // Legacy saved/synced origin filter from the removed Home filter UI.
+      localStorage.setItem(settingsKeyFor(gUser), JSON.stringify({ origin: "KR", theme: "dark", ratings: defaultRatings() }));
+      localStorage.setItem(storeKey, JSON.stringify({ originFilter: "KR" }));
+      loadState();
+      const originAfterLoad = st.origin;
+      homeFeedTab = "new";
+      await home(true);
+      return {
+        originAfterLoad,
+        originAfterHome: st.origin,
+        order: browse.items.map(feedCardKey),
+        czCalls: __fx.comizyLatestCalls.slice(),
+        wcCalls: __fx.weebLatestCalls.slice(),
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab-legacy-origin.js", timeout: 30000 });
+    assert.equal(result.originAfterLoad, "", "stale origin filter is cleared on load");
+    assert.equal(result.originAfterHome, "", "origin filter stays cleared after rendering Home");
+    assert.equal(result.czCalls.join(","), "1", "Comizy latest is requested despite the legacy origin filter");
+    assert.equal(result.wcCalls.join(","), "1", "WeebCentral latest is requested despite the legacy origin filter");
+    assert.ok(result.order.includes("cz:fresh-comizy"), "Comizy release appears in the New feed");
+    assert.ok(result.order.includes("wc:01STALEORIGIN0000000000000"), "WeebCentral release appears in the New feed");
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
 test("New tab pagination advances extra-source pages and dedupes mixed items", async () => {
   resetLatestFixtures();
   fixtures.latest = [];
