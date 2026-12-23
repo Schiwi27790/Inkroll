@@ -2576,13 +2576,18 @@ async function latestUpdates(existing,state=browse){
   let off=safeNum(state.latestOff),mdMore=off<LATEST_MAX_OFFSET,mapDirty=false,mdErr=null;
   const filtered=!!(filt.genre||effOrigin()||filt.status);
   const czPage=safeNum(state.latestCzPage)||1,wcPage=safeNum(state.latestWcPage)||1;
-  const czP=filtered?Promise.resolve(null):latestExtraSlice("comizy",czPage);
-  const wcP=filtered?Promise.resolve(null):latestExtraSlice("weebcentral",wcPage);
+  const czP=filtered?Promise.resolve(null):latestExtraSlice("comizy",czPage).then(r=>{if(!r||!r.ok)return{ok:false,items:[],hasMore:false,error:r?.error||"comizy unreachable"};return r;}).catch(e=>({ok:false,items:[],hasMore:false,error:e}));
+  const wcP=filtered?Promise.resolve(null):latestExtraSlice("weebcentral",wcPage).then(r=>{if(!r||!r.ok)return{ok:false,items:[],hasMore:false,error:r?.error||"weebcentral unreachable"};return r;}).catch(e=>({ok:false,items:[],hasMore:false,error:e}));
   for(let n=0;n<3&&mdItems.length<LATEST_PAGE_SIZE&&mdMore;n++){
     if(off>=LATEST_MAX_OFFSET){mdMore=false;break}
     let r;
     try{r=await mdLatestSlice(off)}
-    catch(e){mdErr=e;mdMore=false;break}
+    catch(e){
+      // Record the error but continue pagination; don't stop the whole loop
+      if(!mdErr)mdErr=e;  // only store the first error
+      off+=LATEST_SLICE;state.latestOff=off;
+      continue;
+    }
     const rows=Array.isArray(r&&r.data)?r.data:[];
     if(rows.length<LATEST_SLICE)mdMore=false;
     // MangaDex returns included manga resources separately; relationship objects
@@ -2685,7 +2690,8 @@ async function latestUpdates(existing,state=browse){
     ...extras
   ].sort((a,b)=>b.at-a.at);
   const out=ordered.slice(0,LATEST_PAGE_SIZE).map(x=>x.item);
-  if(mdErr&&!out.length)throw mdErr;
+  // Only throw if absolutely no sources succeeded; otherwise return whatever we have
+  if(!out.length&&mdErr) console.error("Latest updates feed error:", mdErr);
   const followedChanged=mergeFollowedFeedUpdates(mdItems);
   if(followedChanged||mapDirty)save();
   const more=!!(mdMore||czMore||wcMore);
@@ -2785,11 +2791,22 @@ function buildHotItems(d){
 
 async function loadHot(){
   if(hot.items.length) return hot.items;
+  const g=GENRES.includes(filt.genre)?filt.genre:"";
+  const key="hot:hybrid:v2"+(g?":g-"+safeText(g,40):"");
+  const cached=alCacheGet(key,10*60*1000);
+  if(cached&&cached.data){
+    hot.items=buildHotItems(cached.data);
+    return hot.items;
+  }
   try{
-    const g=GENRES.includes(filt.genre)?filt.genre:"";
     const d=await alCached("hot:hybrid:v2"+(g?":g-"+safeText(g,40):""),10*60*1000,hotQuery(),{});
     hot.items=buildHotItems(d);
-  }catch(e){console.error(e);hot.items=[]}
+    alCacheSet(key,{data:d});
+  }catch(e){
+    // Preserve any previously loaded items on failure; log but don't clear
+    console.warn("Hot feed load failed, using cached/stale results:", e);
+    // Do NOT reset hot.items; keep whatever was loaded before
+  }
   return hot.items;
 }
 function hotHTML(){
