@@ -40,3 +40,5 @@ database_id = "REPLACE_WITH_D1_DATABASE_ID"
 [[r2_buckets]]
 binding = "UPLOADS"
 bucket_name = "itzmangalol-uploads"
+
+[previews]
