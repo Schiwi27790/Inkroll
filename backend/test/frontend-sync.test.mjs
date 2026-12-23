@@ -31,6 +31,12 @@ const fixtures = {
   feeds: new Map(),
   posts: [], // recorded POST /updates bodies
   failUpdates: false,
+  // MangaDex /chapter latest-release fixtures + hooks
+  latest: [],
+  latestIncluded: [],
+  latestCalls: 0,
+  failLatest: false,
+  holdLatest: null,
 };
 
 fixtures.anilist.set(1001, {
@@ -126,6 +132,19 @@ function makeFetch() {
     if (u.startsWith(MD_PROXY)) {
       const p = u.slice(MD_PROXY.length);
       if (p.startsWith("/cz/")) return json({ error: "not found" }, 404);
+      // MangaDex latest chapter feed used by the Home New tab.
+      if (p.startsWith("/chapter?")) {
+        fixtures.latestCalls++;
+        if (fixtures.holdLatest) await fixtures.holdLatest();
+        if (fixtures.failLatest) return json({ error: "Latest feed failed" }, 400);
+        const rows = fixtures.latest || [];
+        return json({
+          data: rows,
+          included: fixtures.latestIncluded || [],
+          limit: 100,
+          total: rows.length,
+        });
+      }
       if (p.startsWith("/manga?") || p.startsWith("/manga?")) {
         const qs = new URL(u).searchParams;
         const title = qs.get("title");
@@ -558,5 +577,179 @@ test("update check error stays visible with Retry even when saved series cards e
     assert.ok(result.html.includes('id="updRetry"'), "Retry control remains available");
   } finally {
     fixtures.failUpdates = false;
+  }
+});
+
+// ---- Home "New" tab: latest MangaDex chapter feed --------------------------
+
+fixtures.anilist.set(7001, {
+  id: 7001,
+  title: { romaji: "Latest Release A", english: "Latest Release A", native: "" },
+  synonyms: [],
+  coverImage: { extraLarge: "https://s4.anilist.co/file/a/large.jpg", large: "", medium: "" },
+  format: "MANGA", status: "RELEASING", countryOfOrigin: "JP", genres: ["Action"],
+});
+fixtures.anilist.set(7002, {
+  id: 7002,
+  title: { romaji: "Latest Release B", english: "Latest Release B", native: "" },
+  synonyms: [],
+  coverImage: { extraLarge: "https://s4.anilist.co/file/b/large.jpg", large: "", medium: "" },
+  format: "MANGA", status: "RELEASING", countryOfOrigin: "KR", genres: ["Fantasy"],
+});
+
+const latestRows = () => [
+  {
+    id: "ch-7001-5",
+    attributes: { chapter: "5", readableAt: "2026-12-23T08:00:00Z", externalUrl: null, isUnavailable: false },
+    relationships: [{ id: "md-7001", type: "manga" }],
+  },
+  {
+    id: "ch-7002-9",
+    attributes: { chapter: "9", readableAt: "2026-12-23T06:00:00Z", externalUrl: null, isUnavailable: false },
+    relationships: [{ id: "md-7002", type: "manga" }],
+  },
+];
+const latestIncluded = () => [
+  { id: "md-7001", type: "manga", attributes: { links: { al: "7001" } } },
+  { id: "md-7002", type: "manga", attributes: { links: { al: "7002" } } },
+];
+function resetLatestFixtures() {
+  fixtures.latest = [];
+  fixtures.latestIncluded = [];
+  fixtures.latestCalls = 0;
+  fixtures.failLatest = false;
+  fixtures.holdLatest = null;
+}
+
+test("New tab renders latest MangaDex chapter releases", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  try {
+    const sandbox = makeSandbox();
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest6", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      homeFeedTab = "new";
+      await home(true);
+      return {
+        html: app.innerHTML,
+        ids: browse.items.map(m => String(m.id)),
+        latestOff: browse.latestOff,
+        more: browse.more,
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab.js", timeout: 30000 });
+    assert.ok(result.html.includes("Latest chapter releases from MangaDex"), "New tab uses latest MangaDex releases subtitle");
+    assert.ok(result.html.includes("Latest Release A") && result.html.includes("Latest Release B"), "latest release series are rendered");
+    assert.ok(result.html.includes("Ch. 5") && result.html.includes("Ch. 9"), "chapter numbers come from the MangaDex chapter feed");
+    assert.equal(result.ids.join(","), "7001,7002", "browse state contains the latest releases");
+    assert.equal(result.latestOff, 100, "latest feed pagination offset advanced");
+    assert.equal(result.more, false, "pagination stops when the feed has no more rows");
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
+test("pending New tab fetch does not clobber navigation or a reset browse state", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  try {
+    const sandbox = makeSandbox();
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      gUser = { provider: "google", sub: "utest7", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      homeFeedTab = "new";
+
+      // Phase 1: user opens a series while the New tab feed request is in flight.
+      let release1;
+      __fx.latestCalls = 0;
+      __fx.holdLatest = () => new Promise(r => { release1 = r; });
+      const p1 = home(true);
+      for (let i = 0; i < 200 && __fx.latestCalls < 1; i++) await sleep(5);
+      view = "series";
+      app.innerHTML = '<div id="series-stub">Series page</div>';
+      release1();
+      await p1;
+      const htmlAfterNavigation = app.innerHTML;
+
+      // Phase 2: browse state is replaced while a New tab request is in flight.
+      __fx.latestCalls = 0;
+      let release2;
+      __fx.holdLatest = () => new Promise(r => { release2 = r; });
+      mdLatestCache.clear();
+      view = "home";
+      const p2 = home(true);
+      for (let i = 0; i < 200 && __fx.latestCalls < 1; i++) await sleep(5);
+      const fresh = { items: [], page: 1, more: false, q: "", latestOff: 0 };
+      browse = fresh;
+      release2();
+      await p2;
+
+      return {
+        htmlAfterNavigation,
+        freshOff: fresh.latestOff,
+        freshLen: fresh.items.length,
+      };
+    })()`;
+    sandbox.__fx = fixtures;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab-race.js", timeout: 30000 });
+    assert.ok(result.htmlAfterNavigation.includes("series-stub"), "navigated page is not overwritten by stale home response");
+    assert.equal(result.freshOff, 0, "older request does not advance pagination on the reset browse state");
+    assert.equal(result.freshLen, 0, "older request does not append items to the reset browse state");
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
+test("New tab error state wires Retry to reload latest releases", async () => {
+  resetLatestFixtures();
+  fixtures.failLatest = true;
+  try {
+    const sandbox = makeSandbox();
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest8", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      homeFeedTab = "new";
+      const retryEl = document.createElement("button");
+      const origQS = document.querySelector;
+      document.querySelector = (sel) => sel === "#exploreRetry" ? retryEl : origQS(sel);
+      await home(true);
+      const firstHtml = app.innerHTML;
+      const wired = typeof retryEl.onclick === "function";
+      __fx.failLatest = false;
+      __fx.latest = __latestRows();
+      __fx.latestIncluded = __latestIncluded();
+      if (wired) await retryEl.onclick();
+      const secondHtml = app.innerHTML;
+      document.querySelector = origQS;
+      return { firstHtml, wired, secondHtml, calls: __fx.latestCalls };
+    })()`;
+    sandbox.__fx = fixtures;
+    sandbox.__latestRows = latestRows;
+    sandbox.__latestIncluded = latestIncluded;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab-retry.js", timeout: 30000 });
+    assert.ok(result.firstHtml.includes("Could not load new updates"), "New tab shows an error when the latest feed fails");
+    assert.ok(result.firstHtml.includes('id="exploreRetry"'), "error state exposes the Retry button");
+    assert.equal(result.wired, true, "Retry button gets a click handler");
+    assert.ok(result.secondHtml.includes("Latest Release A"), "Retry reloads and renders the latest releases");
+    assert.ok(!result.secondHtml.includes("Could not load new updates"), "error state clears after successful Retry");
+    assert.ok(result.calls >= 2, "Retry performs a fresh latest-feed request");
+  } finally {
+    resetLatestFixtures();
   }
 });

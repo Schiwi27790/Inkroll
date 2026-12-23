@@ -2373,9 +2373,9 @@ function mdLatestSlice(off){
   if(mdLatestCache.size>4)mdLatestCache.delete(mdLatestCache.keys().next().value);
   return p;
 }
-async function latestUpdates(existing){
+async function latestUpdates(existing,state=browse){
   const out=[],seen=new Set(existing||[]);
-  let off=safeNum(browse.latestOff),more=off<LATEST_MAX_OFFSET;
+  let off=safeNum(state.latestOff),more=off<LATEST_MAX_OFFSET;
   for(let n=0;n<3&&out.length<LATEST_PAGE_SIZE&&more;n++){
     if(off>=LATEST_MAX_OFFSET){more=false;break}
     const r=await mdLatestSlice(off);
@@ -2414,9 +2414,9 @@ async function latestUpdates(existing){
       }
     }
     for(const [al,mid] of hints)mdHint[contentScopeKey()+"|"+al]=mid;
-    off+=LATEST_SLICE;browse.latestOff=off;
+    off+=LATEST_SLICE;state.latestOff=off;
   }
-  if(browse.latestOff>=LATEST_MAX_OFFSET)more=false;
+  if(state.latestOff>=LATEST_MAX_OFFSET)more=false;
   return {items:out,more};
 }
 let hot={items:[]};
@@ -2879,6 +2879,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 // ---- Home ----
 async function home(reset=true){
   if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
+  const mine=browse;
   try{
     // Don't call APIs for queries shorter than 2 chars
     if(browse.q&&browse.q.length<2){browse.items=[];browse.more=false;browse.page=1;/* fall through to render empty state */}
@@ -2886,17 +2887,15 @@ async function home(reset=true){
     const hotP = (reset && isMainHome && homeFeedTab==="hot") ? loadHot() : Promise.resolve();
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
-      const mine=browse;
       try{
-        const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
+        const r=await latestUpdates(new Set(mine.items.map(m=>safeAl(m&&m.id)).filter(Boolean)),mine);
         media=r.items;hasMore=r.more;
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
-      if(browse!==mine||homeFeedTab!=="new")return;
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
-        const r=await latestUpdates(new Set(browse.items.map(m=>safeAl(m&&m.id)).filter(Boolean)));
+        const r=await latestUpdates(new Set(mine.items.map(m=>safeAl(m&&m.id)).filter(Boolean)),mine);
         media=r.items;hasMore=r.more;
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else{
@@ -2907,6 +2906,7 @@ async function home(reset=true){
       media=(Array.isArray(page.media)?page.media:[]).filter(m=>m&&m.format!=="NOVEL");
       hasMore=!!(page.pageInfo&&page.pageInfo.hasNextPage);
     }
+    if(view!=="home"||browse!==mine)return;
     browse.items.push(...media);browse.more=hasMore;browse.page++;
     // ---- Dedup search results by English title (prevents duplicates when AniList/Comizy overlap) ----
     if(browse.q){
@@ -2961,6 +2961,7 @@ async function home(reset=true){
       homeBody=order.map(id=>sectionHtml[id]||"").join("");
     }
     app.innerHTML=homeBody;
+    const exploreRetry=$("#exploreRetry");if(exploreRetry)exploreRetry.onclick=()=>{exploreRetry.disabled=true;return home(true)};
     // Keep followed-series updates visible on the main Hot feed as a separate rail.
     if($("#upd")){
       updRow();
