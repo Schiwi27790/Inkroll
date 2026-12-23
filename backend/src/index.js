@@ -170,7 +170,7 @@ const CONTENT_RATINGS = ["safe", "suggestive", "erotica", "pornographic"];
 const HOME_SECTION_IDS = ["upd", "hist", "hot", "recs", "explore"];
 const CONTENT_TYPES = ["manga", "manhwa", "manhua", "other"];
 const DEMOGRAPHICS = ["shounen", "shoujo", "seinen", "josei"];
-const BLOCKABLE_GENRES = ["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
+const BLOCKABLE_GENRES = ["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Mahou Shoujo","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
 let settingsTableReady = false;
 
 async function ensureSettingsTable(env) {

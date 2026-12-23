@@ -1332,7 +1332,7 @@ let syncing=false;
 const RATING_KEYS=["safe","suggestive","erotica","pornographic"];
 const CONTENT_TYPES=["manga","manhwa","manhua","other"];
 const DEMOGRAPHICS=["shounen","shoujo","seinen","josei"];
-const BLOCKABLE_GENRES=["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
+const BLOCKABLE_GENRES=["Action","Adventure","Boys Love","Comedy","Crime","Drama","Ecchi","Fantasy","Girls Love","Harem","Historical","Horror","Isekai","Magical Girls","Mahou Shoujo","Medical","Mecha","Mystery","Philosophical","Psychological","Romance","Sci-Fi","Slice of Life","Smut","Sports","Superhero","Thriller","Tragedy","Wuxia","Hentai","Adult"];
 const HOME_SECTION_IDS=["upd","hist","hot","recs","explore"];
 const HOME_SECTION_LABELS={upd:"New Chapters",hist:"Continue Reading",hot:"Hot Updates",recs:"Because You Saved",explore:"Explore"};
 const SETTINGS_KEY_PREFIX="settings:";
@@ -2004,7 +2004,7 @@ const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
   const ik=infoKey(n);
   if(info[ik])return info[ik];
-  const d=await alCached("media:v2:"+n,12*3600*1000,MEDIA,{id:n});
+  const d=await alCached("media:v3:"+n,12*3600*1000,MEDIA,{id:n});
   const m=d&&d.Media;if(!m)throw new Error("Series not found");
   return info[ik]=m;
 };
@@ -2012,7 +2012,7 @@ const cachedMedia=id=>{
   const n=safeNum(id);if(!n)return null;
   const ik=infoKey(n);
   if(info[ik])return info[ik];
-  const c=alCacheGet("media:v2:"+n,30*864e5);
+  const c=alCacheGet("media:v3:"+n,30*864e5);
   const m=c&&c.data&&c.data.Media;
   return m&&typeof m==="object"?m:null;
 };
