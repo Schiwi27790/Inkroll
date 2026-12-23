@@ -2675,8 +2675,9 @@ async function serverCheckUpdates(force){
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
   const j={ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],at:Date.now()};
   let okCount=0,lastErr=null;
-  for(let i=0;i<items.length;i+=8){
-    const part=items.slice(i,i+8);
+  // Each series queries up to 5 sources; keep requests tiny so the Worker stays
+  // under Cloudflare's per-request limit (50 subrequests on the free plan).
+  const one=async part=>{
     try{
       const opts={method:"POST",body:JSON.stringify({items:part,force:!!force,ratings:activeRatings()})};
       if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(force?90000:45000);
@@ -2687,6 +2688,12 @@ async function serverCheckUpdates(force){
       j.failedIds.push(...(Array.isArray(r.failedIds)?r.failedIds:[]));
       okCount++;
     }catch(e){lastErr=e;j.failed+=part.length;j.failedIds.push(...part.map(x=>String(x.al)))}
+  };
+  for(let i=0;i<items.length;i+=6){
+    await Promise.all([0,2,4].map(n=>items.slice(i+n,i+n+2)).filter(p=>p.length).map(one));
+    // show what has arrived so far; series not checked yet keep their old entry
+    applyServerUpdates(j.updates,{failedIds:[...j.failedIds,...items.slice(i+6).map(x=>String(x.al))]});
+    updRow();
   }
   if(!okCount)throw lastErr;
   j.cached=false;
