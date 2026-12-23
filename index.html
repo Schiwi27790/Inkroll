@@ -1918,8 +1918,8 @@ function alMediaAllowed(m){
   const r=(st&&st.ratings)||defaultRatings();
   return r[rating]===true;
 }
-const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult}{id title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
-const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
+const listQ=(q,g,c,stt)=>`query($p:Int,$s:[MediaSort]${q?",$q:String":""}${g?",$g:String":""}${c?",$c:CountryCode":""}${stt?",$stt:MediaStatus":""}){Page(page:$p,perPage:24){pageInfo{hasNextPage}media(type:MANGA,sort:$s${alRatingArgs()}${q?",search:$q":""}${g?",genre:$g":""}${c?",countryOfOrigin:$c":""}${stt?",status:$stt":""}){id isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}`;
+const MEDIA=`query($id:Int){Media(id:$id,type:MANGA){id isAdult tags{name isAdult} idMal title{romaji english native}synonyms chapters volumes coverImage{extraLarge large medium}description(asHtml:false)genres averageScore popularity status startDate{year}staff(perPage:3){edges{node{name{full}}}}externalLinks{site url type language}relations{edges{relationType node{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}recommendations(perPage:10){nodes{mediaRecommendation{id type isAdult genres tags{name isAdult} title{romaji english}coverImage{extraLarge large medium}status countryOfOrigin format startDate{year}}}}}}`;
 const infoKey=n=>contentScopeKey()+"|"+n;
 const alMedia=async id=>{
   const n=safeNum(id);if(!n)throw new Error("Bad series id");
@@ -3573,13 +3573,13 @@ async function series(id){
     const statsHtml=statCells.length?`<div class="hero-stats">${statCells.join("")}</div>`:"";
     const relSeen=new Set([String(id)]),rels=[];
     for(const e of ((m.relations&&m.relations.edges)||[])){
-      const n=e&&e.node;if(!n||n.type!=="MANGA")continue;
+      const n=e&&e.node;if(!n||n.type!=="MANGA"||!alMediaAllowed(n))continue;
       const rid=safeAl(n.id);if(!rid||relSeen.has(String(rid)))continue;
       relSeen.add(String(rid));rels.push({...n,rel:safeText(cap(stat(e.relationType||"")),24)});
     }
     const recSeen=new Set([String(id),...Object.keys(st.fav)]),recs=[];
     for(const x of ((m.recommendations&&m.recommendations.nodes)||[])){
-      const r=x&&x.mediaRecommendation;if(!r||r.type!=="MANGA")continue;
+      const r=x&&x.mediaRecommendation;if(!r||r.type!=="MANGA"||!alMediaAllowed(r))continue;
       const rid=safeAl(r.id);if(!rid||recSeen.has(String(rid)))continue;
       recSeen.add(String(rid));recs.push(r);
     }
