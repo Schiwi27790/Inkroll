@@ -406,7 +406,6 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .more{padding:13px 24px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 6px 16px var(--shadow);font:700 14px/1 var(--body);transition:transform .12s,box-shadow .12s,background .14s}
 .more:hover{background:var(--paper2);transform:translateY(-1px)}
 .more:active{transform:translateY(0)}
-/* .randbtn removed - Random button moved to Settings page */
 .freset{align-self:center;padding:10px 8px}
 
 /* ---------- Buttons ---------- */
@@ -1077,11 +1076,6 @@ a.bd-msg-name:hover{text-decoration:underline}
       <div id="homeSectionsList" class="homesec-list"></div>
     </section>
     <section class="set-section">
-      <h4>Discover</h4>
-      <div class="set-row">
-        <div><strong>Random manga</strong><small>Pick a random series to read.</small></div>
-        <button class="btn ghost" id="setRand" type="button" style="width:100%">Random</button>
-      </div>
       <h4>Reader</h4>
       <div class="set-row">
         <div><strong>Reading mode</strong><small>Default layout when a chapter opens.</small></div>
@@ -1712,7 +1706,6 @@ const IC={
   extSm:ic('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',12),
   share:ic('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',17),
   copy:ic('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',17),
-  dice:ic('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>',17),
 };
 const titleOf=m=>{const t=(m&&m.title)||{};const v=t.english||t.romaji||Object.values(t).find(x=>typeof x==="string"&&x)||"Untitled";return String(v)};
 const langName=c=>({JP:"Manga",KR:"Manhwa",CN:"Manhua",TW:"Manhua"}[c]||"Comic");
@@ -3398,15 +3391,6 @@ async function home(reset=true){
       const next=b.dataset.genre||"";
       if(next!==filt.genre){filt.genre=next;hot.items=[];home(true)}
     });
-    const rb=$("#setRand");if(rb)rb.onclick=async()=>{
-      rb.disabled=true;
-      try{
-        const r=await al(`query($p:Int){Page(page:$p,perPage:1){media(type:MANGA,sort:POPULARITY_DESC${alRatingArgs()}){id}}}`,{p:1+Math.floor(Math.random()*40)});
-        const mid=safeAl(r&&r.Page&&r.Page.media&&r.Page.media[0]&&r.Page.media[0].id);
-        if(mid)location.hash="#/m/"+mid;else toast("No random pick found");
-      }catch(e){toast(e&&e.rateLimited?"AniList is busy — try again shortly":"Couldn't pick a random series")}
-      rb.disabled=false;
-    };
     const mo=$("#more");if(mo)mo.onclick=()=>{mo.disabled=true;mo.textContent="Loading…";home(false)};
     if(!browse.q&&!isMainHome){if($("#upd"))updRow();if(st.autoCheck!==false)checkUpdates()}
     bindRails();
@@ -4753,7 +4737,6 @@ function renderSettings(){
   if(chk)chk.disabled=!signedIn||!favCount||chkBusy;
   const dn=$("#setDataNote");
   if(dn)dn.textContent=signedIn?"Clearing history or library affects your account and syncs to your other devices.":"Sign in to import, export, or clear library data.";
-  const randBtn=$("#setRand");if(randBtn)randBtn.innerHTML=IC.dice+" Random";
 }
 const setBtn=$("#setBtn");if(setBtn)setBtn.onclick=()=>{closeAccountMenu();openSettings()};
 const setClose=$("#setClose");if(setClose)setClose.onclick=closeSettings;
