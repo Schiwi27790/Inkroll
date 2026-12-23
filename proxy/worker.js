@@ -74,6 +74,114 @@ function extractWeebCentralSearch(html) {
   return out;
 }
 
+const LATEST_MAX_PAGE = 100;
+function htmlDecode(value) {
+  return String(value ?? "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => {
+      const n = parseInt(h, 16);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "";
+    })
+    .replace(/&#(\d+);/g, (_, n) => {
+      const v = Number(n);
+      return Number.isFinite(v) && v > 0 && v <= 0x10ffff ? String.fromCodePoint(v) : "";
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+function cleanLatestText(value, max = 160) {
+  return htmlDecode(String(value ?? "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, max);
+}
+function normalizeIsoDate(value) {
+  const t = Date.parse(String(value ?? ""));
+  return Number.isFinite(t) ? new Date(t).toISOString() : "";
+}
+function cleanChapterLabel(value, max = 24) {
+  const s = cleanLatestText(value, 80);
+  const m = s.match(/^(?:chapter|ch\.?|episode|ep\.?)\s*#?\s*(.+)$/i);
+  return (m ? m[1] : s).replace(/\s+/g, " ").trim().slice(0, max);
+}
+function latestRequestedPage(raw) {
+  const n = Number.parseInt(String(raw ?? "1"), 10);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 1;
+}
+function safeHttpsImage(raw, allowHost) {
+  try {
+    const x = new URL(String(raw ?? ""));
+    if (x.protocol !== "https:" || !allowHost(x.hostname)) return "";
+    return x.href;
+  } catch (e) {
+    return "";
+  }
+}
+function extractComizyLatest(html) {
+  const nd = extractNextData(String(html || ""));
+  const pp = nd && nd.props && nd.props.pageProps;
+  if (!pp || typeof pp !== "object") return { ok: false, items: [], hasMore: false };
+  const rawItems = Array.isArray(pp.items) ? pp.items : [];
+  const out = [], seen = new Set();
+  for (const it of rawItems) {
+    if (!it || typeof it !== "object" || out.length >= 30) continue;
+    let slug = String(it.slug || "").trim();
+    if (!slug && typeof it.url === "string") slug = it.url.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "");
+    if (!/^[a-z0-9][a-z0-9-]{0,119}$/i.test(slug) || seen.has(slug)) continue;
+    seen.add(slug);
+    const chapters = Array.isArray(it.latestChapters) ? it.latestChapters.filter((c) => c && typeof c === "object") : [];
+    let best = null, bestMs = -Infinity;
+    for (const c of chapters) {
+      const ms = Date.parse(String(c.date || c.updated_at || c.updatedAt || ""));
+      if (!best || (Number.isFinite(ms) && ms > bestMs)) {
+        best = c;
+        if (Number.isFinite(ms)) bestMs = ms;
+      }
+    }
+    const title = cleanLatestText(it.name || slug.replace(/-/g, " "), 160) || slug.replace(/-/g, " ");
+    const cover = safeHttpsImage(it.cover, (host) => isCzImageHost(host) || host === "rx.comizy.io");
+    const chapter = cleanChapterLabel(best && best.name, 24);
+    const at = normalizeIsoDate((best && best.date) || it.updatedAt || "");
+    out.push({ slug, title, cover, chapter, at });
+  }
+  const pag = pp.pagination;
+  let hasMore = rawItems.length >= 24;
+  if (pag && typeof pag.has_next === "boolean") hasMore = pag.has_next;
+  return { ok: true, items: out, hasMore };
+}
+function extractWeebCentralLatest(html) {
+  const articles = String(html || "").match(/<article\b[\s\S]*?<\/article>/gi) || [];
+  const out = [], seenSeries = new Set();
+  for (const art of articles) {
+    if (out.length >= 40) break;
+    const seriesHref = (art.match(/\bhref=["']([^"']*\/series\/[A-Za-z0-9]{10,40}(?:\/[^"'?#]*)?)["']/i) || [])[1] || "";
+    const sm = seriesHref.match(/\/series\/([A-Za-z0-9]{10,40})(?:\/([^"'?#]+))?/);
+    if (!sm) continue;
+    const seriesId = sm[1];
+    if (seenSeries.has(seriesId)) continue;
+    seenSeries.add(seriesId);
+    const chapterHref = (art.match(/\bhref=["']([^"']*\/chapters\/[A-Za-z0-9]{10,40})["']/i) || [])[1] || "";
+    const cm = chapterHref.match(/\/chapters\/([A-Za-z0-9]{10,40})/);
+    const tip = (art.match(/\bdata-tip=["']([^"']*)["']/i) || [])[1] || "";
+    const titleNode = (art.match(/<div\b[^>]*class=["'][^"']*truncate[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) || [])[1] || "";
+    let slugTitle = "";
+    if (sm[2]) {
+      try { slugTitle = decodeURIComponent(sm[2]).replace(/-/g, " "); } catch (e) { slugTitle = sm[2].replace(/-/g, " "); }
+    }
+    const title = cleanLatestText(tip, 160) || cleanLatestText(titleNode, 160) || cleanLatestText(slugTitle, 160) || seriesId;
+    const tagM = art.match(/<span\b[^>]*>\s*((?:Chapter|Ch\.?|Episode|Ep\.?)\s*[^<]{1,60})\s*<\/span>/i);
+    const labelM = tagM ? null : cleanLatestText(art, 800).match(/(?:Chapter|Ch\.?|Episode|Ep\.?)\s*#?\s*[0-9]+(?:\.[0-9]+)?/i);
+    const chapter = cleanChapterLabel(tagM ? tagM[1] : (labelM ? labelM[0] : ""), 24);
+    const timeM = art.match(/<time\b[^>]*\bdatetime=["']([^"']+)["']/i);
+    const at = normalizeIsoDate(timeM && timeM[1]);
+    const imgM = art.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+    const cover = safeHttpsImage(imgM && htmlDecode(imgM[1]), (host) => host === "temp.compsci88.com");
+    const url = cm ? WC_WEB_BASE + "/chapters/" + cm[1] : WC_WEB_BASE + "/series/" + seriesId;
+    out.push({ seriesId, title, cover, chapter, at, url, seriesUrl: WC_WEB_BASE + "/series/" + seriesId });
+  }
+  return out;
+}
+
 export async function handleProxy(req) {
   const u = new URL(req.url);
   const origin = req.headers.get("Origin") || "";
@@ -115,7 +223,8 @@ export async function handleProxy(req) {
       const imgHost = t.hostname;
       const mdHost = imgHost.endsWith(".mangadex.network") || imgHost.endsWith(".mangadex.org");
       const czHost = isCzImageHost(imgHost) || imgHost === "rx.comizy.io";
-      if (t.protocol !== "https:" || (!mdHost && !czHost)) {
+      const wcHost = imgHost === "temp.compsci88.com";
+      if (t.protocol !== "https:" || (!mdHost && !czHost && !wcHost)) {
         return new Response("bad host", { status: 400, headers: cors });
       }
       if (czHost) {
@@ -125,7 +234,76 @@ export async function handleProxy(req) {
           "Referer": "https://comizy.io/",
         });
       }
+      if (wcHost) {
+        return image(t.href, {
+          "User-Agent": BROWSER_UA,
+          "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+          "Referer": WC_WEB_BASE + "/",
+        });
+      }
       return image(t.href, UA);
+    }
+
+    // ---- Latest chapter feeds from other supported sources ----
+    if (u.pathname === "/latest/comizy") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "comizy", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://comizy.io/latest" + (page > 1 ? "?page=" + page : "");
+        const res = await fetch(target, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": "https://comizy.io/",
+          },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: "Comizy latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        }
+        const parsed = extractComizyLatest((await res.text()).slice(0, 2200000));
+        if (!parsed.ok) return jsonResponse({ ok: false, error: "Comizy latest format changed" }, 502, cors);
+        return jsonResponse({
+          ok: true,
+          source: "comizy",
+          page,
+          hasMore: parsed.hasMore && page < LATEST_MAX_PAGE,
+          items: parsed.items,
+        }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comizy latest unreachable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/latest/weebcentral") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "weebcentral", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const res = await fetch(WC_WEB_BASE + "/latest-updates/" + page, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": WC_WEB_BASE + "/",
+          },
+          signal: AbortSignal.timeout(18000),
+        });
+        if (!res.ok) {
+          return jsonResponse({ ok: false, error: "WeebCentral latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        }
+        const items = extractWeebCentralLatest((await res.text()).slice(0, 2200000));
+        return jsonResponse({
+          ok: true,
+          source: "weebcentral",
+          page,
+          hasMore: items.length > 0 && page < LATEST_MAX_PAGE,
+          items,
+        }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "WeebCentral latest unreachable" }, 502, cors);
+      }
     }
 
     // ---- Comizy (fallback chapter source) ----

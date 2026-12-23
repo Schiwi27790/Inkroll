@@ -3276,6 +3276,7 @@ function isProxyPath(pathname) {
     pathname.startsWith("/at-home/") ||
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
+    pathname.startsWith("/latest/") ||
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/");
 }
 

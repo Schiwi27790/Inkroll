@@ -38,6 +38,15 @@ const fixtures = {
   failLatest: false,
   holdLatest: null,
   anilistIdTypes: [],
+  // Normalized latest feeds served by the worker proxy.
+  comizyLatest: [],
+  comizyLatestByPage: {},
+  comizyMore: false,
+  comizyLatestCalls: [],
+  weebLatest: [],
+  weebLatestByPage: {},
+  weebMore: false,
+  weebLatestCalls: [],
 };
 
 fixtures.anilist.set(1001, {
@@ -146,6 +155,18 @@ function makeFetch() {
           limit: 100,
           total: rows.length,
         });
+      }
+      if (p.startsWith("/latest/comizy")) {
+        const page = Number(new URL(u).searchParams.get("page") || "1");
+        fixtures.comizyLatestCalls.push(page);
+        const items = fixtures.comizyLatestByPage[String(page)] || fixtures.comizyLatest || [];
+        return json({ ok: true, source: "comizy", page, hasMore: !!fixtures.comizyMore, items });
+      }
+      if (p.startsWith("/latest/weebcentral")) {
+        const page = Number(new URL(u).searchParams.get("page") || "1");
+        fixtures.weebLatestCalls.push(page);
+        const items = fixtures.weebLatestByPage[String(page)] || fixtures.weebLatest || [];
+        return json({ ok: true, source: "weebcentral", page, hasMore: !!fixtures.weebMore, items });
       }
       if (p.startsWith("/manga?") || p.startsWith("/manga?")) {
         const qs = new URL(u).searchParams;
@@ -627,6 +648,14 @@ function resetLatestFixtures() {
   fixtures.failLatest = false;
   fixtures.holdLatest = null;
   fixtures.anilistIdTypes = [];
+  fixtures.comizyLatest = [];
+  fixtures.comizyLatestByPage = {};
+  fixtures.comizyMore = false;
+  fixtures.comizyLatestCalls = [];
+  fixtures.weebLatest = [];
+  fixtures.weebLatestByPage = {};
+  fixtures.weebMore = false;
+  fixtures.weebLatestCalls = [];
 }
 
 test("New tab renders latest MangaDex chapter releases", async () => {
@@ -652,7 +681,7 @@ test("New tab renders latest MangaDex chapter releases", async () => {
       };
     })()`;
     const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab.js", timeout: 30000 });
-    assert.ok(result.html.includes("Latest chapter releases from MangaDex"), "New tab uses latest MangaDex releases subtitle");
+    assert.ok(result.html.includes("Latest chapter releases from MangaDex, and other sources"), "New tab uses the multi-source latest releases subtitle");
     assert.ok(result.html.includes("Latest Release A") && result.html.includes("Latest Release B"), "latest release series are rendered");
     assert.ok(result.html.includes("Ch. 5") && result.html.includes("Ch. 9"), "chapter numbers come from the MangaDex chapter feed");
     assert.equal(result.ids.join(","), "7001,7002", "browse state contains the latest releases");
@@ -664,6 +693,114 @@ test("New tab renders latest MangaDex chapter releases", async () => {
       latestBatches.every((r) => r.types.length > 0 && r.types.every((t) => t === "number")),
       `AniList [Int] ids must be numeric, got ${JSON.stringify(latestBatches)}`
     );
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
+test("New tab merges latest chapters from MangaDex, Comizy and WeebCentral", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  fixtures.comizyLatest = [
+    { slug: "comizy-hit", title: "Comizy Hit", cover: "https://rx.comizy.io/covers/hit.webp", chapter: "12", at: "2026-12-23T09:00:00.000Z" },
+    { slug: "comizy-old", title: "Comizy Old", cover: "", chapter: "3", at: "2026-12-23T05:00:00.000Z" },
+  ];
+  fixtures.weebLatest = [
+    {
+      seriesId: "01ABCDEFGHJKLMNPQRSTUVWX",
+      title: "Weeb Hit",
+      cover: "https://temp.compsci88.com/cover/fallback/wc.jpg",
+      chapter: "44",
+      at: "2026-12-23T07:00:00.000Z",
+      url: "https://weebcentral.com/chapters/01MAGEAAMFS07AN3XEQN8AF4V2",
+      seriesUrl: "https://weebcentral.com/series/01ABCDEFGHJKLMNPQRSTUVWX",
+    },
+  ];
+  try {
+    const sandbox = makeSandbox();
+    sandbox.__fx = fixtures;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest10", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      homeFeedTab = "new";
+      await home(true);
+      return {
+        html: app.innerHTML,
+        order: browse.items.map(feedCardKey),
+        more: browse.more,
+        czCalls: __fx.comizyLatestCalls.slice(),
+        wcCalls: __fx.weebLatestCalls.slice(),
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab-mixed.js", timeout: 30000 });
+    assert.equal(
+      result.order.join(","),
+      "cz:comizy-hit,7001,wc:01ABCDEFGHJKLMNPQRSTUVWX,7002,cz:comizy-old",
+      "mixed latest feed is merged and sorted by release time"
+    );
+    assert.equal(result.more, false, "pagination stops when all sources report no more pages");
+    assert.equal(result.czCalls.join(","), "1", "Comizy latest page 1 requested");
+    assert.equal(result.wcCalls.join(","), "1", "WeebCentral latest page 1 requested");
+    assert.ok(result.html.includes("Latest chapter releases from MangaDex, and other sources"), "New tab shows the multi-source subtitle");
+    assert.ok(result.html.includes("Comizy Hit") && result.html.includes("Weeb Hit") && result.html.includes("Latest Release A"), "cards from every source are rendered");
+    assert.ok(result.html.includes("Ch. 12") && result.html.includes("Ch. 44") && result.html.includes("Ch. 5"), "chapter labels from every source are rendered");
+    assert.ok(result.html.includes('href="#/m/comizy-hit"'), "Comizy release links to the in-app series route");
+    assert.ok(result.html.includes('href="https://weebcentral.com/chapters/01MAGEAAMFS07AN3XEQN8AF4V2" target="_blank"'), "WeebCentral release links out externally");
+    assert.ok(result.html.includes('data-fav="comizy-hit"'), "Comizy release stays saveable");
+    assert.ok(!result.html.includes('data-fav="wc:'), "external WeebCentral cards do not expose broken bookmarks");
+    assert.ok(result.html.includes("itzmangalol-api.jaysw020.workers.dev/img?u=https%3A%2F%2Frx.comizy.io%2Fcovers%2Fhit.webp"), "Comizy covers use the image proxy");
+    assert.ok(result.html.includes("itzmangalol-api.jaysw020.workers.dev/img?u=https%3A%2F%2Ftemp.compsci88.com%2Fcover%2Ffallback%2Fwc.jpg"), "WeebCentral covers use the image proxy");
+    assert.ok(result.html.includes("Comizy") && result.html.includes("WeebCentral"), "cards are labeled with their source");
+  } finally {
+    resetLatestFixtures();
+  }
+});
+
+test("New tab pagination advances extra-source pages and dedupes mixed items", async () => {
+  resetLatestFixtures();
+  fixtures.latest = [];
+  fixtures.latestIncluded = [];
+  fixtures.comizyMore = true;
+  fixtures.comizyLatestByPage = {
+    "1": [{ slug: "cz-one", title: "Comizy One", cover: "", chapter: "1", at: "2026-12-23T09:00:00.000Z" }],
+    "2": [
+      { slug: "cz-one", title: "Comizy One", cover: "", chapter: "1", at: "2026-12-23T09:00:00.000Z" },
+      { slug: "cz-two", title: "Comizy Two", cover: "", chapter: "2", at: "2026-12-23T08:00:00.000Z" },
+    ],
+  };
+  try {
+    const sandbox = makeSandbox();
+    sandbox.__fx = fixtures;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest11", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      homeFeedTab = "new";
+      const r1 = await latestUpdates(new Set(), browse);
+      const seen = new Set(r1.items.map(feedCardKey).filter(Boolean));
+      const r2 = await latestUpdates(seen, browse);
+      return {
+        order1: r1.items.map(feedCardKey),
+        order2: r2.items.map(feedCardKey),
+        more1: r1.more,
+        czCalls: __fx.comizyLatestCalls.slice(),
+        pages: [browse.latestCzPage, browse.latestWcPage],
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-new-tab-pages.js", timeout: 30000 });
+    assert.equal(result.order1.join(","), "cz:cz-one", "first page includes page-1 items");
+    assert.equal(result.order2.join(","), "cz:cz-two", "load more requests page 2 and dedupes already-seen slugs");
+    assert.equal(result.more1, true, "more flag reflects extra-source hasMore");
+    assert.equal(result.czCalls.join(","), "1,2", "Comizy pagination advances sequentially");
+    assert.equal(result.pages.join(","), "3,3", "both extra-source page cursors advance after their pages load");
   } finally {
     resetLatestFixtures();
   }

@@ -1661,7 +1661,7 @@ const fail=e=>{
   }
 };
 const cardMeta={};
-function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1}){
+function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,save:canSave=true}){
   const sid=safeId(id);if(!sid)return"";
   const tt=safeText(t,160)||"Untitled";
   // Prefer extraLarge > large > medium for cover quality
@@ -1691,7 +1691,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1})
       ${cv?`<img${imgAttrs} alt="" referrerpolicy="no-referrer" src="${esc(cv)}">`:""}
       ${b?`<span class="badge">${ch?IC.bookmarkSm:""}${esc(b)}</span>`:""}
     </a>
-    <button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>
+    ${canSave?`<button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>`:""}
     <div class="meta"><span>${esc(safeText(left||"",32))}</span><span>${esc(safeText(right||"",24))}</span></div>
     <a class="ttl" href="${esc(href)}"${extAttrs}>${esc(tt)}</a>
   </div>`;
@@ -2316,6 +2316,13 @@ function czCoverImg(u){
     return "";
   }catch(e){return ""}
 }
+function wcCoverImg(u){
+  try{
+    const x=new URL(String(u||""));
+    if(x.protocol!=="https:"||x.hostname!=="temp.compsci88.com")return "";
+    return API_FALLBACK+"/img?u="+encodeURIComponent(x.href);
+  }catch(e){return ""}
+}
 async function czPageList(ch){
   const m=safeText(ch&&ch.mangaSlug,120),c=safeText(ch&&ch.slug,160);
   if(!m||!c)throw new Error("Missing chapter info");
@@ -2353,7 +2360,55 @@ const czCard=x=>{
   const badge=cc?cc+" ch":(cap(stat(x.status))||"Comizy");
   return posterCard({href:"#/m/"+key,id:key,t:x.name,cover:czCoverImg(x.cover),badge,left:"Comizy",right:""});
 };
-let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0};
+function czLatestCard(m){
+  const slug=safeText(String((m&&(m.slug||m.id))||""),120);
+  if(!CZ_SLUGOK(slug))return "";
+  const u=(m&&m.__upd)||{};
+  const ch=safeText(String(u.ch||""),20).trim();
+  const title=safeText(String((m&&(m.name||m.title))||slug.replace(/-/g," ")),160)||slug.replace(/-/g," ");
+  return posterCard({
+    href:"#/m/"+encodeURIComponent(slug),
+    id:slug,
+    t:title,
+    cover:czCoverImg(m&&m.cover),
+    badge:ch?"Ch. "+ch:"Comizy",
+    ch,
+    left:"Comizy",
+    right:agoIso(u.at)||""
+  });
+}
+function wcLatestCard(m){
+  const u=(m&&m.__upd)||{};
+  const sid=safeId((m&&m.seriesId)||String((m&&m.id)||"").replace(/^wc:/,""));
+  const url=safeExternal(m&&m.url)||safeExternal(m&&m.seriesUrl);
+  if(!sid||!url)return "";
+  const ch=safeText(String(u.ch||""),20).trim();
+  return posterCard({
+    href:url,
+    id:"wc:"+sid,
+    t:safeText(String((m&&m.title)||sid),160),
+    cover:wcCoverImg(m&&m.cover),
+    badge:ch?"Ch. "+ch:"WeebCentral",
+    ch,
+    left:"WeebCentral",
+    right:agoIso(u.at)||"",
+    external:true,
+    save:false
+  });
+}
+const feedCard=(m,opts)=>{
+  if(!m)return "";
+  if(m.__src==="cz")return czLatestCard(m);
+  if(m.__src==="wc")return wcLatestCard(m);
+  return alCard(m,opts);
+};
+const feedCardKey=m=>{
+  if(!m||typeof m!=="object")return "";
+  if(m.__src==="cz")return "cz:"+safeText(String(m.slug||m.id||""),120);
+  if(m.__src==="wc")return "wc:"+safeText(String(m.seriesId||m.id||"").replace(/^wc:/,""),64);
+  return safeAl(m.id);
+};
+let filt={genre:"",sort:"LATEST",lang:"",status:""},browse={items:[],page:1,more:false,q:"",latestOff:0,latestCzPage:1,latestWcPage:1};
 let homeFeedTab="hot";
 const BROWSE_VIEWS={
   manhwa:{lang:"KR",sort:"TRENDING_DESC",title:"Trending Manhwa – ItzMangaLoL"},
@@ -2374,6 +2429,28 @@ function mdLatestSlice(off){
   if(mdLatestCache.size>4)mdLatestCache.delete(mdLatestCache.keys().next().value);
   return p;
 }
+const latestExtraCache=new Map();
+function latestExtraSlice(src,page){
+  const k=src+"|"+String(safeNum(page)||1),c=latestExtraCache.get(k);
+  if(c&&Date.now()-c.at<12e4)return c.p;
+  const p=api(`/latest/${src}?page=${safeNum(page)||1}`).then(r=>{
+    if(!r||r.ok!==true||!Array.isArray(r.items)){
+      latestExtraCache.delete(k);
+      return {ok:false,items:[],hasMore:false};
+    }
+    return r;
+  }).catch(e=>{
+    latestExtraCache.delete(k);
+    return {ok:false,items:[],hasMore:false,error:e};
+  });
+  latestExtraCache.set(k,{at:Date.now(),p});
+  if(latestExtraCache.size>8)latestExtraCache.delete(latestExtraCache.keys().next().value);
+  return p;
+}
+const feedTimeMs=v=>{
+  const t=Date.parse(String(v||""));
+  return Number.isFinite(t)?t:0;
+};
 function mergeFollowedFeedUpdates(items){
   if(!Array.isArray(items)||!items.length)return 0;
   let changed=0;
@@ -2396,13 +2473,20 @@ function mergeFollowedFeedUpdates(items){
   return changed;
 }
 async function latestUpdates(existing,state=browse){
-  const out=[],seen=new Set(existing||[]);
-  let off=safeNum(state.latestOff),more=off<LATEST_MAX_OFFSET,mapDirty=false;
-  for(let n=0;n<3&&out.length<LATEST_PAGE_SIZE&&more;n++){
-    if(off>=LATEST_MAX_OFFSET){more=false;break}
-    const r=await mdLatestSlice(off);
+  const seen=new Set(existing||[]);
+  const mdItems=[],extras=[];
+  let off=safeNum(state.latestOff),mdMore=off<LATEST_MAX_OFFSET,mapDirty=false,mdErr=null;
+  const filtered=!!(filt.genre||effOrigin()||filt.status);
+  const czPage=safeNum(state.latestCzPage)||1,wcPage=safeNum(state.latestWcPage)||1;
+  const czP=filtered?Promise.resolve(null):latestExtraSlice("comizy",czPage);
+  const wcP=filtered?Promise.resolve(null):latestExtraSlice("weebcentral",wcPage);
+  for(let n=0;n<3&&mdItems.length<LATEST_PAGE_SIZE&&mdMore;n++){
+    if(off>=LATEST_MAX_OFFSET){mdMore=false;break}
+    let r;
+    try{r=await mdLatestSlice(off)}
+    catch(e){mdErr=e;mdMore=false;break}
     const rows=Array.isArray(r&&r.data)?r.data:[];
-    if(rows.length<LATEST_SLICE)more=false;
+    if(rows.length<LATEST_SLICE)mdMore=false;
     // MangaDex returns included manga resources separately; relationship objects
     // only carry IDs and do not reliably contain manga attributes.
     const includedManga=new Map((Array.isArray(r&&r.included)?r.included:[])
@@ -2426,13 +2510,13 @@ async function latestUpdates(existing,state=browse){
       const d=await alCached("latestm:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
       const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
       for(const c of cands){
-        if(out.length>=LATEST_PAGE_SIZE)break;
+        if(mdItems.length>=LATEST_PAGE_SIZE)break;
         const m=by[c.id];
         if(!m||m.format==="NOVEL")continue;
         if(filt.genre&&!(Array.isArray(m.genres)&&m.genres.includes(filt.genre)))continue;
         const _eo=effOrigin();if(_eo&&m.countryOfOrigin!==_eo)continue;
         if(filt.status&&m.status!==filt.status)continue;
-        out.push({...m,__upd:{cid:c.cid,ch:c.ch,at:c.at,src:"md"}});
+        mdItems.push({...m,__upd:{cid:c.cid,ch:c.ch,at:c.at,src:"md"}});
       }
     }
     for(const [al,mid] of hints){
@@ -2445,9 +2529,67 @@ async function latestUpdates(existing,state=browse){
     }
     off+=LATEST_SLICE;state.latestOff=off;
   }
-  if(state.latestOff>=LATEST_MAX_OFFSET)more=false;
-  const followedChanged=mergeFollowedFeedUpdates(out);
+  if(state.latestOff>=LATEST_MAX_OFFSET)mdMore=false;
+
+  const [czRes,wcRes]=await Promise.all([czP,wcP]);
+  let czMore=false,wcMore=false;
+  if(czRes&&czRes.ok){
+    czMore=!!czRes.hasMore;state.latestCzPage=czPage+1;
+    for(const it of czRes.items){
+      if(!it||typeof it!=="object")continue;
+      const slug=safeText(String(it.slug||""),120);
+      if(!CZ_SLUGOK(slug))continue;
+      const key="cz:"+slug;if(seen.has(key))continue;seen.add(key);
+      const at=safeText(String(it.at||""),40);
+      const name=safeText(String(it.title||it.name||slug.replace(/-/g," ")),160)||slug.replace(/-/g," ");
+      extras.push({
+        item:{
+          __src:"cz",
+          id:slug,
+          slug,
+          name,
+          cover:safeText(String(it.cover||""),500),
+          __upd:{ch:safeText(String(it.chapter||""),20).trim(),at,src:"cz"}
+        },
+        at:feedTimeMs(at)
+      });
+    }
+  }
+  if(wcRes&&wcRes.ok){
+    wcMore=!!wcRes.hasMore;state.latestWcPage=wcPage+1;
+    for(const it of wcRes.items){
+      if(!it||typeof it!=="object")continue;
+      const sid=safeId(String(it.seriesId||""));
+      if(!sid)continue;
+      const key="wc:"+sid;if(seen.has(key))continue;seen.add(key);
+      const url=safeExternal(it.url)||safeExternal(it.seriesUrl);
+      if(!url)continue;
+      const at=safeText(String(it.at||""),40);
+      extras.push({
+        item:{
+          __src:"wc",
+          id:"wc:"+sid,
+          seriesId:sid,
+          title:safeText(String(it.title||sid),160),
+          cover:safeText(String(it.cover||""),500),
+          url,
+          seriesUrl:safeExternal(it.seriesUrl)||url,
+          __upd:{ch:safeText(String(it.chapter||""),20).trim(),at,src:"wc"}
+        },
+        at:feedTimeMs(at)
+      });
+    }
+  }
+
+  const ordered=[
+    ...mdItems.map(item=>({item,at:feedTimeMs(item.__upd&&item.__upd.at)})),
+    ...extras
+  ].sort((a,b)=>b.at-a.at);
+  const out=ordered.slice(0,LATEST_PAGE_SIZE).map(x=>x.item);
+  if(mdErr&&!out.length)throw mdErr;
+  const followedChanged=mergeFollowedFeedUpdates(mdItems);
   if(followedChanged||mapDirty)save();
+  const more=!!(mdMore||czMore||wcMore);
   return {items:out,more};
 }
 let hot={items:[]};
@@ -2933,7 +3075,7 @@ if(typeof document!=="undefined"&&document.addEventListener){
 
 // ---- Home ----
 async function home(reset=true){
-  if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0};skeletonHome();}
+  if(reset){browse={items:[],page:1,more:false,q:$("#q").value.trim().slice(0,120),latestOff:0,latestCzPage:1,latestWcPage:1};skeletonHome();}
   const mine=browse;
   try{
     // Don't call APIs for queries shorter than 2 chars
@@ -2943,14 +3085,14 @@ async function home(reset=true){
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
       try{
-        const r=await latestUpdates(new Set(mine.items.map(m=>safeAl(m&&m.id)).filter(Boolean)),mine);
+        const r=await latestUpdates(new Set(mine.items.map(feedCardKey).filter(Boolean)),mine);
         media=r.items;hasMore=r.more;
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
-        const r=await latestUpdates(new Set(mine.items.map(m=>safeAl(m&&m.id)).filter(Boolean)),mine);
+        const r=await latestUpdates(new Set(mine.items.map(feedCardKey).filter(Boolean)),mine);
         media=r.items;hasMore=r.more;
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else{
@@ -2980,11 +3122,11 @@ async function home(reset=true){
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
     const histIds=Object.keys(st.hist).map(id=>safeAl(id)||safeId(id)).filter(Boolean).filter(id=>st.hist[id]&&typeof st.hist[id]==="object").sort((a,b)=>safeInt(st.hist[b].at)-safeInt(st.hist[a].at)).slice(0,12);
     const head=browse.q?`Results for “${esc(browse.q)}”`:(isMainHome?"Latest Update":"Browse");
-    const sortSub={LATEST:"Latest chapter updates from MangaDex",COMIZY_LATEST:"Latest chapter updates from Comizy",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
+    const sortSub={LATEST:"Latest chapter releases from MangaDex, and other sources",COMIZY_LATEST:"Latest chapter releases from MangaDex, and other sources",POPULARITY_DESC:"Popular manga, manhwa & manhua",TRENDING_DESC:"Trending manga, manhwa & manhua",SCORE_DESC:"Top-rated manga, manhwa & manhua",START_DATE_DESC:"Newest series on AniList"};
     const sub=browse.q?"Search results":(filt.sort&&sortSub[filt.sort])||sortSub.LATEST;
     const exploreHtml=`<section class="section" data-explore>
         <div class="sechead"><div><h2 class="sec-title">${head}</h2><p class="sec-sub">${sub}</p></div></div>
-        ${browse.items.length?`<div class="grid">${browse.items.map(alCard).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
+        ${browse.items.length?`<div class="grid">${browse.items.map(m=>feedCard(m)).join("")}</div>`:(latestErr?`<div class="empty"><div class="orb">${IC.alert}</div><h3>Couldn't load latest updates</h3><p>Check your connection and tap Retry.</p><button class="btn primary" id="exploreRetry" type="button">${IC.refresh}Retry</button></div>`:`<div class="empty"><div class="orb">${IC.searchBig}</div><h3>No matches found</h3><p>Try a different title or loosen your filters.</p></div>`)}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
     const sectionHtml={
@@ -3001,11 +3143,11 @@ async function home(reset=true){
         <button class="latest-tab${active==="hot"?" active":""}" type="button" data-feed-tab="hot" aria-pressed="${active==="hot"}">Hot</button>
         <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
       </div>`;
-      const cards=browse.items.length?'<div class="grid">'+browse.items.map(m=>alCard(m,{local:active!=="hot"})).join("")+'</div>':
+      const cards=browse.items.length?'<div class="grid">'+browse.items.map(m=>feedCard(m,{local:active!=="hot"})).join("")+'</div>':
         (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load '+(active==="new"?"new":"hot")+' updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
         '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>'+(active==="new"?"No new chapters match your filters.":"Trending series will appear here.")+'</p></div>');
       homeBody=`${sectionHtml.upd}<section class="section latest-page">
-        <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"Latest chapter releases from MangaDex"}</p></div>${tabs}</div>
+        <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Popular and trending series":"Latest chapter releases from MangaDex, and other sources"}</p></div>${tabs}</div>
         ${cards}
         ${browse.more?'<div class="morewrap"><button class="more" id="more" type="button">Load more</button></div>':""}
       </section>`;
