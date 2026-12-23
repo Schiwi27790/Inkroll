@@ -615,6 +615,204 @@ export async function handleProxy(req) {
     }
 
     // ---- Comix.li title-page proxy (read-only chapter catalog) ----
+
+    // ---- Dynasty Scans search and latest ----
+    if (u.pathname === "/cws/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://comix.ws/search?keyword=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.ws/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.ws search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.ws"); } catch { continue; }
+          if (u.hostname !== "comix.ws" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.ws unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/cws/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "comixws", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://comix.ws/latest" + (page > 1 ? "?page=" + page : "");
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.ws/" }, signal: AbortSignal.timeout(18000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.ws latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.ws"); } catch { continue; }
+          if (u.hostname !== "comix.ws" || !u.pathname.startsWith("/manga/")) continue;
+          const title = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (title) out.push({ title: title.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, source: "comixws", page, hasMore: items.length > 0 && page < LATEST_MAX_PAGE, items: out }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.ws latest unreachable" }, 502, cors);
+      }
+    }
+    // ---- MangaKC search and latest ----
+    if (u.pathname === "/mc/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://mangakc.net/search?q=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://mangakc.net"); } catch { continue; }
+          if (u.hostname !== "mangakc.net" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MangaKC unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/mc/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "mangakc", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://mangakc.net/latest" + (page > 1 ? "?page=" + page : "");
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://mangakc.net/" }, signal: AbortSignal.timeout(18000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaKC latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://mangakc.net"); } catch { continue; }
+          if (u.hostname !== "mangakc.net" || !u.pathname.startsWith("/manga/")) continue;
+          const title = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (title) out.push({ title: title.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, source: "mangakc", page, hasMore: items.length > 0 && page < LATEST_MAX_PAGE, items: out }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MangaKC latest unreachable" }, 502, cors);
+      }
+    }
+    // ---- Comix.li search and latest ----
+    if (u.pathname === "/cli/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://comix.li/search?q=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.li/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.li search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.li"); } catch { continue; }
+          if (u.hostname !== "comix.li" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.li unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/cli/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "comixli", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://comix.li/latest-updates/" + page;
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.li/" }, signal: AbortSignal.timeout(18000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.li latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.li"); } catch { continue; }
+          if (u.hostname !== "comix.li" || !u.pathname.startsWith("/manga/")) continue;
+          const title = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (title) out.push({ title: title.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, source: "comixli", page, hasMore: items.length > 0 && page < LATEST_MAX_PAGE, items: out }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.li latest unreachable" }, 502, cors);
+      }
+    }
+    // ---- Comix.st search and latest ----
+    if (u.pathname === "/cst/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = "https://comix.st/search?q=" + encodeURIComponent(q);
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.st/" }, signal: AbortSignal.timeout(15000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.st search returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"[^>]*>([\s\S]*?)<\/a>/gi) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.st"); } catch { continue; }
+          if (u.hostname !== "comix.st" || !u.pathname.startsWith("/manga/")) continue;
+          const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (name) out.push({ title: name.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, items: out }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.st unavailable" }, 502, cors);
+      }
+    }
+    if (u.pathname === "/cst/latest") {
+      const page = latestRequestedPage(u.searchParams.get("page"));
+      if (page > LATEST_MAX_PAGE) {
+        return jsonResponse({ ok: true, source: "comixst", page, hasMore: false, items: [] }, 200, cors);
+      }
+      try {
+        const target = "https://comix.st/latest-updates/" + page;
+        const res = await fetch(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Referer": "https://comix.st/" }, signal: AbortSignal.timeout(18000) });
+        if (!res.ok) return jsonResponse({ ok: false, error: "Comix.st latest returned " + res.status }, res.status === 404 ? 404 : 502, cors);
+        const items = res.text().match(/<a\b[^>]*href="([^"]*\/manga\/[A-Za-z0-9-]+)"/g) || [];
+        const out = [];
+        for (const tag of items.slice(0, 20)) {
+          const href = tag.match(/href="([^"]+)"/);
+          if (!href) continue;
+          let u;
+          try { u = new URL(href[1], "https://comix.st"); } catch { continue; }
+          if (u.hostname !== "comix.st" || !u.pathname.startsWith("/manga/")) continue;
+          const title = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          if (title) out.push({ title: title.slice(0, 160), url: u.href });
+        }
+        return jsonResponse({ ok: true, source: "comixst", page, hasMore: items.length > 0 && page < LATEST_MAX_PAGE, items: out }, 200, cors, { "Cache-Control": "public, max-age=120" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "Comix.st latest unreachable" }, 502, cors);
+      }
+    }
+
     const comixTitle = u.pathname.match(/^\/comix\/title\/([a-z0-9-]{3,160})\/?$/i);
     if (comixTitle) {
       const slug = comixTitle[1];
