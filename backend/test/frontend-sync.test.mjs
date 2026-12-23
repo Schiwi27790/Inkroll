@@ -38,6 +38,7 @@ const fixtures = {
   failLatest: false,
   holdLatest: null,
   anilistIdTypes: [],
+  hotQueries: [],
   // Normalized latest feeds served by the worker proxy.
   comizyLatest: [],
   comizyLatestByPage: {},
@@ -106,6 +107,10 @@ function makeFetch() {
           .map((id) => fixtures.anilist.get(Number(id)))
           .filter((m) => m && (!byMal || Number(m.idMal) === Number(ids[0]) || true));
         return json({ data: { Page: { media } } });
+      }
+      if (q.includes("query HotHybrid")) {
+        fixtures.hotQueries.push(q);
+        return json({ data: {} });
       }
       return json({ data: {} });
     }
@@ -648,6 +653,7 @@ function resetLatestFixtures() {
   fixtures.failLatest = false;
   fixtures.holdLatest = null;
   fixtures.anilistIdTypes = [];
+  fixtures.hotQueries = [];
   fixtures.comizyLatest = [];
   fixtures.comizyLatestByPage = {};
   fixtures.comizyMore = false;
@@ -1012,3 +1018,68 @@ test("New tab error state wires Retry to reload latest releases", async () => {
     resetLatestFixtures();
   }
 });
+
+test("Genre filter chips render on Home and filter both Hot and New feeds", async () => {
+  resetLatestFixtures();
+  fixtures.latest = latestRows();
+  fixtures.latestIncluded = latestIncluded();
+  // Give the latest-feed fixtures a Romance genre so the genre filter can match them.
+  const savedGenres = [7001, 7002].map((id) => fixtures.anilist.get(id).genres);
+  fixtures.anilist.get(7001).genres = ["Romance", "Drama"];
+  fixtures.anilist.get(7002).genres = ["Romance"];
+  fixtures.comizyLatest = [
+    { slug: "genre-cz", title: "Genre Comizy", cover: "", chapter: "1", at: "2026-12-23T09:00:00.000Z" },
+  ];
+  try {
+    const sandbox = makeSandbox();
+    sandbox.__fx = fixtures;
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest16", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+
+      // Hot tab: click the Romance genre chip and confirm the hybrid query carries it.
+      homeFeedTab = "hot";
+      await home(true);
+      const chipHtml = app.innerHTML;
+      const romanceBtn = app.querySelector ? null : null;
+      const before = __fx.hotQueries.slice();
+      filt.genre = "Romance";
+      hot.items = [];
+      await home(true);
+      const hotQueryWithGenre = __fx.hotQueries[__fx.hotQueries.length - 1] || "";
+      const hotHtml = app.innerHTML;
+
+      // New tab: a genre filter must skip Comizy/WeebCentral and filter MangaDex rows.
+      __fx.comizyLatestCalls.length = 0;
+      __fx.weebLatestCalls.length = 0;
+      homeFeedTab = "new";
+      await home(true);
+      return {
+        chipHtml,
+        hotQueryWithGenre,
+        hotBeforeCount: before.length,
+        czCalls: __fx.comizyLatestCalls.slice(),
+        wcCalls: __fx.weebLatestCalls.slice(),
+        ids: browse.items.map((m) => String(m.id)),
+        genresOf: browse.items.map((m) => (Array.isArray(m.genres) ? m.genres.includes("Romance") : null)),
+      };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-genre-filter.js", timeout: 30000 });
+    assert.ok(result.chipHtml.includes('data-genre="Romance"') && result.chipHtml.includes('data-genre=""'), "genre chips render on Home with an All option");
+    assert.ok(result.hotQueryWithGenre.includes('genre:"Romance"'), "Hot hybrid query filters by the selected genre server-side");
+    assert.ok(!result.hotQueryWithGenre.includes("NOT_YET_RELEASED") && !result.hotQueryWithGenre.includes("upcoming"), "Hot hybrid still excludes upcoming series");
+    assert.equal(result.czCalls.join(","), "", "Comizy is skipped while a genre filter is active");
+    assert.equal(result.wcCalls.join(","), "", "WeebCentral is skipped while a genre filter is active");
+    assert.ok(result.ids.length > 0, "New feed still returns MangaDex rows under a genre filter");
+    assert.ok(result.genresOf.every((g) => g === true), "every New feed row matches the selected genre");
+  } finally {
+    fixtures.anilist.get(7001).genres = savedGenres[0];
+    fixtures.anilist.get(7002).genres = savedGenres[1];
+    resetLatestFixtures();
+  }
+});
+
