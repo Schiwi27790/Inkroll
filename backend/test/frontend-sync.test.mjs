@@ -37,6 +37,7 @@ const fixtures = {
   latestCalls: 0,
   failLatest: false,
   holdLatest: null,
+  anilistIdTypes: [],
 };
 
 fixtures.anilist.set(1001, {
@@ -90,6 +91,7 @@ function makeFetch() {
       }
       if (q.includes("id_in") || q.includes("idMal_in")) {
         const ids = (body.variables && body.variables.ids) || [];
+        fixtures.anilistIdTypes.push({ query: q, types: ids.map((id) => typeof id) });
         const byMal = q.includes("idMal_in");
         const media = ids
           .map((id) => fixtures.anilist.get(Number(id)))
@@ -619,6 +621,7 @@ function resetLatestFixtures() {
   fixtures.latestCalls = 0;
   fixtures.failLatest = false;
   fixtures.holdLatest = null;
+  fixtures.anilistIdTypes = [];
 }
 
 test("New tab renders latest MangaDex chapter releases", async () => {
@@ -650,6 +653,12 @@ test("New tab renders latest MangaDex chapter releases", async () => {
     assert.equal(result.ids.join(","), "7001,7002", "browse state contains the latest releases");
     assert.equal(result.latestOff, 100, "latest feed pagination offset advanced");
     assert.equal(result.more, false, "pagination stops when the feed has no more rows");
+    const latestBatches = fixtures.anilistIdTypes.filter((r) => r.query.includes("id_in"));
+    assert.ok(latestBatches.length > 0, "latest feed queried AniList with chapter-linked ids");
+    assert.ok(
+      latestBatches.every((r) => r.types.length > 0 && r.types.every((t) => t === "number")),
+      `AniList [Int] ids must be numeric, got ${JSON.stringify(latestBatches)}`
+    );
   } finally {
     resetLatestFixtures();
   }
