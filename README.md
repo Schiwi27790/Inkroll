@@ -11,7 +11,14 @@ A web manga/manhwa/manhua reader.
 - Optional cloud sync backend (Cloudflare Worker + D1)
 
 ## Frontend
-The site is a static `index.html` (GitHub Pages).
+The site is a static `index.html` (GitHub Pages). The page-level CSP in `<meta>` handles resource restrictions; browsers ignore `frame-ancestors` in `<meta>`, so clickjacking protection must come from an HTTP response header.
+
+Clickjacking header (Cloudflare dashboard → Rules → Transform Rules → Modify response header, applied to `itzmangalol.online` and `www.itzmangalol.online`):
+```
+Content-Security-Policy: frame-ancestors 'none'
+X-Frame-Options: DENY
+```
+Browsers enforce both the `<meta>` policy and this header policy. Cloudflare Web Analytics and challenge scripts are explicitly allowed in the `<meta>` CSP; if Web Analytics is disabled in Cloudflare, the two `cloudflareinsights.com` allowances can also be removed.
 
 ## Backend (optional, for cross-device sync)
 See [`backend/README.md`](backend/README.md).

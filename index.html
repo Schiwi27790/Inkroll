@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co https://cloudflareinsights.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#111315">
@@ -1606,10 +1606,14 @@ async function copyText(txt){
   try{const ta=document.createElement("textarea");ta.value=txt;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();return ok}catch(e){return false}
 }
 const fmtK=n=>{n=safeNum(n);if(!n)return"";return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,"")+"M":n>=1e3?(n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,"")+"K":String(n)};
+const PLACEHOLDER_URL_RE=/\$\{|\besc\([A-Za-z_$][\w$]*\)|%7Besc\(/i;
+const isPlaceholderUrl=u=>PLACEHOLDER_URL_RE.test(String(u??""));
 function safeImg(url,fallback=""){
+  const raw=String(url??"").trim();
+  if(!raw||isPlaceholderUrl(raw))return fallback;
   try{
-    const u=new URL(url,location.href);
-    if(u.protocol==="https:"&&isSafeAssetHost(u.hostname))return u.href;
+    const u=new URL(raw,location.href);
+    if(u.protocol==="https:"&&isSafeAssetHost(u.hostname)&&!isPlaceholderUrl(u.href))return u.href;
   }catch(e){}
   return fallback;
 }
@@ -3692,9 +3696,9 @@ async function fetchCommunityChapterPages(id, chapterNum, ratings){
   return j;
 }
 function communityCoverUrl(sub){
-  const u=safeText(sub&&sub.coverUrl,500); if(!u) return "";
+  const u=safeText(sub&&sub.coverUrl,500); if(!u||isPlaceholderUrl(u)) return "";
   const base=u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u);
-  return mdxCoverUrl(base);
+  return safeImg(mdxCoverUrl(base),"");
 }
 function communityCard(sub){
   const sid=communitySubId("community:"+(sub&&sub.id||"")) || safeText(sub&&sub.id,80);
@@ -4179,7 +4183,7 @@ async function communityReader(id,cid){
     // fetch series detail for title + chapter list
     const dj=await fetchCommunityPublic(id, ratingParam());
     const sub=dj.submission||{}; const chapters=Array.isArray(dj.chapters)?dj.chapters:[];
-    const pages=(Array.isArray(j.pages)?j.pages:[]).map(p=>{const u=safeText(p.url,500); return u?(u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u)):"";}).filter(Boolean);
+    const pages=(Array.isArray(j.pages)?j.pages:[]).map(p=>{const u=safeText(p&&p.url,500); if(!u||isPlaceholderUrl(u))return ""; const full=u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u); return safeImg(full,"");}).filter(Boolean);
     if(!pages.length) throw new Error("No pages");
     const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
     const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
@@ -5509,7 +5513,7 @@ async function loadChapterPages(subId, chapterId, container){
 
 
 try{
-  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-22-w").catch(()=>{})});
+  if("serviceWorker" in navigator)addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=2026-12-23-a").catch(()=>{})});
 }catch(e){}
 
 // ---- Google auth (login/register) ----
