@@ -959,6 +959,20 @@ a.bd-msg-name:hover{text-decoration:underline}
   .btn.danger-solid:hover{background:linear-gradient(135deg,#ff5a3c,#d92d4a);box-shadow:0 6px 22px rgba(229,72,77,.6)}}
 .btn.danger:disabled,.bd-del:disabled{box-shadow:none;scale:1}
 @media (prefers-reduced-motion:reduce){.btn.danger,.bd-del,.comment-delete{transition:none}.btn.danger:active,.btn.danger-solid:active,.bd-del:active,.comment-delete:active{scale:1}}
+/* community chat bubbles */
+.bd-chat-list{border-color:color-mix(in srgb,#e8357a 40%,var(--line));border-radius:22px;padding:16px 12px;background:linear-gradient(180deg,color-mix(in srgb,#e8357a 7%,var(--paper2)),var(--paper2) 160px);box-shadow:0 0 22px rgba(232,53,122,.16)}
+.bd-chat-list .bd-msg{gap:8px;align-items:flex-end}
+.bd-chat-list .bd-av{border:2px solid color-mix(in srgb,#e8357a 60%,var(--line2))}
+.bd-chat-list .bd-msg-main{flex:0 1 auto;max-width:82%;padding:9px 13px 10px;border:1px solid var(--line2);border-radius:18px 18px 18px 5px;background:var(--paper)}
+.bd-chat-list .bd-mine{flex-direction:row-reverse}
+.bd-chat-list .bd-mine .bd-msg-main{border-color:transparent;border-radius:18px 18px 5px 18px;background:linear-gradient(135deg,#d8432a,#c92a68);box-shadow:0 4px 14px rgba(232,53,122,.32)}
+.bd-chat-list .bd-mine :is(.bd-msg-name,.bd-msg-body,.bd-msg-time,.bd-del){color:#fff}
+.bd-chat-list .bd-del{margin-left:6px;padding:3px 7px;border:0;box-shadow:none;border-radius:999px;background:rgba(0,0,0,.16);font-size:10px}
+.bd-chat-list .bd-del:hover{box-shadow:none;background:rgba(229,72,77,.35)}
+.bd-chat-form{margin-top:12px;padding:10px;border:1px solid var(--line2);border-radius:22px;background:var(--paper)}
+.bd-chat-form:focus-within{border-color:#e8357a;box-shadow:0 0 16px rgba(232,53,122,.3)}
+.bd-chat-form .bd-textarea{border:0;background:transparent;outline:0;resize:none}
+.bd-chat-form .btn.primary{border-radius:999px;padding:11px 24px}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -5896,7 +5910,7 @@ function boardPage(){
           return '<div class="bd-msg bd-unsent-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head"><span class="bd-msg-name">'+esc(name)+'</span>'+boardTimeHtml(m.createdAt)+'</div><div class="bd-msg-body bd-unsent">This message was unsent</div></div></div>';
         }
         const canDel=!!(id&&(mine||admin));
-        return '<div class="bd-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
+        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
       }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
       // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
       chat.forEach(function(m){
