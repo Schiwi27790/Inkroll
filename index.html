@@ -2391,7 +2391,7 @@ async function latestUpdates(existing){
       const a=(ch&&ch.attributes)||{};
       if(a.externalUrl||a.isUnavailable===true)continue;
       const mg=Array.isArray(ch.relationships)?ch.relationships.find(x=>x&&x.type==="manga"):null;
-      const mid=safeId(mg&&mg.id),manga=includedManga.get(mid);
+      const mid=safeId(mg&&mg.id),manga=includedManga.get(mid)||mg;
       const links=((manga&&manga.attributes)||{}).links||{};
       const al=safeAl(links.al);
       if(!mid||!al||seen.has(al))continue;
@@ -2671,16 +2671,6 @@ function filterUnmatched(unmatched,updates){
 async function serverCheckUpdates(force){
   if(!syncEnabled())return null;
   const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
-  if(!force){
-    try{
-      const g=await syncRequest("/updates?ratings="+encodeURIComponent(ratingParam()),{method:"GET",signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
-      if(g&&g.ok){
-        g.cached=true;
-        const ups=g.updates&&typeof g.updates==="object"?g.updates:{};
-        if(Object.keys(ups).length>=favEntries.length)return g;
-      }
-    }catch(e){if(/401|unauthorized/i.test(String(e&&e.message)))throw e}
-  }
   const {items,unmatched}=await resolveUpdateItems(favEntries);
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
   const opts={method:"POST",body:JSON.stringify({items,force:!!force,ratings:activeRatings()})};
@@ -2733,7 +2723,12 @@ async function clientCheckUpdates(force){
   st.chkAt=Date.now();
   save();syncLibDot();
 }
-async function checkUpdates(force){
+let chkRun=null;
+function checkUpdates(force){
+  if(!chkRun)chkRun=runCheckUpdates(force).finally(()=>{chkRun=null});
+  return chkRun;
+}
+async function runCheckUpdates(force){
   const favKeys=Object.keys(st.fav||{});
   if(chkBusy||!favKeys.length)return;
   const sig=favKeys.slice().sort().join(",");
@@ -2811,7 +2806,9 @@ async function home(reset=true){
     let media=[],hasMore=false,latestErr=null;
     if(isMainHome&&homeFeedTab==="new"){
       if(st.autoCheck!==false&&Object.keys(st.fav||{}).length){
+        const at=location.hash;
         try{await checkUpdates(false)}catch(e){latestErr=e;console.error("Followed-source updates failed",e)}
+        if(location.hash!==at||homeFeedTab!=="new")return;
       }
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
