@@ -2500,21 +2500,59 @@ function updList(){
     .sort((a,b)=>isoMs(b.u.at)-isoMs(a.u.at));
 }
 // Newest known chapter of every saved series, read or unread (this device only).
-let latestMem={},latestKey="";
+let latestMem={},latestKey="",latestDirty=false;
 function latestMap(){
   const k="iml-latest:"+storeKey;
-  if(latestKey!==k){latestKey=k;try{latestMem=JSON.parse(localStorage.getItem(k))||{}}catch(e){latestMem={}}}
+  if(latestKey!==k){
+    latestKey=k;latestDirty=false;
+    try{const raw=JSON.parse(localStorage.getItem(k));latestMem=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{}}
+    catch(e){latestMem={}}
+  }
   return latestMem;
+}
+function flushLatest(){
+  if(!latestDirty)return;
+  latestDirty=false;
+  try{localStorage.setItem(latestKey,JSON.stringify(latestMem))}catch(e){}
+}
+function latestIsNewer(cand,prev){
+  const cn=isoMs(cand&&cand.at),pn=isoMs(prev&&prev.at);
+  if(cn&&pn&&cn!==pn)return cn>pn;
+  if(cn&&!pn)return true;
+  if(!cn&&pn){
+    const cc=safeFloat(cand&&cand.ch),pc=safeFloat(prev&&prev.ch);
+    return cc>0&&(pc<=0||cc>pc);
+  }
+  const cc=safeFloat(cand&&cand.ch),pc=safeFloat(prev&&prev.ch);
+  if(cc>0&&pc>0&&cc!==pc)return cc>pc;
+  return true;
 }
 function keepLatest(a,c,src){
   if(!c||!safeId(c.cid))return;
-  latestMap()[a]={cid:safeId(c.cid),ch:safeText(c.ch??"",20),at:safeText(c.at,40),url:safeExternal(c.url)||"",src:c.src||src||"md"};
-  try{localStorage.setItem(latestKey,JSON.stringify(latestMem))}catch(e){}
+  const next={
+    cid:safeId(c.cid),
+    ch:safeText(c.ch??"",20),
+    at:safeText(c.at,40),
+    url:safeExternal(c.url)||"",
+    src:["cz","wc","aqua","madara"].includes(c.src)?c.src:(["cz","wc","aqua","madara"].includes(src)?src:"md")
+  };
+  const map=latestMap(),prev=map[a];
+  if(prev&&typeof prev==="object"){
+    if(!latestIsNewer(next,prev))return;
+    if(prev.cid===next.cid&&prev.ch===next.ch&&prev.at===next.at&&prev.url===next.url&&prev.src===next.src)return;
+  }
+  map[a]=next;
+  latestDirty=true;
 }
 function savedCards(){
   const unread=new Map(updList().map(x=>[String(x.id),x.u]));
+  const latest=latestMap();
   return Object.keys(st.fav||{})
-    .map(id=>({id,u:unread.get(id)||latestMap()[id]||null,isNew:unread.has(id)}))
+    .map(id=>{
+      const lu=latest[id];
+      const u=unread.get(id)||((lu&&typeof lu==="object"&&safeId(lu.cid))?lu:null);
+      return {id,u,isNew:unread.has(id)};
+    })
     .sort((a,b)=>isoMs(b.u&&b.u.at)-isoMs(a.u&&a.u.at))
     .map(({id,u,isNew})=>{
       const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
@@ -2539,16 +2577,17 @@ function updRow(){
   const diag=updDiag.length?`<details class="upddiag"><summary>See per-series check details</summary><ul>${updDiag.slice(0,120).map(d=>`<li><span>${esc(safeText(d.t,80)||"Untitled")}</span><em>${esc(safeText(d.s,60))}</em></li>`).join("")}</ul></details>`:"";
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const loading=chkBusy||updStatus==="loading";
+  const errHtml=updStatus==="error"?`<div class="upd-empty" style="margin-bottom:14px"><span class="orb sm" aria-hidden="true">${IC.alert}</span><div class="upd-msg"><p>${esc(updError||"Couldn't check for new chapters.")}</p><button class="btn primary" id="updRetry" type="button">${IC.refresh}Retry</button></div></div>`:"";
   let body;
   if(!favCount){
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Save or follow series to get new chapter updates here.</p></div>`;
-  }else if(loading&&!cards.length){
+  }else if(cards.length){
+    body=errHtml+`<div class="rail">${cards.join("")}</div>`;
+  }else if(loading){
     const sk=Array.from({length:5},()=>'<div class="skcard" style="min-width:0;flex:0 0 var(--card-w);width:var(--card-w)"><div class="sk sk-poster"></div><div class="sk sk-line short"></div><div class="sk sk-line"></div></div>').join("");
     body=`<div class="rail">${sk}</div><p class="sec-sub" style="padding:0 4px">Checking for new chapters…</p>`;
-  }else if(updStatus==="error"&&!cards.length){
-    body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.alert}</span><div class="upd-msg"><p>${esc(updError||"Couldn't check for new chapters.")}</p><button class="btn primary" id="updRetry" type="button">${IC.refresh}Retry</button></div></div>`;
-  }else if(cards.length){
-    body=`<div class="rail">${cards.join("")}</div>`;
+  }else if(updStatus==="error"){
+    body=errHtml;
   }else{
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
@@ -2633,6 +2672,7 @@ function applyServerUpdates(updates,meta){
     seen.add(a);
   }
   for(const a of Object.keys(st.upd))if(!st.fav[a]||!seen.has(a))delete st.upd[a];
+  flushLatest();
   return {picked,matched};
 }
 function announceUpdToast(meta){

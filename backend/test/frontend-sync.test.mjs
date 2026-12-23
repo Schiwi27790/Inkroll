@@ -30,6 +30,7 @@ const fixtures = {
   // mdId -> newest-first chapter list [{cid, ch, at}]
   feeds: new Map(),
   posts: [], // recorded POST /updates bodies
+  failUpdates: false,
 };
 
 fixtures.anilist.set(1001, {
@@ -99,6 +100,7 @@ function makeFetch() {
         return json({ ok: true, updates: {}, at: Date.now() });
       }
       if (p.startsWith("/updates") && init.method === "POST") {
+        if (fixtures.failUpdates) return json({ ok: false, error: "Update check failed" }, 503);
         let body = {};
         try { body = JSON.parse(init.body || "{}"); } catch {}
         fixtures.posts.push(body);
@@ -426,4 +428,135 @@ test("series page shows MangaDex chapters even when stored source is an empty Co
   assert.ok(result.html.includes("Chapter 2"), "MangaDex chapter rendered");
   assert.ok(!result.html.includes("No readable chapters found"), "empty Comix.li source does not hide chapters");
   assert.ok(!/data-list-source="comix"/.test(result.html), "empty Comix.li tab hidden");
+});
+
+// ---- Saved-series latest map (newest-first, no stale regression, batched saves)
+
+test("savedCards lists every saved series newest first and keeps a newer latest chapter", async () => {
+  fixtures.feeds.set("md-4101", [
+    { cid: "c4101-12", ch: "12", at: "2026-12-22T00:00:00Z" },
+    { cid: "c4101-11", ch: "11", at: "2026-12-20T00:00:00Z" },
+  ]);
+  fixtures.feeds.set("md-4102", [
+    { cid: "c4102-5", ch: "5", at: "2026-12-21T00:00:00Z" },
+  ]);
+  fixtures.feeds.set("md-4103", []);
+
+  const sandbox = makeSandbox();
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+  const driver = `(async () => {
+    gUser = { provider: "google", sub: "utest3", name: "Tester", email: "t@example.com", picture: "" };
+    syncToken = "tok123";
+    storeKey = storeKeyFor(gUser);
+    st = defaultState();
+    st.fav = {
+      "4101": { t: "Newer Series", cover: "", since: "2026-12-01T00:00:00Z" },
+      "4102": { t: "Older Series", cover: "", since: "2026-12-01T00:00:00Z" },
+      "4103": { t: "Unmatched Series", cover: "", since: "2026-12-01T00:00:00Z" }
+    };
+    st.md = { "4101": "md-4101", "4102": "md-4102", "4103": "md-4103" };
+    st.cz = { "4101": "cz-4101", "4102": "cz-4102", "4103": "cz-4103" };
+    // Mark them read through their current latest so savedCards uses latestMap(),
+    // not the unread st.upd entries.
+    st.lastSeen = { "4101": { ch: "12" }, "4102": { ch: "5" }, "4103": {} };
+    await checkUpdates(true);
+    const cardsBefore = savedCards().join("");
+    const latestBefore = latestMap()["4101"] ? String(latestMap()["4101"].ch) : "";
+    // A stale source response (only an older chapter) must not replace the
+    // newer latest chapter already known for this saved series.
+    __fx.feeds.set("md-4101", [
+      { cid: "c4101-1", ch: "1", at: "2026-12-01T00:00:00Z" },
+    ]);
+    await checkUpdates(true);
+    const cardsAfter = savedCards().join("");
+    const latestAfter = latestMap()["4101"] ? String(latestMap()["4101"].ch) : "";
+    return {
+      latestBefore, latestAfter, cardsBefore, cardsAfter,
+      persisted: JSON.parse(localStorage.getItem("iml-latest:" + storeKey) || "{}")
+    };
+  })()`;
+  sandbox.__fx = fixtures;
+  const result = await vm.runInContext(driver, ctx, { filename: "driver-saved.js", timeout: 30000 });
+
+  assert.equal(result.latestBefore, "12", "latest chapter captured for saved series");
+  assert.equal(result.latestAfter, "12", "stale older chapter does not overwrite known latest");
+  assert.ok(result.persisted["4101"], "latest map persisted to localStorage");
+  assert.ok(result.cardsBefore.includes("Newer Series") && result.cardsBefore.includes("Older Series") && result.cardsBefore.includes("Unmatched Series"), "every saved series is listed");
+  assert.ok(result.cardsBefore.indexOf("Newer Series") < result.cardsBefore.indexOf("Older Series"), "saved cards sorted newest first");
+  assert.ok(result.cardsBefore.includes("No chapter found yet"), "saved series without a found chapter still has a card");
+  assert.ok(result.cardsAfter.includes("Ch. 12"), "saved card keeps showing the newer chapter");
+});
+
+test("latest chapter persistence writes once per update batch, not once per series", async () => {
+  for (let i = 0; i < 12; i++) {
+    const id = String(5101 + i);
+    fixtures.feeds.set("md-" + id, [
+      { cid: "c" + id, ch: "1", at: "2026-12-21T00:00:00Z" },
+    ]);
+  }
+  const sandbox = makeSandbox();
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+  const driver = `(async () => {
+    gUser = { provider: "google", sub: "utest4", name: "Tester", email: "t@example.com", picture: "" };
+    syncToken = "tok123";
+    storeKey = storeKeyFor(gUser);
+    st = defaultState();
+    st.fav = {}; st.md = {}; st.cz = {}; st.lastSeen = {};
+    for (let i = 0; i < 12; i++) {
+      const id = String(5101 + i);
+      st.fav[id] = { t: "Series " + id, cover: "", since: "2026-12-01T00:00:00Z" };
+      st.md[id] = "md-" + id;
+      st.cz[id] = "cz-" + id;
+      st.lastSeen[id] = { ch: "1" };
+    }
+    const origSet = localStorage.setItem.bind(localStorage);
+    let latestWrites = 0;
+    localStorage.setItem = (k, v) => {
+      if (String(k).startsWith("iml-latest:")) latestWrites++;
+      return origSet(k, v);
+    };
+    await checkUpdates(true);
+    return {
+      latestWrites,
+      latestCount: Object.keys(latestMap()).length,
+      persistedCount: Object.keys(JSON.parse(localStorage.getItem("iml-latest:" + storeKey) || "{}")).length,
+    };
+  })()`;
+  const result = await vm.runInContext(driver, ctx, { filename: "driver-latest-persist.js", timeout: 30000 });
+  assert.equal(result.latestCount, 12, "all 12 saved series have latest chapters");
+  assert.equal(result.persistedCount, 12, "latest map persisted with all 12 series");
+  assert.ok(result.latestWrites > 0 && result.latestWrites <= 4, `latest map saved per batch (writes=${result.latestWrites})`);
+});
+
+test("update check error stays visible with Retry even when saved series cards exist", async () => {
+  fixtures.failUpdates = true;
+  try {
+    const sandbox = makeSandbox();
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+    const driver = `(async () => {
+      gUser = { provider: "google", sub: "utest5", name: "Tester", email: "t@example.com", picture: "" };
+      syncToken = "tok123";
+      storeKey = storeKeyFor(gUser);
+      st = defaultState();
+      st.fav = { "6101": { t: "Broken Check Series", cover: "", since: "2026-12-01T00:00:00Z" } };
+      st.md = { "6101": "md-6101" };
+      st.cz = { "6101": "cz-6101" };
+      const updEl = document.createElement("section");
+      const origQS = document.querySelector;
+      document.querySelector = (sel) => sel === "#upd" ? updEl : origQS(sel);
+      await checkUpdates(true);
+      document.querySelector = origQS;
+      return { status: updStatus, error: updError, html: updEl.innerHTML };
+    })()`;
+    const result = await vm.runInContext(driver, ctx, { filename: "driver-upd-error.js", timeout: 30000 });
+    assert.equal(result.status, "error");
+    assert.ok(result.html.includes("Broken Check Series"), "saved series card still rendered");
+    assert.ok(result.html.includes("Update check failed"), "update error is shown alongside saved cards");
+    assert.ok(result.html.includes('id="updRetry"'), "Retry control remains available");
+  } finally {
+    fixtures.failUpdates = false;
+  }
 });
