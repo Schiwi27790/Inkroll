@@ -1775,7 +1775,7 @@ const fail=e=>{
   }
 };
 const cardMeta={};
-function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,save:canSave=true}){
+function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,save:canSave=true,count=false}){
   const sid=safeId(id);if(!sid)return"";
   const tt=safeText(t,160)||"Untitled";
   // Prefer extraLarge > large > medium for cover quality
@@ -1806,7 +1806,7 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,s
       ${b?`<span class="badge">${ch?IC.bookmarkSm:""}${esc(b)}</span>`:""}
     </a>
     ${canSave?`<button class="mark${isSaved?" on":""}" type="button" data-fav="${esc(sid)}" aria-pressed="${isSaved}" aria-label="${lab}" title="${lab}">${isSaved?IC.bookmarkFill:IC.bookmark}</button>`:""}
-    <div class="meta"><span>${esc(safeText(left||"",32))}</span><span>${esc(safeText(right||"",24))}</span></div>
+    <div class="meta"><span>${esc(safeText(left||"",32))}</span><span${count?` data-count="${esc(sid)}"`:""}>${esc(safeText(right||"",24))}</span></div>
     <a class="ttl" href="${esc(href)}"${extAttrs}>${esc(tt)}</a>
   </div>`;
 }
@@ -2511,6 +2511,45 @@ function storedMd(id){
   return md;
 }
 function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"?v:""}
+// Chapter counts for cards AniList has no total for (ongoing series): looked up
+// on Comizy only when the card scrolls into view, two at a time.
+const countNeed={},countMem={},countQueue=[];
+let countBusy=0;
+async function lookupCount(id){
+  const m=countNeed[id];if(!m)return 0;
+  const tt=m.title||{},names=[tt.english,tt.romaji].filter(x=>typeof x==="string"&&x.trim());
+  const keys=new Set(mdTitles(m).map(nrmT).filter(Boolean));
+  for(const q of names){
+    let best=0;
+    for(const it of await czSearch(q.trim())){
+      // Exact title matches only, so a card never shows another series' count.
+      if(!keys.has(nrmT(it.name))&&![...czNormNames(it)].some(a=>keys.has(a)))continue;
+      best=Math.max(best,safeNum(it.stats&&it.stats.chapters_count));
+    }
+    if(best)return best;
+  }
+  return 0;
+}
+function paintCount(el,n){
+  if(!n)return;
+  el.textContent=el.textContent?n+" ch · "+el.textContent:n+" ch";
+}
+function pumpCounts(){
+  while(countBusy<2&&countQueue.length){
+    const el=countQueue.shift();if(!el.isConnected)continue;
+    const id=el.dataset.count,key=contentScopeKey()+"|"+id;
+    countBusy++;
+    (countMem[key]||(countMem[key]=lookupCount(id).catch(()=>{delete countMem[key];return 0})))
+      .then(n=>paintCount(el,n)).finally(()=>{countBusy--;pumpCounts()});
+  }
+}
+const countSeen=new IntersectionObserver(es=>{
+  es.forEach(e=>{if(e.isIntersecting){countSeen.unobserve(e.target);countQueue.push(e.target)}});
+  pumpCounts();
+},{rootMargin:"200px"});
+new MutationObserver(()=>{
+  document.querySelectorAll("[data-count]:not([data-watched])").forEach(el=>{el.dataset.watched="1";countSeen.observe(el)});
+}).observe(document.documentElement,{childList:true,subtree:true});
 const alCard=(m,opts)=>{
   if(!m)return"";const id=safeAl(m.id);if(!id)return"";
   const origin=langName(m.countryOfOrigin),status=cap(stat(m.status))||origin;
@@ -2525,7 +2564,9 @@ const alCard=(m,opts)=>{
   const right=u?(agoIso(u.at)||""):total?total+" ch":"";
   // prefer extraLarge > large > medium
   let mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
-  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left:status,right});
+  const count=!ch&&!total;
+  if(count)countNeed[id]=m;
+  return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left:status,right,count});
 };
 const CZ_SLUGOK=v=>/^[a-z0-9][a-z0-9-]{0,119}$/i.test(String(v||""));
 const czCard=x=>{
