@@ -497,9 +497,10 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .comment-delete:hover{color:#ff7b7b;background:color-mix(in srgb,#e5484d 12%,transparent)}
 .comment-delete svg{width:15px;height:15px}
 .comment-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-.comment-vote,.comment-reply-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--paper2);color:var(--mute);font:700 12px/1.2 var(--body);cursor:pointer}
-.comment-vote.active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc)}
+.comment-vote{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:3px 6px;margin:0 1px;border:0;border-radius:999px;background:#000;color:#fff;font:700 11px/1.2 var(--body);cursor:pointer}
+.comment-vote.active{background:#000;color:#fff;box-shadow:inset 0 0 0 1px var(--acc)}
 .comment-vote:disabled{opacity:.55;cursor:wait}
+.comment-votes{display:inline-flex;align-items:center;gap:3px;margin-left:auto;white-space:nowrap}
 .comment-reply-btn{border:0;background:transparent;color:var(--acc)}
 .comment-reply{margin-top:8px;padding-left:12px;border-left:2px solid var(--line2)}
 .comment-thread{padding-left:12px}
@@ -5793,7 +5794,7 @@ function renderCommentItem(c, alId, chapterId, listSelector, isReply) {
   var who=pid&&!mine?'<a class="comment-userlink comment-name-link" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>':'<span class="comment-name">'+esc(name)+'</span>';
   var canDelete=(!pid&&localStorage.getItem("comment_delete_token_"+c.id))||mine||isAdminUser();
   var del=canDelete?'<button type="button" class="comment-delete" data-comment-id="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'" aria-label="Delete comment">×</button>':"";
-  var actions='<div class="comment-actions"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">👍 <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">👎 <span>'+Number(c.dislikes||0)+'</span></button>'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'</div>';
+  var actions='<div class="comment-actions">'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'<div class="comment-votes"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-label="Upvote comment" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">↑ <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-label="Downvote comment" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">↓ <span>'+Number(c.dislikes||0)+'</span></button></div></div>';
   var replyBox=!isReply?'<div class="reply-input" data-parentid="'+esc(c.id)+'"><div class="reply-header"><span class="reply-name">Reply</span><button type="button" class="reply-close" data-comment-reply-close>Cancel</button></div><textarea maxlength="2000" placeholder="Write a reply…"></textarea><button type="button" class="btn primary" data-comment-reply-submit="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'">Post reply</button></div>':"";
   return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+'</span></div></div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
 }
