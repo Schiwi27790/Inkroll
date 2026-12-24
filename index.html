@@ -5935,12 +5935,15 @@ function noteBoard(j){
   }
   setBoardDot(latest>boardSeen);
 }
+let boardPolledAt=0;
 async function pollBoardDot(){
-  if(document.hidden||view==="board")return;
+  // At most once per 10 minutes, including when the tab is reopened.
+  if(document.hidden||view==="board"||Date.now()-boardPolledAt<590000)return;
+  boardPolledAt=Date.now();
   try{noteBoard(await boardApi("/board",{method:"GET"}))}catch(e){}
 }
 setTimeout(pollBoardDot,2000);
-setInterval(pollBoardDot,60000);
+setInterval(pollBoardDot,600000);
 document.addEventListener("visibilitychange",pollBoardDot);
 function boardTimeHtml(ms){
   const ts=Number(ms)||0;
