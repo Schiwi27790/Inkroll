@@ -86,26 +86,26 @@ const MARI_BASE = "https://marimanhwa.com";
 function extractMariCatalog(html) {
   const source = String(html || "");
   const out = [], seen = new Set();
-  const re = /<a\\b([^>]*href=["']([^"'#]+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  const re = /<a\b([^>]*href=["']([^"'#]+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
   while ((m = re.exec(source)) && out.length < 30) {
     let url;
     try { url = new URL(htmlDecode(m[2]), MARI_BASE); } catch (e) { continue; }
     if (url.protocol !== "https:" || url.hostname !== "marimanhwa.com") continue;
-    if (!/^\\/(?:series|manga|manhwa|manhua|title|comic)\\//i.test(url.pathname)) continue;
-    const key = url.pathname.replace(/\\/$/, "");
+    if (!/^\/(?:series|manga|manhwa|manhua|title|comic)\//i.test(url.pathname)) continue;
+    const key = url.pathname.replace(/\/$/, "");
     if (seen.has(key)) continue;
     const title = cleanLatestText(m[3], 180);
     if (!title || title.length < 2 || /^(read more|details|view all)$/i.test(title)) continue;
     seen.add(key);
     const context = source.slice(Math.max(0, m.index - 1800), Math.min(source.length, re.lastIndex + 800));
-    const imgMatch = context.match(/<img\\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
+    const imgMatch = context.match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
     let cover = "";
     try {
       const imageUrl = new URL(htmlDecode(imgMatch && imgMatch[1] || ""), MARI_BASE);
       if (imageUrl.protocol === "https:" && (imageUrl.hostname === "marimanhwa.com" || imageUrl.hostname.endsWith(".marimanhwa.com") || /cdn|image|upload/i.test(imageUrl.hostname))) cover = imageUrl.href;
     } catch (e) {}
-    const chapterMatch = context.match(/(?:chapter|ch\\.?)[\\s:#-]*([0-9]+(?:\\.[0-9]+)?)/i);
+    const chapterMatch = context.match(/(?:chapter|ch\.?)[\s:#-]*([0-9]+(?:\.[0-9]+)?)/i);
     out.push({ title, url: url.href, cover, chapter: chapterMatch ? chapterMatch[1] : "" });
   }
   return out;
