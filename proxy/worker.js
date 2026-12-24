@@ -21,6 +21,8 @@ const CZ_CHAPTER_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const ASURA_API_BASE = "https://api.asurascans.com";
 const ASURA_SEARCH_RE = /^.{2,}$/;
 const ASURA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
+const EZMANGA_API_BASE = "https://vapi.ezmanga.org/api/v1";
+const EZMANGA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
 
@@ -532,6 +534,42 @@ export async function handleProxy(req) {
         return jsonResponse({ ok: true, items: extractWeebCentralSearch(await res.text()) }, 200, cors, { "Cache-Control": "public, max-age=300" });
       } catch (e) {
         return jsonResponse({ ok: false, error: "WeebCentral unavailable" }, 502, cors);
+      }
+    }
+    // ---- EZManga JSON API (read-only proxy) ----
+    if (u.pathname === "/ezmanga/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const target = EZMANGA_API_BASE + "/series/search?page=1&perPage=20&q=" + encodeURIComponent(q);
+        const res = await fetchUpstream(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "application/json", "Referer": "https://ezmanga.org/" } }, { allowUrl: exactHostAllowlist("vapi.ezmanga.org") });
+        const ct = contentTypeBase(res);
+        if (!res.ok || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "EZManga search returned " + res.status }, 502, cors);
+        }
+        const data = JSON.parse(await readBytesLimited(res, MAX_JSON_BYTES));
+        return jsonResponse({ ok: true, items: data && Array.isArray(data.data) ? data.data.slice(0, 20) : [] }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "EZManga search unreachable" }, 502, cors);
+      }
+    }
+    if (/^\/ezmanga\/series\/[^/]+\/chapters$/.test(u.pathname)) {
+      const slug = u.pathname.split("/").filter(Boolean)[2] || "";
+      const page = Math.max(1, Math.min(50, Number(u.searchParams.get("page") || 1) || 1));
+      if (!EZMANGA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid EZManga series slug" }, 400, cors);
+      try {
+        const target = EZMANGA_API_BASE + "/series/" + encodeURIComponent(slug) + "/chapters?page=" + page + "&perPage=100&sort=asc";
+        const res = await fetchUpstream(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "application/json", "Referer": "https://ezmanga.org/" } }, { allowUrl: exactHostAllowlist("vapi.ezmanga.org") });
+        const ct = contentTypeBase(res);
+        if (!res.ok || ct !== "application/json") {
+          try { await res.body.cancel(); } catch (e) {}
+          return jsonResponse({ ok: false, error: "EZManga chapters returned " + res.status }, 502, cors);
+        }
+        const data = JSON.parse(await readBytesLimited(res, MAX_JSON_BYTES));
+        return jsonResponse({ ok: true, data: data && Array.isArray(data.data) ? data.data.slice(0, 100) : [], current: Number(data && data.current || page), totalPages: Math.max(1, Math.min(50, Number(data && data.totalPages || 1))) }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "EZManga chapters unreachable" }, 502, cors);
       }
     }
     // ---- Asura Scans JSON API (read-only proxy) ----

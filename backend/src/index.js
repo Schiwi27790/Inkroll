@@ -134,6 +134,8 @@ function normalizeLibrary(input) {
     md: src.md && typeof src.md === "object" ? src.md : {},
     mdal: src.mdal && typeof src.mdal === "object" ? src.mdal : {},
     cz: src.cz && typeof src.cz === "object" ? src.cz : {},
+    asura: src.asura && typeof src.asura === "object" ? src.asura : {},
+    ezmanga: src.ezmanga && typeof src.ezmanga === "object" ? src.ezmanga : {},
     src: src.src && typeof src.src === "object" ? src.src : {},
     upd: src.upd && typeof src.upd === "object" ? src.upd : {},
     lastSeen: src.lastSeen && typeof src.lastSeen === "object" ? src.lastSeen : {},
@@ -3828,7 +3830,7 @@ function isProxyPath(pathname) {
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
     pathname.startsWith("/latest/") ||
-    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/");
+    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/");
 }
 
 export default {
