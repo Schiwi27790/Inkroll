@@ -3678,7 +3678,11 @@ async function home(reset=true){
       homeBody=order.map(id=>sectionHtml[id]||"").join("");
     }
     app.innerHTML=homeBody;
-    if(isMainHome)showInstallNotice();
+    if(isMainHome){
+      const mari=document.createElement("section");mari.className="section";mari.dataset.mariRomance="1";mari.innerHTML=`<div class="sechead"><div><h2 class="sec-title">Romance Manhwa</h2><p class="sec-sub">Loading romance titles from MariManhwa…</p></div></div>`;
+      app.appendChild(mari);loadMariRomanceSection();
+      showInstallNotice();
+    }
     const exploreRetry=$("#exploreRetry");if(exploreRetry)exploreRetry.onclick=()=>{exploreRetry.disabled=true;return home(true)};
     // Keep followed-series updates visible on the main Hot feed as a separate rail.
     if($("#upd")){
@@ -3700,6 +3704,28 @@ async function home(reset=true){
     if(browse.q){ czSearchSection(browse.q); communitySearchSection(browse.q); }
   }catch(e){fail(e)}
 }
+
+async function loadMariRomanceSection() {
+  const host=app.querySelector("[data-mari-romance]");
+  if(!host)return;
+  try{
+    const r=await api("/mari/romance?page=1&type=manhwa");
+    if(!host.isConnected||!r||r.ok!==true||!Array.isArray(r.items))return;
+    const cards=r.items.map((x,i)=>{
+      const url=safeExternal(x&&x.url);
+      if(!url||!/^https:\/\/marimanhwa\.com\//i.test(url))return "";
+      const title=safeText(x.title,160);
+      if(!title)return "";
+      const slug=new URL(url).pathname.split("/").filter(Boolean).pop()||"series";
+      const id="mari-"+slug.toLowerCase().replace(/[^a-z0-9_-]/g,"-").slice(0,80);
+      const cover=safeImg(x.cover,"");
+      return posterCard({href:url,id,t:title,cover,badge:"MariManhwa",ch:"",left:"Romance · Manhwa",right:x.chapter?"Ch. "+safeText(x.chapter,16):"Open source",external:true,idx:i,save:false});
+    }).filter(Boolean);
+    if(!cards.length){host.remove();return;}
+    host.innerHTML=`<div class="sechead"><div><h2 class="sec-title">Romance Manhwa</h2><p class="sec-sub">Romance picks from MariManhwa · Open the source to read</p></div><a class="link" href="https://marimanhwa.com/catalog?genres=Romance&types=manhwa" target="_blank" rel="noopener noreferrer">Full catalog ↗</a></div><div class="grid">${cards.join("")}</div>`;
+  }catch(e){if(host.isConnected)host.remove();}
+}
+
 async function czSearchSection(q){
   const query=safeText(String(q||"").trim(),120);
   if(!query||prefsNeedMetadata())return;
