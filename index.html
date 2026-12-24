@@ -5138,8 +5138,6 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
 const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
 async function startInstall(){
   if(isStandalone()){toast("ItzMangaLoL is already installed");return}
-  // Tapped before the browser was ready: give the prompt a moment to arrive.
-  for(let i=0;!installEvt&&i<12&&"onbeforeinstallprompt" in window;i++)await new Promise(r=>setTimeout(r,250));
   const evt=installEvt;
   if(!evt){openInfo("install");return}
   installEvt=null;
