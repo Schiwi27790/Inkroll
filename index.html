@@ -3922,6 +3922,7 @@ async function series(id){
             ${comixFeed.length?`<button class="btn ghost" type="button" id="srccomix"${src==="comix"?" disabled":""}>Use Comix.li</button>`:""}
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
             ${`<button class="btn ghost" type="button" id="srcasura">Use Asura</button>`}
+            <a class="btn ghost" href="https://www.webnovel.com/search?keywords=${encodeURIComponent(safeText(t,120))}" target="_blank" rel="noopener noreferrer">Search on Webnovel</a>
           </div>
         </div>
         <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
