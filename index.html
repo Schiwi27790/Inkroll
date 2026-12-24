@@ -5794,26 +5794,23 @@ async function loadComments(alId,chapterId,listSelector){
   const list=$(listSelector||"#commentsList");
   if(!list) return;
   try{
-    let url="/comments?alId="+encodeURIComponent(alId)+"&limit=50";
+    let url="/comments?alId="+encodeURIComponent(alId)+"&limit=100&includeReplies=1";
     if(chapterId) url+="&chapterId="+encodeURIComponent(chapterId);
     const j=await syncRequestPublic(url);
-    const comments=j&&j.comments||[];
+    const allComments=j&&j.comments||[];
+    const repliesByParent={};
+    allComments.forEach(function(c){if(c.parentId){(repliesByParent[c.parentId]||(repliesByParent[c.parentId]=[])).push(c)}});
+    const comments=allComments.filter(function(c){return !c.parentId});
     if(!comments.length){
       list.innerHTML='<div class="comments-empty">No comments yet.<br>Be the first to share your thoughts!</div>';
       var emptyCount=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
       if(emptyCount){emptyCount.hidden=true;emptyCount.textContent="0"}
       return;
     }
-    const rendered=await Promise.all(comments.map(async function(c){
-      let replies=[];
-      try{
-        let replyUrl="/comments?alId="+encodeURIComponent(alId)+"&parentId="+encodeURIComponent(c.id)+"&limit=50";
-        if(chapterId)replyUrl+="&chapterId="+encodeURIComponent(chapterId);
-        const rj=await syncRequestPublic(replyUrl);
-        replies=rj&&rj.comments||[];
-      }catch(e){}
+    const rendered=comments.map(function(c){
+      const replies=repliesByParent[c.id]||[];
       return renderCommentItem(c,alId,chapterId,listSelector,false)+(replies.length?'<div class="comment-thread">'+replies.map(r=>renderCommentItem(r,alId,chapterId,listSelector,true)).join("")+'</div>':"");
-    }));
+    });
     list.innerHTML=rendered.join("");
     var cnt=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
     if(cnt){cnt.hidden=!comments.length;cnt.textContent=comments.length+(comments.length>=50?"+":"")}
