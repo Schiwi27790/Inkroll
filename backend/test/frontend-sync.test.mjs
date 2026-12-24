@@ -33,6 +33,27 @@ function isProxyRequest(u) {
     pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
+test("reader exposes a validated original-source chapter link", () => {
+  const app = extractMainScript();
+  assert.match(app, /id="orig"/, "reader contains the original-source control");
+  assert.match(app, /updateOriginalChapterLink\(md,label\)/, "reader refreshes the source link for each chapter");
+  assert.match(app, /getExtFeed\(md\)/, "original links come from the exact chapter's external feed");
+  assert.match(app, /noopener,noreferrer/, "external source opens without opener access");
+  assert.match(app, /trustedOriginalChapterUrl/, "external destinations pass source-host validation");
+
+  const sandbox = makeSandbox();
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+  const result = vm.runInContext(`({
+    allowed: trustedOriginalChapterUrl("https://asuracomic.net/series/example/chapter/101"),
+    rejected: trustedOriginalChapterUrl("https://malicious.example/chapter/101"),
+    nonHttps: trustedOriginalChapterUrl("http://asuracomic.net/chapter/101")
+  })`, ctx);
+  assert.match(result.allowed, /^https:\/\/asuracomic\.net\//, "known source domain is accepted");
+  assert.equal(result.rejected, "", "unknown external domains are rejected");
+  assert.equal(result.nonHttps, "", "non-HTTPS source URLs are rejected");
+});
+
 test("MangaFreak and Flame Comics source routes are wired through the proxy", () => {
   assert.equal(isProxyRequest(API_BASE + "/mangafreak/search?q=One%20Piece"), true);
   assert.equal(isProxyRequest(API_BASE + "/mangafreak/series?path=%2FManga%2FOne_Piece"), true);
