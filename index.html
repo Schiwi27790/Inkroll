@@ -888,7 +888,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-vote-controls{display:none;justify-content:flex-end;align-items:center;gap:3px;width:100%;margin-top:4px;white-space:nowrap}
 .bd-msg.bd-selected .bd-vote-controls,.bd-msg.bd-has-votes .bd-vote-controls{display:flex}
 .bd-vote-btn{display:inline;border:0;border-radius:999px;background:#000;color:#fff;font:700 11px/1.2 var(--body);padding:3px 6px;margin:0 1px;cursor:pointer;vertical-align:baseline}
-.bd-vote-btn.active{color:#fff;background:#000}
+.bd-vote-btn.active{color:#fff;background:#000;box-shadow:inset 0 0 0 1px var(--acc)}
 .bd-vote-btn:disabled{opacity:.55;cursor:wait}
 .bd-msg{cursor:pointer}
 .bd-msg button,.bd-msg a{cursor:pointer}
@@ -4033,7 +4033,7 @@ async function series(id){
         const heading=section.querySelector(".sec-title");
         return heading&&heading.textContent.trim()==="Comments";
       });
-      const sourceDestination=recommendationRail||commentsHeading;
+      const sourceDestination=commentsHeading||recommendationRail;
       if(sourceDestination&&chapterSourcePanel.parentNode){
         sourceDestination.parentNode.insertBefore(chapterSourcePanel,sourceDestination);
       }
