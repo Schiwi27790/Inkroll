@@ -2595,11 +2595,11 @@ function openSeriesChapter(ch){
   if(url){window.open(url,"_blank","noopener,noreferrer");return true}
   return false;
 }
-const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","flamecomics.com","comix.li","comix.to","comizy.io"];
+const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io"];
 function trustedOriginalChapterUrl(value){
   const url=safeExternal(value);if(!url)return "";
   try{
-    const host=new URL(url).hostname.toLowerCase().replace(/^www\\./,"");
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");
     return ORIGINAL_SOURCE_HOSTS.some(domain=>host===domain||host.endsWith("."+domain))?url:"";
   }catch(e){return ""}
 }
@@ -4616,6 +4616,7 @@ async function communityReader(id,cid){
     const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
     const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
     rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx};
+    updateOriginalChapterLink(null,curNum);
     setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
@@ -4792,6 +4793,7 @@ async function czReader(slug,cid){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid:sl,md:null,src:"cz",cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
+    updateOriginalChapterLink(null,label);
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
