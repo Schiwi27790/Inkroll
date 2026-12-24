@@ -5156,8 +5156,8 @@ function showInstallNotice(){
   try{installNoticeOff=installNoticeOff||localStorage.getItem(INSTALL_NOTICE_KEY)==="1"}catch(e){}
   if(installNoticeOff||isStandalone()||$("#installNotice"))return;
   const el=document.createElement("div");el.id="installNotice";el.setAttribute("role","status");
-  el.style.cssText="display:flex;align-items:center;gap:12px;margin:12px 14px 0;padding:12px 14px;border:1px solid var(--line2);border-radius:14px;background:var(--paper)";
-  el.innerHTML='<div style="flex:1;min-width:0"><b>Get the ItzMangaLoL app</b><div style="font-size:13px;opacity:.75">Install this website on your device.</div></div><button class="btn primary" type="button">Install</button><button class="btn ghost" type="button" aria-label="Dismiss" style="padding:10px 12px">✕</button>';
+  el.style.cssText="display:flex;align-items:center;gap:8px;margin:8px 14px 0;padding:4px 6px 4px 12px;border:1px solid var(--line2);border-radius:10px;font-size:12px;background:var(--paper)";
+  el.innerHTML='<span style="flex:1;min-width:0">Get the ItzMangaLoL app</span><button class="btn primary" type="button" style="padding:6px 10px;font-size:12px;border-radius:8px">Install</button><button class="btn ghost" type="button" aria-label="Dismiss" style="padding:6px 9px;font-size:12px;border-radius:8px">✕</button>';
   const[get,off]=el.querySelectorAll("button");
   get.onclick=startInstall;
   off.onclick=()=>{installNoticeOff=true;try{localStorage.setItem(INSTALL_NOTICE_KEY,"1")}catch(e){}el.remove()};
