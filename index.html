@@ -496,6 +496,14 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .comment-delete{flex-shrink:0;display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--mute2);cursor:pointer;transition:color .14s,background .14s}
 .comment-delete:hover{color:#ff7b7b;background:color-mix(in srgb,#e5484d 12%,transparent)}
 .comment-delete svg{width:15px;height:15px}
+.comment-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.comment-vote,.comment-reply-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--paper2);color:var(--mute);font:700 12px/1.2 var(--body);cursor:pointer}
+.comment-vote.active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc)}
+.comment-vote:disabled{opacity:.55;cursor:wait}
+.comment-reply-btn{border:0;background:transparent;color:var(--acc)}
+.comment-reply{margin-top:8px;padding-left:12px;border-left:2px solid var(--line2)}
+.comment-thread{padding-left:12px}
+
 .comment-composer{margin-top:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--paper);border:1px solid var(--line2);border-radius:var(--radius);width:100%;max-width:100%;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease}
 .comment-composer:focus-within{border-color:color-mix(in srgb,var(--acc) 55%,var(--line2));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
 .comment-composer textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:74px;background:transparent;color:var(--ink);border:0;padding:2px;resize:vertical;font:inherit}
@@ -5822,7 +5830,7 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
         localStorage.setItem("comment_delete_token_"+j.comment.id,j.comment.deleteToken);
       }
     }catch(e){}
-    var ta=$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
+    var ta=parentId?document.querySelector('.reply-input[data-parentid="'+CSS.escape(parentId)+'"] textarea'):$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
     await loadComments(voteBtn.dataset.alId,voteBtn.dataset.chapterId,voteBtn.dataset.list);
   }catch(e){
