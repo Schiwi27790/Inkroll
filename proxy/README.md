@@ -1,8 +1,8 @@
 # ItzMangaLoL Proxy Worker
 
-Read-only HTTP proxy for the chapter sources used by the site.
+Read-only HTTP proxy module for the chapter sources used by the site.
 
-Deployed as `cool-bread-66ad` on Cloudflare Workers.
+`proxy/worker.js` is imported and served in-process by the `itzmangalol-api` backend Worker (`backend/src/index.js`) on `https://itzmangalol-api.jaysw020.workers.dev`; the frontend uses that same host for both API and proxy requests. There is no separate proxy Worker deployment: pushes to `main` touching `proxy/worker.js` deploy through `.github/workflows/deploy-backend.yml`. The former standalone `cool-bread-66ad` Worker is retired (its script was overwritten by the static-site integration) and its deploy config/workflow have been removed.
 
 ## Routes
 

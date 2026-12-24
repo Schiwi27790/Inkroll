@@ -37,13 +37,13 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 4. Confirm vars in `wrangler.toml`:
    - `GOOGLE_CLIENT_ID` = your Google Web OAuth client ID
    - `ALLOWED_ORIGINS` = `https://itzmangalol.online,https://www.itzmangalol.online,https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev` (or your site origins)
-   - `MD_API` (optional) = external proxy base for outbound chapter-source fetches; when unset the backend serves the proxy routes (`/manga`, `/cz`, `/wc`, `/catalog`, `/img`, `/covers`) in-process using `proxy/worker.js`
+   - `MD_API` (optional) = external proxy base for outbound chapter-source fetches; when unset the backend serves the proxy routes (`/manga`, `/chapter`, `/at-home`, `/covers`, `/img`, `/cz`, `/wc`, `/latest`, `/catalog`, `/comix`, `/asura`) in-process using `proxy/worker.js`
 
 5. Deploy:
    ```bash
    wrangler deploy
    ```
-   Note the deployed worker URL, e.g. `https://itzmangalol-api.<your-subdomain>.workers.dev`
+   The Worker is deployed as `itzmangalol-api` at `https://itzmangalol-api.jaysw020.workers.dev`; it is the canonical host for both the backend API and the in-process proxy routes. The GitHub Actions workflow `.github/workflows/deploy-backend.yml` deploys it automatically on pushes to `main` touching `backend/**` or `proxy/worker.js` (applying `schema.sql` and ensuring D1/R2 resources first).
 
 6. Confirm the cron trigger is active (it is defined in `wrangler.toml` as `*/15 * * * *`). In Cloudflare dashboard you can also verify under Worker → Triggers. The cron keeps the `series_latest` cache warm so users see updates without a manual per-series browser check.
 

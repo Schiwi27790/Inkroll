@@ -1,8 +1,0 @@
-name = "cool-bread-66ad"
-main = "worker.js"
-compatibility_date = "2026-12-18"
-
-# MangaDex API/image proxy used by the ItzMangaLoL frontend and backend.
-# No bindings or secrets are required.
-
-[previews]

@@ -17,8 +17,20 @@ import vm from "node:vm";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML = path.resolve(__dirname, "../../index.html");
 
-const SYNC_API = "https://itzmangalol-api.jaysw020.workers.dev";
-const MD_PROXY = "https://cool-bread-66ad.jaysw020.workers.dev";
+const API_BASE = "https://itzmangalol-api.jaysw020.workers.dev";
+
+// The backend Worker also serves the chapter proxy routes in-process.
+function isProxyRequest(u) {
+  const pathname = new URL(u).pathname;
+  return pathname === "/manga" || pathname.startsWith("/manga/") ||
+    pathname === "/chapter" || pathname.startsWith("/chapter/") ||
+    pathname.startsWith("/at-home/") ||
+    pathname.startsWith("/covers/") || pathname === "/img" ||
+    pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
+    pathname.startsWith("/latest/") ||
+    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") ||
+    pathname.startsWith("/asura/");
+}
 
 // ---- Fixtures shared with the fetch stub (mutable from the driver) ---------
 
@@ -115,9 +127,9 @@ function makeFetch() {
       return json({ data: {} });
     }
 
-    // Sync API (backend worker)
-    if (u.startsWith(SYNC_API)) {
-      const p = u.slice(SYNC_API.length);
+    // Backend API (sync routes on the shared API+proxy host)
+    if (u.startsWith(API_BASE) && !isProxyRequest(u)) {
+      const p = u.slice(API_BASE.length);
       if (p.startsWith("/updates") && (!init.method || init.method === "GET")) {
         return json({ ok: true, updates: {}, at: Date.now() });
       }
@@ -144,9 +156,9 @@ function makeFetch() {
       return json({ ok: true, updatedAt: Date.now() });
     }
 
-    // MangaDex proxy
-    if (u.startsWith(MD_PROXY)) {
-      const p = u.slice(MD_PROXY.length);
+    // In-process MangaDex/source proxy routes on the same host
+    if (u.startsWith(API_BASE) && isProxyRequest(u)) {
+      const p = u.slice(API_BASE.length);
       if (p.startsWith("/cz/")) return json({ error: "not found" }, 404);
       // MangaDex latest chapter feed used by the Home New tab.
       if (p.startsWith("/chapter?")) {

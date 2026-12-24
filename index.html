@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script>addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__installEvt=e});</script><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co https://cloudflareinsights.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; img-src 'self' https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src 'self' https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co https://cloudflareinsights.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#111315">
@@ -12,7 +12,6 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://graphql.anilist.co" crossorigin>
 <link rel="preconnect" href="https://s4.anilist.co">
-<link rel="preconnect" href="https://cool-bread-66ad.jaysw020.workers.dev" crossorigin>
 <link rel="preconnect" href="https://itzmangalol-api.jaysw020.workers.dev" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ItzMangaLoL">
@@ -1382,12 +1381,12 @@ addEventListener("unhandledrejection",function(e){showErr(String(e.reason&&e.rea
 })();
 </script>
 <script>
-const API="https://cool-bread-66ad.jaysw020.workers.dev",API_FALLBACK="https://itzmangalol-api.jaysw020.workers.dev",COVER=API_FALLBACK+"/covers/";
+const API="https://itzmangalol-api.jaysw020.workers.dev",API_FALLBACK=API,COVER=API+"/covers/";
 const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
 const SYNC_API_DEFAULT="https://itzmangalol-api.jaysw020.workers.dev";
 const SYNC_API_LEGACY="https://itzmangalol-backend.jaysw020.workers.dev";
-const SYNC_API=((()=>{let v="";try{v=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"")}catch(e){}const staleApis=new Set([SYNC_API_LEGACY,API,"https://cool-bread-66ad.jaysw020.workers.dev"]);return (!v||staleApis.has(v))?SYNC_API_DEFAULT:v})());
+const SYNC_API=((()=>{let v="";try{v=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"")}catch(e){}const staleApis=new Set([SYNC_API_LEGACY,"https://cool-bread-66ad.jaysw020.workers.dev"]);return (!v||staleApis.has(v))?SYNC_API_DEFAULT:v})());
 const MAX_COMMENT_BODY=2000;
 let gUser=null;
 let syncToken="";
@@ -1655,7 +1654,7 @@ const safeAl=v=>/^\d{1,12}$/.test(String(v??""))?String(v):"";
 const safeNum=v=>{const n=parseInt(v,10);return Number.isFinite(n)&&n>=0?n:0};
 const safeText=(v,max=300)=>String(v??"").slice(0,max);
 const safeInt=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
-const ALLOWED_IMG_HOSTS=new Set(["cool-bread-66ad.jaysw020.workers.dev","itzmangalol-api.jaysw020.workers.dev","s4.anilist.co"]);
+const ALLOWED_IMG_HOSTS=new Set(["itzmangalol-api.jaysw020.workers.dev","s4.anilist.co"]);
 const isSafeAssetHost=host=>ALLOWED_IMG_HOSTS.has(host)||host.endsWith(".mangadex.network")||host.endsWith(".mangadex.org")||host.endsWith(".anilist.co")||host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com")||host.endsWith(".kitsu.app");
 function safeExternal(url){
   try{
@@ -1717,40 +1716,32 @@ function settleWithin(p,ms,fallback){
     Promise.resolve(p).then(v=>{if(!done){done=true;clearTimeout(tm);resolve(v)}},()=>{if(!done){done=true;clearTimeout(tm);resolve(fallback)}});
   });
 }
-let apiUseFallback=false;
 const api=async p=>{
   const path=(typeof p==="string"&&p.startsWith("/"))?p:null;
   if(!path)throw new Error("Bad request");
-  const bases=apiUseFallback?[API_FALLBACK,API]:[API,API_FALLBACK];
   let lastError=null;
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  for(let bi=0;bi<bases.length;bi++){
-    const base=bases[bi];
-    for(let attempt=0;attempt<2;attempt++){
-      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
-      let baseDead=false;
-      try{
-        const r=await fetch(base+path,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
-        if(!r.ok){
-          const err=new Error("MangaDex returned "+r.status);
-          const ct=(r.headers&&r.headers.get&&r.headers.get("content-type"))||"";
-          // The legacy proxy host sometimes returns an empty 404 when its
-          // worker route is missing/overwritten. Switch to the API worker host.
-          if(bi===0&&r.status===404&&!/json/i.test(ct)){lastError=err;baseDead=true;break}
-          if((r.status===429||r.status>=500)&&attempt<1){lastError=err;await sleep(500);continue}
-          if(r.status>=400&&r.status<500){err.immediate=true;throw err}
-          lastError=err;break;
-        }
-        return await r.json();
-      }catch(e){
-        lastError=e;
-        if(e&&e.immediate)throw e;
-        if(attempt>=1)break;
-        await sleep(500);
-      }finally{clearTimeout(tm)}
-      if(baseDead)break;
-    }
-    if(bi===0&&lastError){apiUseFallback=true;continue}
+  for(let attempt=0;attempt<2;attempt++){
+    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),12000);
+    try{
+      const r=await fetch(API+path,{method:"GET",headers:{"Accept":"application/json"},credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctl.signal});
+      if(!r.ok){
+        const err=new Error("MangaDex returned "+r.status);
+        const ct=(r.headers&&r.headers.get&&r.headers.get("content-type"))||"";
+        // Missing worker routes return a non-JSON 404; retrying will not help.
+        if(r.status===404&&!/json/i.test(ct)){err.immediate=true;throw err}
+        lastError=err;
+        if((r.status===429||r.status>=500)&&attempt<1){await sleep(500);continue}
+        if(r.status>=400&&r.status<500){err.immediate=true;throw err}
+        break;
+      }
+      return await r.json();
+    }catch(e){
+      lastError=e;
+      if(e&&e.immediate)throw e;
+      if(attempt>=1)break;
+      await sleep(500);
+    }finally{clearTimeout(tm)}
   }
   throw lastError||new Error("MangaDex request failed");
 };
