@@ -4011,7 +4011,7 @@ async function series(id){
         </div>
       </div>
       ${ext.length?`<div class="section sechead chaphead"><h2 class="sec-title">Official chapters</h2><span class="pill-count">${ext.length} ${ext.length===1?"link":"links"}</span></div>${extHTML(ext)}`:""}
-      ${relHtml}${recHtml}
+      ${relHtml}
       <div class="section sechead"><h2 class="sec-title">Comments</h2><span class="pill-count" id="commentsCount" hidden>0</span></div>
       <div class="comments" id="comments">
         <div class="comments-list" id="commentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -4019,6 +4019,7 @@ async function series(id){
           ? `<div class="comment-composer"><textarea id="commentBody" placeholder="Write a comment…" maxlength="${MAX_COMMENT_BODY}"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="commentPost" type="button">Post</button></div></div>`
           : `<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="commentAuth" type="button">Login / Register</button></div>`}
       </div>
+      ${recHtml}
     </div>`;
     // Keep chapter-source controls in the series content flow.
     // Re-anchor them at runtime so they remain above recommendations and comments.
