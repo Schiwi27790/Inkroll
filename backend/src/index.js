@@ -3528,6 +3528,16 @@ async function ensureBoardTables(env) {
   await env.DB.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC)"
   ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS chat_reactions (
+      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      sub TEXT NOT NULL,
+      emoji TEXT NOT NULL CHECK (emoji IN ('👍','❤️','😂','😮','😢')),
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (message_id, sub, emoji)
+    )`
+  ).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id)").run();
   // Existing deployments created chat_messages before deleted_at existed.
   try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN deleted_at INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   boardTablesReady = true;
@@ -3578,6 +3588,21 @@ async function handleGetBoard(request, env) {
   ).bind(cutoff, chatParentId || '', BOARD_CHAT_LIMIT).all();
   const annList = annRows && annRows.results ? annRows.results : [];
   const chatListRows = chatRows && chatRows.results ? chatRows.results : [];
+  const chatIds = chatListRows.map((r) => safeText(r.id, 100)).filter(Boolean);
+  const reactionMap = new Map();
+  if (chatIds.length) {
+    const placeholders = chatIds.map(() => "?").join(",");
+    const reactionRows = await env.DB.prepare(
+      `SELECT message_id, emoji, COUNT(*) AS total,
+        SUM(CASE WHEN sub = ? THEN 1 ELSE 0 END) AS mine
+       FROM chat_reactions WHERE message_id IN (${placeholders}) GROUP BY message_id, emoji`
+    ).bind(session ? session.user.sub : "", ...chatIds).all();
+    for (const rr of reactionRows && reactionRows.results ? reactionRows.results : []) {
+      const mid = safeText(rr.message_id, 100);
+      if (!reactionMap.has(mid)) reactionMap.set(mid, []);
+      reactionMap.get(mid).push({ emoji: rr.emoji, count: Number(rr.total || 0), mine: Number(rr.mine || 0) > 0 });
+    }
+  }
   const nicknames = await boardNicknameMap(env, [
     ...annList.map((r) => r.sub),
     ...chatListRows.map((r) => r.sub),
@@ -3596,6 +3621,7 @@ async function handleGetBoard(request, env) {
       const deleted = deletedAt > 0;
       return {
         id: safeText(r.id),
+        reactions: reactionMap.get(safeText(r.id, 100)) || [],
         name: safeText(nicknames.get(safeText(r.sub, 128)) || r.name || "Reader", 120) || "Reader",
         picture: safeText(r.picture || "", 500),
         publicId: safeText(r.public_id || "", 80),
@@ -3683,6 +3709,25 @@ async function handlePostChat(request, env) {
       parentId: parentId || null,
     },
   }, 201);
+}
+
+async function handleChatReaction(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const body = await readJson(request);
+  const emoji = safeText(body && body.emoji, 8);
+  const allowed = new Set(["👍", "❤️", "😂", "😮", "😢"]);
+  if (!allowed.has(emoji)) return json({ ok: false, error: "Unsupported reaction" }, 400);
+  await ensureBoardTables(env);
+  const message = await env.DB.prepare("SELECT id FROM chat_messages WHERE id = ? AND deleted_at = 0").bind(id).first();
+  if (!message) return json({ ok: false, error: "Message not found" }, 404);
+  const existing = await env.DB.prepare("SELECT 1 AS yes FROM chat_reactions WHERE message_id = ? AND sub = ? AND emoji = ?").bind(id, session.user.sub, emoji).first();
+  if (existing) {
+    await env.DB.prepare("DELETE FROM chat_reactions WHERE message_id = ? AND sub = ? AND emoji = ?").bind(id, session.user.sub, emoji).run();
+    return json({ ok: true, active: false, emoji });
+  }
+  await env.DB.prepare("INSERT INTO chat_reactions (message_id, sub, emoji, created_at) VALUES (?, ?, ?, ?)").bind(id, session.user.sub, emoji, now()).run();
+  return json({ ok: true, active: true, emoji });
 }
 
 // Signed-in users: delete own message; admin can delete any message.
@@ -3777,6 +3822,9 @@ export default {
           : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "POST" && url.pathname === "/chat") {
         res = await handlePostChat(request, env);
+      } else if (/^\\/chat\\/[^/]+\\/reactions$/.test(url.pathname) && request.method === "POST") {
+        const cid = safeText(url.pathname.split("/")[2], 100);
+        res = cid ? await handleChatReaction(request, env, cid) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/chat/")) {
         const cid = safeText(url.pathname.slice("/chat/".length), 100);
         res = (cid && request.method === "DELETE")
