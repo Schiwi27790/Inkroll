@@ -2307,7 +2307,7 @@ async function handleGetComments(request, env) {
   const includeReplies = url.searchParams.get("includeReplies") === "1";
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
 
-  let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id,
+  let query = `SELECT c.id, c.al_id, c.chapter_id, c.parent_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id,
                  (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.vote = 'like') AS likes,
                  (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.vote = 'dislike') AS dislikes,
                  (SELECT cr.vote FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.sub = ?) AS my_vote
