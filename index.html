@@ -4150,7 +4150,7 @@ async function series(id){
       srcQ.value=safeText(t,120);
       const czq=$("#czq"),czgo=$("#czgo"),czres=$("#czres");
       if(czq)czq.value=safeText(t,120);
-      setSrcPane(src==="cz"||src==="asura"?src:"md");
+      setSrcPane(src==="cz"||src==="asura"||src==="ezmanga"?src:"md");
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.onclick=()=>setSrcPane(b.dataset.srctab));
       const doSrc=async()=>{
         const q=safeText(srcQ.value.trim(),120);if(!q)return;
