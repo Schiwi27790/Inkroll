@@ -4102,7 +4102,7 @@ async function series(id){
       st.src=st.src||{};
       if(next==="all")delete st.src[id];else st.src[id]=next;
       save();
-      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:next==="comix"?comixFeed:next==="asura"?asuraFeed:allFeed;
+      const nextFeed=next==="cz"?czFeed:next==="md"?mdFeed:next==="comix"?comixFeed:next==="asura"?asuraFeed:next==="ezmanga"?ezmangaFeed:allFeed;
       const list=app.querySelector(".chapter-source-tabs");
       if(list)list.querySelectorAll("[data-list-source]").forEach(x=>x.classList.toggle("on",x.dataset.listSource===next));
       const count=app.querySelector(".chaphead .pill-count");
