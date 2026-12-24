@@ -554,7 +554,7 @@ export async function handleProxy(req) {
         return jsonResponse({ ok: false, error: "EZManga search unreachable" }, 502, cors);
       }
     }
-    if (/^\\/ezmanga\\/series\\/[^/]+\\/chapters$/.test(u.pathname)) {
+    if (/^\/ezmanga\/series\/[^/]+\/chapters$/.test(u.pathname)) {
       const slug = u.pathname.split("/").filter(Boolean)[2] || "";
       const page = Math.max(1, Math.min(50, Number(u.searchParams.get("page") || 1) || 1));
       if (!EZMANGA_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "invalid EZManga series slug" }, 400, cors);
