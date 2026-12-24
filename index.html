@@ -4222,7 +4222,7 @@ async function series(id){
     initComments(id);
     initCommentDelete();
     const go=$("#go");if(go)go.onclick=()=>{if(cont&&(cont.src==="comix"||cont.src==="asura"||cont.src==="ezmanga"||cont.src==="mangafreak"||cont.src==="flame")){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md")};
-    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&(c.src==="comix"||c.src==="asura"||c.src==="ezmanga")){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&(c.src==="comix"||c.src==="asura"||c.src==="ezmanga"||c.src==="mangafreak"||c.src==="flame")){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
     const srcBtn=$("#srcbtn"),srcBox=$("#srcbox"),srcQ=$("#srcq"),srcGo=$("#srcgo"),srcRes=$("#srcres");
     const setSrcPane=k=>{
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.classList.toggle("on",b.dataset.srctab===k));
