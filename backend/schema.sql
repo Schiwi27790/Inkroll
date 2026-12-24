@@ -81,6 +81,17 @@ CREATE INDEX IF NOT EXISTS idx_comments_al_id ON comments(al_id);
 CREATE INDEX IF NOT EXISTS idx_comments_al_created ON comments(al_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_comments_chapter ON comments(al_id, chapter_id, created_at DESC);
 
+-- One reaction per signed-in user per comment; changing vote replaces the previous vote.
+CREATE TABLE IF NOT EXISTS comment_reactions (
+  comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  sub TEXT NOT NULL REFERENCES users(sub) ON DELETE CASCADE,
+  vote TEXT NOT NULL CHECK (vote IN ('like', 'dislike')),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (comment_id, sub)
+);
+CREATE INDEX IF NOT EXISTS idx_comment_reactions_comment ON comment_reactions(comment_id, vote);
+
+
 -- Community uploads: user-submitted series + chapters + pages (reviewed by admin).
 CREATE TABLE IF NOT EXISTS submissions (
   id TEXT PRIMARY KEY,
