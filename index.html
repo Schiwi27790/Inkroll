@@ -4123,7 +4123,7 @@ async function series(id){
       noteAnchor?.insertAdjacentHTML("afterend",chapterHtml);
       app.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{
         const c=nextFeed.find(v=>v.id===safeId(x.dataset.c));
-        if(c&&(c.src==="comix"||c.src==="asura")){openSeriesChapter(c);return}
+        if(c&&(c.src==="comix"||c.src==="asura"||c.src==="ezmanga")){openSeriesChapter(c);return}
         location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md");
       });
       const srcLabel=app.querySelector(".srcnow b");
@@ -4140,7 +4140,7 @@ async function series(id){
     initComments(id);
     initCommentDelete();
     const go=$("#go");if(go)go.onclick=()=>{if(cont&&(cont.src==="comix"||cont.src==="asura")){openSeriesChapter(cont);return}location.hash="#/r/"+id+"/"+safeId(cont.id)+"/"+(cont.src==="cz"?"cz":"md")};
-    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&(c.src==="comix"||c.src==="asura")){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
+    app.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{const c=feed.find(x=>x.id===safeId(b.dataset.c));if(c&&(c.src==="comix"||c.src==="asura"||c.src==="ezmanga")){openSeriesChapter(c);return}location.hash="#/r/"+id+"/"+safeId(b.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md")});
     const srcBtn=$("#srcbtn"),srcBox=$("#srcbox"),srcQ=$("#srcq"),srcGo=$("#srcgo"),srcRes=$("#srcres");
     const setSrcPane=k=>{
       srcBox.querySelectorAll("[data-srctab]").forEach(b=>b.classList.toggle("on",b.dataset.srctab===k));
