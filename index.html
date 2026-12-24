@@ -6162,9 +6162,6 @@ function bindCommentPasteSafety(textarea){
   textarea.dataset.pasteSafe="1";
   // Pasting is input only. Never let a clipboard event bubble into delegated app handlers.
   textarea.addEventListener("paste",function(e){e.stopPropagation();});
-  textarea.addEventListener("keydown",function(e){
-    if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();}
-  });
 }
 function initComments(alId,chapterId){
   bindCommentPasteSafety($("#commentBody"));
