@@ -81,6 +81,36 @@ function jsonResponse(data, status, cors, extra) {
   return new Response(JSON.stringify(data), { status, headers: h });
 }
 
+
+const MARI_BASE = "https://marimanhwa.com";
+function extractMariCatalog(html) {
+  const source = String(html || "");
+  const out = [], seen = new Set();
+  const re = /<a\\b([^>]*href=["']([^"'#]+)["'][^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  let m;
+  while ((m = re.exec(source)) && out.length < 30) {
+    let url;
+    try { url = new URL(htmlDecode(m[2]), MARI_BASE); } catch (e) { continue; }
+    if (url.protocol !== "https:" || url.hostname !== "marimanhwa.com") continue;
+    if (!/^\\/(?:series|manga|manhwa|manhua|title|comic)\\//i.test(url.pathname)) continue;
+    const key = url.pathname.replace(/\\/$/, "");
+    if (seen.has(key)) continue;
+    const title = cleanLatestText(m[3], 180);
+    if (!title || title.length < 2 || /^(read more|details|view all)$/i.test(title)) continue;
+    seen.add(key);
+    const context = source.slice(Math.max(0, m.index - 1800), Math.min(source.length, re.lastIndex + 800));
+    const imgMatch = context.match(/<img\\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
+    let cover = "";
+    try {
+      const imageUrl = new URL(htmlDecode(imgMatch && imgMatch[1] || ""), MARI_BASE);
+      if (imageUrl.protocol === "https:" && (imageUrl.hostname === "marimanhwa.com" || imageUrl.hostname.endsWith(".marimanhwa.com") || /cdn|image|upload/i.test(imageUrl.hostname))) cover = imageUrl.href;
+    } catch (e) {}
+    const chapterMatch = context.match(/(?:chapter|ch\\.?)[\\s:#-]*([0-9]+(?:\\.[0-9]+)?)/i);
+    out.push({ title, url: url.href, cover, chapter: chapterMatch ? chapterMatch[1] : "" });
+  }
+  return out;
+}
+
 function extractNextData(html) {
   const marker = 'id="__NEXT_DATA__"';
   const i = html.indexOf(marker);
@@ -576,6 +606,28 @@ export async function handleProxy(req) {
         return new Response(req.method === "HEAD" ? null : res.body, { status: res.status, headers: h });
       } catch (e) {
         return jsonResponse({ error: "Comizy unreachable" }, 502, cors);
+      }
+    }
+
+
+    // ---- MariManhwa romance catalog (read-only HTML catalog proxy) ----
+    if (u.pathname === "/mari/romance") {
+      const page = Math.max(1, Math.min(100, Number(u.searchParams.get("page") || 1) || 1));
+      const type = String(u.searchParams.get("type") || "manhwa").toLowerCase();
+      const allowedTypes = new Set(["manhwa", "manga", "manhua"]);
+      if (!allowedTypes.has(type)) return jsonResponse({ ok: false, error: "invalid MariManhwa type" }, 400, cors);
+      try {
+        const target = MARI_BASE + "/catalog?genres=Romance&types=" + encodeURIComponent(type) + "&page=" + page;
+        const res = await fetchUpstream(target, {
+          headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml", "Referer": MARI_BASE + "/catalog" },
+          signal: AbortSignal.timeout(18000),
+        }, { allowUrl: exactHostAllowlist("marimanhwa.com") });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MariManhwa catalog returned " + res.status }, 502, cors);
+        const html = await readBytesLimited(res, 3000000);
+        const items = extractMariCatalog(html);
+        return jsonResponse({ ok: true, source: "marimanhwa", page, type, items, hasMore: items.length >= 24 }, 200, cors, { "Cache-Control": "public, max-age=180" });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: "MariManhwa catalog unavailable" }, 502, cors);
       }
     }
 
