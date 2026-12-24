@@ -5778,7 +5778,7 @@ function renderCommentItem(c, alId, chapterId, listSelector, isReply) {
   var who=pid&&!mine?'<a class="comment-userlink comment-name-link" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>':'<span class="comment-name">'+esc(name)+'</span>';
   var canDelete=(!pid&&localStorage.getItem("comment_delete_token_"+c.id))||mine||isAdminUser();
   var del=canDelete?'<button type="button" class="comment-delete" data-comment-id="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'" aria-label="Delete comment">×</button>':"";
-  var actions='<div class="comment-actions"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">👍 <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">👎 <span>'+Number(c.dislikes||0)+'</span></button>'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'</div>';
+  var actions='<div class="comment-actions"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-al-id="${esc(alId)}" data-chapter-id="${esc(chapterId||"")}" data-list="${esc(listSelector)}" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">👍 <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-al-id="${esc(alId)}" data-chapter-id="${esc(chapterId||"")}" data-list="${esc(listSelector)}" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">👎 <span>'+Number(c.dislikes||0)+'</span></button>'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'</div>';
   var replyBox=!isReply?'<div class="reply-input" data-parentid="'+esc(c.id)+'"><div class="reply-header"><span class="reply-name">Reply</span><button type="button" class="reply-close" data-comment-reply-close>Cancel</button></div><textarea maxlength="2000" placeholder="Write a reply…"></textarea><button type="button" class="btn primary" data-comment-reply-submit="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'">Post reply</button></div>':"";
   return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+'</span></div>'+del+'</div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
 }
@@ -5824,7 +5824,7 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
     }catch(e){}
     var ta=$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
-    await loadComments(alId,chapterId,listSelector);
+    await loadComments(voteBtn.dataset.alId,voteBtn.dataset.chapterId,voteBtn.dataset.list);
   }catch(e){
     toast((e&&e.message)||"Failed to post comment");
   }
