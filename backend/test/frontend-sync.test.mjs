@@ -33,6 +33,18 @@ function isProxyRequest(u) {
     pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
+test("MangaFreak and Flame Comics source routes are wired through the proxy", () => {
+  assert.equal(isProxyRequest(API_BASE + "/mangafreak/search?q=One%20Piece"), true);
+  assert.equal(isProxyRequest(API_BASE + "/mangafreak/series?path=%2FManga%2FOne_Piece"), true);
+  assert.equal(isProxyRequest(API_BASE + "/flame/search?q=Solo%20Leveling"), true);
+  assert.equal(isProxyRequest(API_BASE + "/flame/series/2/chapters"), true);
+  const app = extractMainScript();
+  assert.match(app, /getMangaFreakFeed/);
+  assert.match(app, /getFlameFeed/);
+  assert.match(app, /data-srctab="mangafreak"/);
+  assert.match(app, /data-srctab="flame"/);
+});
+
 // ---- Fixtures shared with the fetch stub (mutable from the driver) ---------
 
 const fixtures = {
