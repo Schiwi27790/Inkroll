@@ -2595,12 +2595,12 @@ function openSeriesChapter(ch){
   if(url){window.open(url,"_blank","noopener,noreferrer");return true}
   return false;
 }
-const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io"];
+const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","ww3.mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io"];
 function trustedOriginalChapterUrl(value){
   const url=safeExternal(value);if(!url)return "";
   try{
     const host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");
-    return ORIGINAL_SOURCE_HOSTS.some(domain=>host===domain||host.endsWith("."+domain))?url:"";
+    return ORIGINAL_SOURCE_HOSTS.includes(host)?url:"";
   }catch(e){return ""}
 }
 let originalChapterHref="";
