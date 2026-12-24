@@ -890,6 +890,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-vote-btn{display:inline;border:0;border-radius:999px;background:#000;color:#fff;font:700 11px/1.2 var(--body);padding:3px 6px;margin:0 1px;cursor:pointer;vertical-align:baseline}
 .bd-vote-btn.active{color:#fff;background:#000;box-shadow:inset 0 0 0 1px var(--acc)}
 .bd-vote-btn:disabled{opacity:.55;cursor:wait}
+.qb-modal-votes{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin:14px 0 2px}.qb-modal-votes .bd-vote-btn{display:inline-flex;align-items:center;gap:4px}
 .bd-msg{cursor:pointer}
 .bd-msg button,.bd-msg a{cursor:pointer}
 .bd-msg-body{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:13.3px;line-height:1.5}
@@ -1253,6 +1254,7 @@ a.bd-msg-name:hover{text-decoration:underline}
   </div>
   <div class="qb-modal-meta"><span class="bd-badge">Announcement</span><span class="qb-modal-author" id="qbModalAuthor">ItzMangaLoL</span><span id="qbModalTime"></span></div>
   <div class="qb-modal-body" id="qbModalBody"></div>
+  <div class="qb-modal-votes" id="qbModalVotes" aria-label="Announcement votes"><button type="button" class="bd-vote-btn" data-ann-vote="up" aria-label="Upvote announcement" aria-pressed="false">↑ <span id="qbAnnUp">0</span></button><button type="button" class="bd-vote-btn" data-ann-vote="down" aria-label="Downvote announcement" aria-pressed="false">↓ <span id="qbAnnDown">0</span></button></div>
   <div class="qb-modal-foot">
     <button id="qbModalDel" class="bd-del qb-modal-del" type="button" hidden>Delete</button>
     <button id="qbModalDone" class="btn primary qb-modal-done" type="button">Close</button>
@@ -6043,6 +6045,8 @@ function boardPage(){
     if(b)b.textContent=a.body||"";
     if(au)au.textContent=a.name;
     if(tm)tm.innerHTML=boardTimeHtml(a.createdAt);
+    const voteBox=$("#qbModalVotes");
+    if(voteBox){const up=voteBox.querySelector("[data-ann-vote=up]"),down=voteBox.querySelector("[data-ann-vote=down]"),votes=a.votes||{up:0,down:0,mine:0};const upCount=$("#qbAnnUp"),downCount=$("#qbAnnDown");if(upCount)upCount.textContent=String(Number(votes.up)||0);if(downCount)downCount.textContent=String(Number(votes.down)||0);if(up){up.classList.toggle("active",Number(votes.mine)===1);up.setAttribute("aria-pressed",String(Number(votes.mine)===1));up.disabled=false;}if(down){down.classList.toggle("active",Number(votes.mine)===-1);down.setAttribute("aria-pressed",String(Number(votes.mine)===-1));down.disabled=false;}voteBox.setAttribute("data-ann-id",id);}
     if(del){
       const can=!!(admin&&id);
       del.hidden=!can;
@@ -6053,6 +6057,8 @@ function boardPage(){
     else questModal.setAttribute("open","");
   }
   const qModalClose=$("#qbModalClose"),qModalDone=$("#qbModalDone"),qModalDel=$("#qbModalDel");
+  const qModalVotes=$("#qbModalVotes");
+  if(qModalVotes)qModalVotes.onclick=async e=>{const btn=e.target.closest("[data-ann-vote]");if(!btn||btn.disabled)return;const id=qModalVotes.getAttribute("data-ann-id");if(!id)return;if(!syncEnabled()){toast("Sign in to vote on announcements.");openAuth();return;}btn.disabled=true;try{await boardApi("/announcements/"+encodeURIComponent(id)+"/vote",{method:"POST",body:JSON.stringify({vote:btn.dataset.annVote})});await loadBoard(false);const current=annMap.get(id);if(current)openQuestModal(id);}catch(err){toast((err&&err.message)||"Couldn't save announcement vote");}finally{btn.disabled=false;}};
   if(qModalClose)qModalClose.onclick=closeQuestModal;
   if(qModalDone)qModalDone.onclick=closeQuestModal;
   if(qModalDel)qModalDel.onclick=async()=>{
