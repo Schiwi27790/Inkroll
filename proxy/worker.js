@@ -132,7 +132,7 @@ function extractMangaFreakChapters(html) {
       number = String(Number(numberMatch[1]) + Number("0." + fraction));
     }
     seen.add(id);
-    const title = name.replace(/^(?:chapter|ch\\.?|episode)\\s*#?\\s*[0-9]+(?:\\.[0-9]+|[a-i]+)?\\s*[-:–]?\\s*/i, "").slice(0, 120);
+    const title = name.replace(/^(?:chapter|ch\.?|episode)\s*#?\s*[0-9]+(?:\.[0-9]+|[a-i]+)?\s*[-:–]?\s*/i, "").slice(0, 120);
     out.push({ id, number, displayNumber: rawNumber, title, url: url.href });
   }
   return out;
