@@ -1312,3 +1312,13 @@ test("Genre filter chips render on Home and filter both Hot and New feeds", asyn
   }
 });
 
+
+test("page URLs keep the MangaDex baseUrl token path", () => {
+  const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../index.html"), "utf8");
+  const fn = html.match(/function safePageURL\([\s\S]*?\n\}/)[0];
+  const safePageURL = vm.runInNewContext(`(${fn})`, { URL, isSafeAssetHost: () => true });
+  for (const base of ["https://x.mangadex.network:443/tok123", "https://x.mangadex.network:443/tok123/"]) {
+    assert.equal(safePageURL(base, "data", "abc", "p1.jpg"), "https://x.mangadex.network/tok123/data/abc/p1.jpg");
+  }
+  assert.equal(safePageURL("https://uploads.mangadex.org", "data", "abc", "p1.jpg"), "https://uploads.mangadex.org/data/abc/p1.jpg");
+});

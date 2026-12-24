@@ -1710,7 +1710,7 @@ function safePageURL(baseUrl,dir,hash,file){
     if(!/^(data|data-saver)$/.test(dir))return "";
     if(!/^[A-Za-z0-9]+$/.test(hash||""))return "";
     if(!/^[A-Za-z0-9._-]+$/.test(file||""))return "";
-    return `${base.origin}/${dir}/${hash}/${encodeURIComponent(file)}`;
+    return `${base.origin}${base.pathname.replace(/\/+$/,"")}/${dir}/${hash}/${encodeURIComponent(file)}`;
   }catch(e){return ""}
 }
 function settleWithin(p,ms,fallback){
