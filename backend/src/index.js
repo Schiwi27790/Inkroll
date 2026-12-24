@@ -3882,7 +3882,7 @@ export default {
         res = await handleGetBoard(request, env);
       } else if (request.method === "POST" && url.pathname === "/announcements") {
         res = await handlePostAnnouncement(request, env);
-      } else if (/^\\/announcements\\/[^/]+\\/vote$/.test(url.pathname) && request.method === "POST") {
+      } else if (url.pathname.startsWith("/announcements/") && url.pathname.endsWith("/vote") && request.method === "POST") {
         const aid = safeText(url.pathname.split("/")[2], 100);
         res = aid ? await handleAnnouncementVote(request, env, aid) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/announcements/")) {
