@@ -606,7 +606,7 @@ dialog#rd::backdrop{background:#050504}
 .rt .rt-series:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rt .rt-ch{flex:0 0 auto;color:inherit}
 .rt .pc{flex-shrink:0;padding:6px 9px;background:var(--acc);color:#fff;font:800 11px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
-.rfoot{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease}
+.rfoot{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 8px)}
 #rd.hid .rfoot{opacity:0;pointer-events:none;transform:translate(-50%,20px)}
 .rfoot button{padding:9px 13px;border:1px solid rgba(244,240,231,.25);border-radius:0;background:rgba(244,240,231,.05);color:#f4f0e7;font:800 11.5px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .rfoot button:hover{background:var(--acc);border-color:var(--acc)}
@@ -2595,7 +2595,7 @@ function openSeriesChapter(ch){
   if(url){window.open(url,"_blank","noopener,noreferrer");return true}
   return false;
 }
-const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","ww3.mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io"];
+const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","ww3.mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io","weebcentral.com","dynasty-scans.com"];
 function trustedOriginalChapterUrl(value){
   const url=safeExternal(value);if(!url)return "";
   try{
@@ -2606,7 +2606,7 @@ function trustedOriginalChapterUrl(value){
 let originalChapterHref="";
 async function updateOriginalChapterLink(md,chapterLabel){
   const button=$("#orig");originalChapterHref="";
-  if(button){button.hidden=true;button.onclick=null}
+  if(button){button.hidden=true;button.onclick=null;button.textContent=""}
   const active=rdr;
   if(!button||!md||!chapterLabel||chapterLabel==="?")return;
   try{
@@ -4576,7 +4576,7 @@ function setReaderTitle(title,chapterLabel){
   if(c)c.textContent=" – Ch "+(chapterLabel||"?");
 }
 function clearReaderTitle(){
-  originalChapterHref="";const original=$("#orig");if(original){original.hidden=true;original.onclick=null}
+  originalChapterHref="";const original=$("#orig");if(original){original.hidden=true;original.onclick=null;original.textContent=""}
   const a=$("#rtSeries"),c=$("#rtCh");
   if(a){a.textContent="";a.setAttribute("href","#/");}
   if(c)c.textContent="";

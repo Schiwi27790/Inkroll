@@ -35,7 +35,8 @@ function isProxyRequest(u) {
 
 test("reader exposes a validated original-source chapter link", () => {
   const app = extractMainScript();
-  assert.match(app, /id="orig"/, "reader contains the original-source control");
+  const html = readFileSync(INDEX_HTML, "utf8");
+  assert.match(html, /id="orig"/, "reader contains the original-source control");
   assert.match(app, /updateOriginalChapterLink\(md,label\)/, "reader refreshes the source link for each chapter");
   assert.match(app, /getExtFeed\(md\)/, "original links come from the exact chapter's external feed");
   assert.match(app, /noopener,noreferrer/, "external source opens without opener access");
@@ -58,6 +59,131 @@ test("reader exposes a validated original-source chapter link", () => {
   assert.equal(result.nonHttps, "", "non-HTTPS source URLs are rejected");
   assert.match(app, /updateOriginalChapterLink\(null,label\)/, "Comix reader clears stale source links");
   assert.match(app, /updateOriginalChapterLink\(null,curNum\)/, "community reader clears stale source links");
+});
+
+test("original chapter link matches the exact chapter and survives rapid navigation", async () => {
+  const code = extractMainScript();
+  const sandbox = makeSandbox();
+  const baseFetch = sandbox.fetch;
+  const elCache = new Map();
+  // Persistent elements: the reader footer control must be the same node across calls.
+  sandbox.document.querySelector = (sel) => {
+    const key = "#" + String(sel ?? "").replace(/^#/, "");
+    if (!elCache.has(key)) elCache.set(key, makeEl());
+    return elCache.get(key);
+  };
+  sandbox.document.getElementById = (id) => {
+    const key = "#" + String(id ?? "");
+    if (!elCache.has(key)) elCache.set(key, makeEl());
+    return elCache.get(key);
+  };
+  sandbox.__opened = [];
+  sandbox.open = (u) => { sandbox.__opened.push(String(u)); return null; };
+
+  const json = (obj, status = 200) =>
+    new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+
+  // Raw MangaDex chapter rows with externalUrl, including hostile candidates.
+  const EXT_ROWS = [
+    { id: "e100", attributes: { chapter: "100", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-100" } },
+    { id: "e101", attributes: { chapter: "101", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-101" } },
+    { id: "e1005", attributes: { chapter: "100.5", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-100-5" } },
+    { id: "e10", attributes: { chapter: "10", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-10" } },
+    { id: "e102", attributes: { chapter: "102", externalUrl: "https://example.com/chapter-102" } },
+    { id: "e104", attributes: { chapter: "104", externalUrl: "https://asuracomic.net.evil.com/chapter-104" } },
+    { id: "e105", attributes: { chapter: "105", externalUrl: "https://asuracomic.net@evil.com/chapter-105" } },
+    { id: "e103", attributes: { chapter: "103", externalUrl: "javascript:alert(1)" } },
+    { id: "e107", attributes: { chapter: "107", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-107", isUnavailable: true } },
+  ];
+
+  let gateArmed = false, releaseFn = null;
+  sandbox.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.startsWith(API_BASE) && u.includes("/feed") && u.includes("includeExternalUrl=1")) {
+      if (gateArmed) { gateArmed = false; await new Promise((r) => { releaseFn = r; }); }
+      return json({ data: EXT_ROWS, total: EXT_ROWS.length, limit: 500 });
+    }
+    if (u.startsWith(API_BASE) && u.includes("/at-home/server/")) {
+      return json({ baseUrl: "https://u.mangadex.network", chapter: { hash: "abc123", data: ["p1.jpg", "p2.jpg"], dataSaver: ["p1.jpg"] } });
+    }
+    return baseFetch(url, init);
+  };
+
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(code, ctx, { filename: "itzmangalol-inline-app.js", timeout: 20000 });
+  const run = (snippet) => vm.runInContext(`(async()=>{${snippet}})()`, ctx, { timeout: 20000 });
+  const orig = () => elCache.get("#orig");
+  const lastOpened = () => sandbox.__opened[sandbox.__opened.length - 1] || "";
+  const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+
+  await run(`st.md=st.md||{};st.md["1001"]="md-x";`);
+
+  // Chapter 100 must open the ORIGINAL chapter 100.
+  await run(`await updateOriginalChapterLink("md-x","100");`);
+  await settle();
+  assert.equal(orig().hidden, false, "button appears for a trusted exact URL");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-100", "ch 100 opens chapter-100, not 101 or the series page");
+
+  // Navigation updates the link.
+  await run(`await updateOriginalChapterLink("md-x","101");`);
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-101", "link follows navigation to ch 101");
+
+  // Missing chapter URL hides the button.
+  await run(`await updateOriginalChapterLink("md-x","99");`);
+  await settle();
+  assert.equal(orig().hidden, true, "missing URL hides the button");
+
+  // Decimal chapters match exactly.
+  await run(`await updateOriginalChapterLink("md-x","100.5");`);
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-100-5", "100.5 opens 100.5");
+
+  // Malicious, spoofed, and unavailable URLs never surface.
+  for (const [label, ch] of [["untrusted host", "102"], ["suffix spoof", "104"], ["userinfo trick", "105"], ["javascript: scheme", "103"], ["unavailable", "107"]]) {
+    await run(`await updateOriginalChapterLink("md-x","${ch}");`);
+    await settle();
+    assert.equal(orig().hidden, true, `button hidden for ${label}`);
+    assert.equal(String(orig().textContent || ""), "", `stale label cleared for ${label}`);
+  }
+
+  // Rapid chapter switching: the stale ch-100 fetch must not clobber ch 101.
+  await run(`for(const k of Object.keys(extFeeds))delete extFeeds[k];`);
+  gateArmed = true; // one-shot: only the next ext-feed fetch stalls
+  await run(`rdr={mid:"1001",md:"md-x",src:"md",cid:"a",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+  const stale = run(`return updateOriginalChapterLink("md-x","100");`);
+  await settle(30);
+  assert.ok(releaseFn, "stale fetch is in flight");
+  await run(`rdr={mid:"1001",md:"md-x",src:"md",cid:"b",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};
+             await updateOriginalChapterLink("md-x","101");`);
+  await settle();
+  if (releaseFn) { const r = releaseFn; releaseFn = null; r(); }
+  await stale;
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-101", "stale ch-100 resolution did not clobber ch 101");
+
+  // End-to-end through the real reader(): show, previous-chapter hide, show again.
+  await run(`await reader("1001","ax10");`);
+  await settle(150);
+  assert.equal(orig().hidden, false, "reader() shows the link for ax10");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-10", "reader opens the asura chapter-10 URL");
+  await run(`await reader("1001","ax9");`);
+  await settle(150);
+  assert.equal(orig().hidden, true, "previous chapter without external URL hides the link");
+  await run(`await reader("1001","ax10");`);
+  await settle(150);
+  assert.equal(orig().hidden, false, "navigating back shows the link again");
+
+  // Comizy/community readers clear the control.
+  await run(`await updateOriginalChapterLink(null,"5");`);
+  await settle();
+  assert.equal(orig().hidden, true, "cz/community readers clear the source link");
+  assert.equal(orig().onclick, null, "onclick detached when cleared");
 });
 
 test("MangaFreak and Flame Comics source routes are wired through the proxy", () => {
