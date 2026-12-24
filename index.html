@@ -884,17 +884,13 @@ dialog.qb-modal{width:min(100%,520px);max-width:calc(100% - 32px);padding:22px}
 .bd-msg-name{font:700 12.35px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
 a.bd-msg-name:hover{text-decoration:underline}
 .bd-msg-time{color:var(--mute2);font-size:10.45px;white-space:nowrap}
-.bd-reactions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}
-.bd-reaction{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--line2);border-radius:999px;background:var(--paper2);color:var(--mute);font:600 12px/1.3 var(--body);cursor:pointer}
-.bd-reaction.active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc)}
-.bd-reaction:disabled{opacity:.55;cursor:wait}
-.bd-reaction-picker-wrap{position:relative;display:inline-flex}
-.bd-reaction-add{width:25px;height:25px;border:1px solid var(--line2);border-radius:50%;background:var(--paper2);color:var(--mute);font:500 19px/1 var(--body);cursor:pointer}
-.bd-reaction-add:hover{border-color:var(--acc);color:var(--acc)}
-.bd-reaction-picker{position:absolute;z-index:5;left:0;bottom:calc(100% + 7px);display:flex;gap:4px;padding:6px;border:1px solid var(--line2);border-radius:12px;background:var(--paper);box-shadow:0 6px 22px #0002}
-.bd-reaction-picker[hidden]{display:none}
-.bd-reaction-option{width:32px;height:32px;border:0;border-radius:8px;background:transparent;font-size:19px;cursor:pointer}
-.bd-reaction-option:hover{background:var(--paper2)}
+.bd-vote-controls{display:none;align-items:center;gap:7px;margin-top:8px}
+.bd-msg.bd-selected .bd-vote-controls{display:flex}
+.bd-vote-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;height:29px;padding:3px 9px;border:1px solid var(--line2);border-radius:999px;background:var(--paper2);color:var(--mute);font:700 13px/1 var(--body);cursor:pointer}
+.bd-vote-btn.active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 15%,var(--paper));color:var(--acc)}
+.bd-vote-btn:disabled{opacity:.55;cursor:wait}
+.bd-msg{cursor:pointer}
+.bd-msg button,.bd-msg a{cursor:pointer}
 .bd-msg-body{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:13.3px;line-height:1.5}
 .bd-unsent-msg{opacity:.72}
 .bd-unsent{color:var(--mute);font-style:italic;font-size:13px}
@@ -6127,18 +6123,10 @@ function boardPage(){
           return '<div class="bd-msg bd-unsent-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head"><span class="bd-msg-name">'+esc(name)+'</span>'+boardTimeHtml(m.createdAt)+'</div><div class="bd-msg-body bd-unsent">This message was unsent</div></div></div>';
         }
         const canDel=!!(id&&(mine||admin));
-        const reactionCounts=Array.isArray(m.reactions)?m.reactions:[];
-        const reactionButtons=["👍","❤️","😂","😮","😢"].map(function(emoji){
-          const reaction=reactionCounts.find(function(r){return r.emoji===emoji});
-          const count=reaction?Number(reaction.count||0):0;
-          const active=!!(reaction&&reaction.mine);
-          return count?'<button type="button" class="bd-reaction'+(active?' active':'')+'" data-chat-reaction="'+esc(emoji)+'" data-chat-id="'+esc(id)+'" aria-pressed="'+(active?'true':'false')+'">'+emoji+' <span>'+count+'</span></button>':'';
-        }).join("");
-        const reactionPicker=["👍","❤️","😂","😮","😢"].map(function(emoji){
-          return '<button type="button" class="bd-reaction-option" data-chat-reaction="'+esc(emoji)+'" data-chat-id="'+esc(id)+'">'+emoji+'</button>';
-        }).join("");
-        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div><div class="bd-reactions">'+reactionButtons+'<span class="bd-reaction-picker-wrap"><button type="button" class="bd-reaction-add" data-chat-reaction-toggle aria-label="Add reaction" aria-expanded="false">+</button><span class="bd-reaction-picker" hidden>'+reactionPicker+'</span></span></div></div></div>';
-      }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
+        const votes=m.votes&&typeof m.votes==="object"?m.votes:{};
+        const upCount=Number(votes.up||0),downCount=Number(votes.down||0),myVote=Number(votes.mine||0);
+        const voteControls='<div class="bd-vote-controls" data-chat-vote-controls><button type="button" class="bd-vote-btn'+(myVote===1?' active':'')+'" data-chat-vote="up" data-chat-id="'+esc(id)+'" aria-label="Upvote" aria-pressed="'+(myVote===1?'true':'false')+'">↑ <span>'+upCount+'</span></button><button type="button" class="bd-vote-btn'+(myVote===-1?' active':'')+'" data-chat-vote="down" data-chat-id="'+esc(id)+'" aria-label="Downvote" aria-pressed="'+(myVote===-1?'true':'false')+'">↓ <span>'+downCount+'</span></button></div>';
+        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div>'+voteControls+'</div></div>';      }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
       // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
       chat.forEach(function(m){
         const mid=safeText(m&&m.id||"",100);
@@ -6204,35 +6192,36 @@ function boardPage(){
     if(card){const cid=card.getAttribute("data-ann-id");if(cid)openQuestModal(cid);}
   });
   chatList.addEventListener("click",async e=>{
-    const toggle=e.target&&e.target.closest?e.target.closest("[data-chat-reaction-toggle]"):null;
-    if(toggle){
-      const wrap=toggle.closest(".bd-reaction-picker-wrap");
-      const picker=wrap&&wrap.querySelector(".bd-reaction-picker");
-      if(picker){const opening=picker.hidden;picker.hidden=!opening;toggle.setAttribute("aria-expanded",opening?"true":"false");}
-      return;
-    }
-    const react=e.target&&e.target.closest?e.target.closest("[data-chat-reaction]"):null;
-    if(react){
-      const id=react.getAttribute("data-chat-id"),emoji=react.getAttribute("data-chat-reaction");
-      if(!syncEnabled()){toast("Sign in to react to messages.");openAuth();return;}
-      react.disabled=true;
+    const voteButton=e.target&&e.target.closest?e.target.closest("[data-chat-vote]"):null;
+    if(voteButton){
+      e.preventDefault();e.stopPropagation();
+      const id=voteButton.getAttribute("data-chat-id"),vote=voteButton.getAttribute("data-chat-vote");
+      if(!id)return;
+      if(!syncEnabled()){toast("Sign in to vote.");openAuth();return;}
+      voteButton.disabled=true;
       try{
-        await boardApi("/chat/"+encodeURIComponent(id)+"/reactions",{method:"POST",body:JSON.stringify({emoji})});
+        await boardApi("/chat/"+encodeURIComponent(id)+"/vote",{method:"POST",body:JSON.stringify({vote})});
         await loadBoard(true);
-      }catch(err){toast((err&&err.message)||"Couldn't save reaction");}
-      finally{react.disabled=false;}
+      }catch(err){toast((err&&err.message)||"Couldn't save vote");}
+      finally{voteButton.disabled=false;}
       return;
     }
     const del=e.target&&e.target.closest?e.target.closest("[data-del-chat]"):null;
-    if(!del)return;
-    const id=del.getAttribute("data-del-chat");if(!id)return;
-    if(!(await confirmSheet("Delete this message?")))return;
-    del.disabled=true;
-    try{
-      await boardApi("/chat/"+encodeURIComponent(id),{method:"DELETE"});
-      toast("Message unsent");
-      await loadBoard(true);
-    }catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete message");}
+    if(del){
+      e.preventDefault();e.stopPropagation();
+      const id=del.getAttribute("data-del-chat");if(!id)return;
+      if(!(await confirmSheet("Delete this message?")))return;
+      del.disabled=true;
+      try{await boardApi("/chat/"+encodeURIComponent(id),{method:"DELETE"});toast("Message unsent");await loadBoard(true);}
+      catch(err){del.disabled=false;toast((err&&err.message)||"Couldn't delete message");}
+      return;
+    }
+    if(e.target&&e.target.closest&&e.target.closest("a,button,input,textarea,select"))return;
+    const message=e.target&&e.target.closest?e.target.closest(".bd-msg[data-chat-id]"):null;
+    if(!message||message.classList.contains("bd-unsent-msg"))return;
+    const wasSelected=message.classList.contains("bd-selected");
+    chatList.querySelectorAll(".bd-msg.bd-selected").forEach(function(node){node.classList.remove("bd-selected");});
+    if(!wasSelected)message.classList.add("bd-selected");
   });
   const annForm=$("#bdAnnForm"),annBody=$("#bdAnnBody"),annCount=$("#bdAnnCount"),annPost=$("#bdAnnPost");
   const syncAnnCount=()=>{if(annBody&&annCount)annCount.textContent=annBody.value.length+" / 2000";};
