@@ -2463,10 +2463,10 @@ async function handlePostComment(request, env) {
     const t = now();
     // Use null for sub; the DELETE endpoint handles anonymous flow via delete token
     await env.DB.prepare(
-      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null)
+      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null, deleteToken)
       .run();
 
     return json({
