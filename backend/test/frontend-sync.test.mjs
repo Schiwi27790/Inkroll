@@ -46,12 +46,16 @@ test("reader exposes a validated original-source chapter link", () => {
   vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
   const result = vm.runInContext(`({
     allowed: trustedOriginalChapterUrl("https://asuracomic.net/series/example/chapter/101"),
+    wwwFlame: trustedOriginalChapterUrl("https://www.flamecomics.xyz/series/1/chapter/101"),
     rejected: trustedOriginalChapterUrl("https://malicious.example/chapter/101"),
     nonHttps: trustedOriginalChapterUrl("http://asuracomic.net/chapter/101")
   })`, ctx);
-  assert.match(result.allowed, /^https:\/\/asuracomic\.net\//, "known source domain is accepted");
+  assert.match(result.allowed, /^https:\/\/asuracomic\.net\//, "known Asura domain is accepted");
+  assert.match(result.wwwFlame, /^https:\/\/www\.flamecomics\.xyz\//, "www Flame Comics domain is accepted");
   assert.equal(result.rejected, "", "unknown external domains are rejected");
   assert.equal(result.nonHttps, "", "non-HTTPS source URLs are rejected");
+  assert.match(app, /updateOriginalChapterLink\(null,label\)/, "Comix reader clears stale source links");
+  assert.match(app, /updateOriginalChapterLink\(null,curNum\)/, "community reader clears stale source links");
 });
 
 test("MangaFreak and Flame Comics source routes are wired through the proxy", () => {
