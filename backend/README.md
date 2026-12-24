@@ -57,6 +57,6 @@ location.reload()
 After that, Google sign-in will use the backend and the user's library/history will sync across devices.
 
 ## Notes
-- The frontend still keeps a local copy for speed/offline fallback.
+- MangaFreak and Flame Comics are read-only catalog integrations. Their chapter links open on the original source site; the app does not proxy their reader images.\n- The frontend still keeps a local copy for speed/offline fallback.
 - CORS is restricted by `ALLOWED_ORIGINS`.
 - The Google client ID in frontend code is public by design; do NOT put secrets in frontend code.
