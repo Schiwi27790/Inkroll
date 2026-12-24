@@ -4098,7 +4098,7 @@ async function series(id){
     };
     app.querySelectorAll("[data-list-source]").forEach(b=>b.onclick=()=>{
       const next=b.dataset.listSource;
-      if(!["all","cz","md","comix","asura"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
+      if(!["all","cz","md","comix","asura","ezmanga"].includes(next)||next===((st.src&&st.src[id])||"all"))return;
       st.src=st.src||{};
       if(next==="all")delete st.src[id];else st.src[id]=next;
       save();
