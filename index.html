@@ -2504,7 +2504,7 @@ async function getMangaFreakFeed(path){
     if(!id||!/^\d+(?:\.\d+)?$/.test(number))return null;
     const at="";
     const url=safeExternal(c&&c.url)||"";
-    return url?{id:"mf-"+id,ch:number,t:safeText(c.title||"",120),pages:0,at,grp:"MangaFreak",src:"mangafreak",url,versions:[{id:"mf-"+id,pages:0,grp:"MangaFreak",at}]}:null;
+    return url?{id:"mf-"+id,ch:number,displayCh:safeText(c.displayNumber||number,20),t:safeText(c.title||"",120),pages:0,at,grp:"MangaFreak",src:"mangafreak",url,versions:[{id:"mf-"+id,pages:0,grp:"MangaFreak",at}]}:null;
   }).filter(Boolean);
   out.sort(chOrder);
   if(out.length)mangaFreakFeeds[path]=out;
@@ -4533,7 +4533,7 @@ const hideBar=()=>{clearTimeout(ht);rdEl.classList.add("hid")};
 const poke=()=>{rdEl.classList.remove("hid");clearTimeout(ht);ht=setTimeout(hideBar,3000)};
 let rdr=null,idx=0;
 let restoreP=0,userTouched=false,pSaveAt=0;
-const chLabel=c=>{const s=safeText((c&&c.ch)??"",20).trim();return s||"?"};
+const chLabel=c=>{const s=safeText((c&&(c.displayCh||c.ch))??"",20).trim();return s||"?"};
 function setProg(f){const b=$("#rprogFill");if(b)b.style.width=Math.max(0,Math.min(100,f*100)).toFixed(1)+"%"}
 function seriesHash(id){return "#/m/"+encodeURIComponent(String(id))}
 function setReaderTitle(title,chapterLabel){
