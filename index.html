@@ -4004,6 +4004,23 @@ async function series(id){
           : `<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="commentAuth" type="button">Login / Register</button></div>`}
       </div>
     </div>`;
+    // Keep chapter-source controls in the series content flow.
+    // Re-anchor them at runtime so they remain above recommendations and comments.
+    const chapterSourcePanel=app.querySelector(".srcpanel");
+    if(chapterSourcePanel){
+      const recommendationRail=[...app.querySelectorAll('section[data-rail="rec"]')].find(section=>{
+        const heading=section.querySelector(".sec-title");
+        return heading&&heading.textContent.trim()==="If You Liked This";
+      });
+      const commentsHeading=[...app.querySelectorAll(".sechead")].find(section=>{
+        const heading=section.querySelector(".sec-title");
+        return heading&&heading.textContent.trim()==="Comments";
+      });
+      const sourceDestination=recommendationRail||commentsHeading;
+      if(sourceDestination&&chapterSourcePanel.parentNode){
+        sourceDestination.parentNode.insertBefore(chapterSourcePanel,sourceDestination);
+      }
+    }
     const meta={t:safeText(t,160),cover:cv,since:new Date().toISOString()};
     $("#bk").onclick=()=>location.hash="#/";
     $("#sv").onclick=()=>{
