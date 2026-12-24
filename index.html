@@ -6102,7 +6102,7 @@ function boardPage(){
         const body=safeText(a.body||"",2000);
         const name=safeText(a.name||"ItzMangaLoL",120)||"ItzMangaLoL";
         const title=annTitleText(body);
-        if(id)annMap.set(id,{title:title,body:body,name:name,createdAt:a.createdAt});
+        if(id)annMap.set(id,{title:title,body:body,name:name,createdAt:a.createdAt,votes:a.votes||{up:0,down:0,mine:0}});
         return '<article class="qb-note" data-ann-id="'+esc(id)+'">'
           +'<span class="qb-pin" aria-hidden="true"></span>'
           +'<button class="qb-open" type="button" data-open-ann="'+esc(id)+'" aria-label="Read announcement: '+esc(title)+'">'
