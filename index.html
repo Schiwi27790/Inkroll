@@ -5771,6 +5771,17 @@ async function commentRequest(path,opts={}){
   return j;
 }
 // ---- Comments ----
+function renderCommentItem(c, alId, chapterId, listSelector, isReply) {
+  var name=(c.user&&c.user.name)||"Anonymous";
+  var pid=c.user&&c.user.publicId?String(c.user.publicId):"";
+  var mine=!!(pid&&myProfilePublicId&&pid===myProfilePublicId);
+  var who=pid&&!mine?'<a class="comment-userlink comment-name-link" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>':'<span class="comment-name">'+esc(name)+'</span>';
+  var canDelete=(!pid&&localStorage.getItem("comment_delete_token_"+c.id))||mine||isAdminUser();
+  var del=canDelete?'<button type="button" class="comment-delete" data-comment-id="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'" aria-label="Delete comment">×</button>':"";
+  var actions='<div class="comment-actions"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">👍 <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">👎 <span>'+Number(c.dislikes||0)+'</span></button>'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'</div>';
+  var replyBox=!isReply?'<div class="reply-input" data-parentid="'+esc(c.id)+'"><div class="reply-header"><span class="reply-name">Reply</span><button type="button" class="reply-close" data-comment-reply-close>Cancel</button></div><textarea maxlength="2000" placeholder="Write a reply…"></textarea><button type="button" class="btn primary" data-comment-reply-submit="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'">Post reply</button></div>':"";
+  return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+'</span></div>'+del+'</div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
+}
 async function loadComments(alId,chapterId,listSelector){
   const list=$(listSelector||"#commentsList");
   if(!list) return;
@@ -5780,52 +5791,30 @@ async function loadComments(alId,chapterId,listSelector){
     const j=await syncRequestPublic(url);
     const comments=j&&j.comments||[];
     if(!comments.length){
-      list.innerHTML='<div class="comments-empty"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div>No comments yet.<br>Be the first to share your thoughts!</div></div>';
+      list.innerHTML='<div class="comments-empty">No comments yet.<br>Be the first to share your thoughts!</div>';
+      var emptyCount=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
+      if(emptyCount){emptyCount.hidden=true;emptyCount.textContent="0"}
       return;
     }
-    list.innerHTML=comments.map(function(c){
-      var pic=""; try{pic=c.user&&c.user.picture?safeImg(c.user.picture,""):""}catch(e){pic=""}
-      // Initial-letter avatar, same style as the profile page (.pf-av)
-      var nm=(c.user&&c.user.name)||"U";
-      var initial=(Array.from(nm.trim())[0]||"U").toUpperCase();
-      var def='<span class="comment-avatar comment-avatar-default" aria-hidden="true">'+esc(initial)+'</span>';
-      var avatar = pic
-        ? '<img class="comment-avatar" src="'+esc(pic)+'" alt="" width="40" height="40" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">'
-        : def;
-      var pid = c.user && c.user.publicId ? String(c.user.publicId) : "";
-      var mine = !!(pid && myProfilePublicId && pid === myProfilePublicId);
-      var nameHtml = esc((c.user&&c.user.name)||"Anonymous");
-      var metaHtml = '<span class="comment-meta">'+agoIso(c.createdAt)+'</span>';
-      var whoInner;
-      if(pid && !mine){
-        var href = '#/user/'+encodeURIComponent(pid);
-        avatar = '<a class="comment-userlink" href="'+esc(href)+'" aria-label="View profile">'+avatar+'</a>';
-        whoInner = '<a class="comment-userlink comment-name-link" href="'+esc(href)+'">'+nameHtml+'</a>'+metaHtml;
-      }else{
-        whoInner = '<span class="comment-name">'+nameHtml+'</span>'+metaHtml;
-      }
-
-      // Delete button: only for own comments (signed-in) or own anonymous
-      // comments (this device holds the one-time delete token)
-      var deleteBtnHtml = "";
-      var isAnonComment = !pid && (!c.user || !c.user.name || c.user.name === "Anonymous");
-      var canDelete = (isAnonComment && !!localStorage.getItem("comment_delete_token_" + c.id)) || mine || isAdminUser();
-      if (canDelete) {
-        deleteBtnHtml = '<button type="button" class="comment-delete" data-comment-id="' + c.id + '" data-al-id="' + esc(alId) + '" data-chapter-id="' + esc(chapterId||"") + '" data-list="' + esc(listSelector||"#commentsList") + '" title="Delete your comment" aria-label="Delete your comment"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>';
-      }
-
-      return '<article class="comment" data-comment-id="'+esc(c.id)+'">'+avatar+'<div class="comment-main"><div class="comment-head"><div class="comment-who">'+whoInner+'</div>'+deleteBtnHtml+'</div><div class="comment-body">'+esc(c.body)+'</div></div></article>';
-    }).join("");
+    const rendered=await Promise.all(comments.map(async function(c){
+      let replies=[];
+      try{
+        let replyUrl="/comments?alId="+encodeURIComponent(alId)+"&parentId="+encodeURIComponent(c.id)+"&limit=50";
+        if(chapterId)replyUrl+="&chapterId="+encodeURIComponent(chapterId);
+        const rj=await syncRequestPublic(replyUrl);
+        replies=rj&&rj.comments||[];
+      }catch(e){}
+      return renderCommentItem(c,alId,chapterId,listSelector,false)+(replies.length?'<div class="comment-thread">'+replies.map(r=>renderCommentItem(r,alId,chapterId,listSelector,true)).join("")+'</div>':"");
+    }));
+    list.innerHTML=rendered.join("");
     var cnt=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
     if(cnt){cnt.hidden=!comments.length;cnt.textContent=comments.length+(comments.length>=50?"+":"")}
-  }catch(e){
-    list.innerHTML='<div class="comments-error">Failed to load comments.</div>';
-  }
+  }catch(e){list.innerHTML='<div class="comments-error">Failed to load comments.</div>';}
 }
-async function postComment(alId,chapterId,body,listSelector){
+async function postComment(alId,chapterId,body,listSelector,parentId){
   if(!body||!body.trim()) return;
   try{
-    var payload={alId:alId,chapterId:chapterId||"",body:body.trim()};
+    var payload={alId:alId,chapterId:chapterId||"",body:body.trim(),parentId:parentId||null};
     var j=await commentRequest("/comments",{method:"POST",body:JSON.stringify(payload)});
     // Anonymous posts get a one-time delete token: save it so the author can delete later
     try{
