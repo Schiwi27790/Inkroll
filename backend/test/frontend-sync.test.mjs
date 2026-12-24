@@ -29,7 +29,8 @@ function isProxyRequest(u) {
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
     pathname.startsWith("/latest/") ||
     pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") ||
-    pathname.startsWith("/asura/");
+    pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/") ||
+    pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
 // ---- Fixtures shared with the fetch stub (mutable from the driver) ---------
