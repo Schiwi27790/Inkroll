@@ -4228,6 +4228,36 @@ async function series(id){
         srcBox.hidden=false;srcBtn.setAttribute("aria-expanded","true");setSrcPane("asura");doAsura();
         srcBox.scrollIntoView({block:"nearest"});
       };
+      const ezmangaq=$("#ezmangaq"),ezmangares=$("#ezmangares");
+      const doEzmanga=async()=>{
+        if(!ezmangares||!ezmangaq)return;
+        const q=safeText(ezmangaq.value.trim(),120);if(q.length<2)return;
+        ezmangares.innerHTML='<div class="smsg"><span class="spinner"></span>Searching EZManga…</div>';
+        try{
+          const r=await api("/ezmanga/search?q="+encodeURIComponent(q));
+          const list=r&&r.ok&&Array.isArray(r.items)?r.items:[];
+          if(!list.length){ezmangares.innerHTML='<div class="smsg">No EZManga results.</div>';return}
+          ezmangares.innerHTML=list.map(x=>{
+            const slug=safeId(x&&x.slug||""),title=safeText(x&&x.title||"",120);
+            return slug?'<button class="srcitem" type="button" data-ezmangaid="'+esc(slug)+'"><span class="srcname">'+esc(title)+'</span></button>':"";
+          }).join("");
+          ezmangares.querySelectorAll("[data-ezmangaid]").forEach(b=>{
+            const slug=safeId(b.dataset.ezmangaid);if(!slug)return;
+            b.onclick=()=>{st.ezmanga=st.ezmanga||{};st.ezmanga[id]=slug;st.src=st.src||{};st.src[id]="ezmanga";save();series(id)};
+          });
+        }catch(e){ezmangares.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
+      };
+      if(ezmangaq){ezmangaq.value=safeText(t,120);ezmangaq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doEzmanga()}}}
+      if($("#ezmangago"))$("#ezmangago").onclick=doEzmanga;
+      if($("#ezmangatab"))$("#ezmangatab").onclick=()=>{
+        if(ezmangaFeed.length){st.src=st.src||{};st.src[id]="ezmanga";save();series(id);return}
+        $("#srcezmanga")?.click();
+      };
+      if($("#srcezmanga"))$("#srcezmanga").onclick=()=>{
+        if(ezmangaFeed.length){app.querySelector('[data-list-source="ezmanga"]')?.click();return}
+        srcBox.hidden=false;srcBtn.setAttribute("aria-expanded","true");setSrcPane("ezmanga");doEzmanga();
+        srcBox.scrollIntoView({block:"nearest"});
+      };
       // When both automatic providers are empty, expose the manual source matcher immediately.
       if(!mdFeed.length&&!czFeed.length)doSrc();
     }
