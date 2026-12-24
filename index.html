@@ -606,12 +606,15 @@ dialog#rd::backdrop{background:#050504}
 .rt .rt-series:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rt .rt-ch{flex:0 0 auto;color:inherit}
 .rt .pc{flex-shrink:0;padding:6px 9px;background:var(--acc);color:#fff;font:800 11px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
-.rfoot{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:max-content;z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px)}
-#rd.hid .rfoot{opacity:0;pointer-events:none;transform:translateY(20px)}
+.rfoot{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:max-content;z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 24px)}
+#rd.hid .rfoot{opacity:0;pointer-events:none;transform:translate(20px,-50%)}
 .rfoot button{padding:9px 13px;border:1px solid rgba(244,240,231,.25);border-radius:0;background:rgba(244,240,231,.05);color:#f4f0e7;font:800 11.5px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .rfoot button:hover{background:var(--acc);border-color:var(--acc)}
 .rfoot #orig{border-color:color-mix(in srgb,var(--acc) 65%,rgba(244,240,231,.25));color:#ff9b86}
 .rfoot #orig[hidden]{display:none}
+.rfoot:not(.open) button:not(#rtog){display:none}
+.rfoot.open{flex-direction:column;align-items:stretch}
+.rfoot #rtog{align-self:flex-end;min-width:40px;font-size:16px}
 #pg{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
@@ -1331,6 +1334,7 @@ a.bd-msg-name:hover{text-decoration:underline}
   </div>
   <div id="pg" tabindex="0"></div>
   <div class="rfoot">
+    <button id="rtog" type="button" aria-expanded="false" aria-label="Reader options">☰</button>
     <button id="orig" type="button" hidden>Read on source site ↗</button>
     <button id="vr" type="button" hidden></button>
     <button id="md" type="button"></button>
@@ -4907,6 +4911,7 @@ $("#pg").addEventListener("scroll",()=>{
 $("#pg").addEventListener("load",()=>{if(restoreP&&!userTouched)applyRestore()},true);
 rdEl.querySelector(".rt").addEventListener("click",poke);
 rdEl.querySelector(".rfoot").addEventListener("click",poke);
+$("#rtog").onclick=()=>{const open=rdEl.querySelector(".rfoot").classList.toggle("open");$("#rtog").textContent=open?"✕":"☰";$("#rtog").setAttribute("aria-expanded",String(open))};
 rdEl.addEventListener("cancel",e=>{e.preventDefault();$("#x").click()});
 addEventListener("keydown",e=>{
   if(!rdEl.classList.contains("show"))return;
