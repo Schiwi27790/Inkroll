@@ -3828,7 +3828,7 @@ function isProxyPath(pathname) {
     pathname.startsWith("/covers/") || pathname === "/img" ||
     pathname.startsWith("/cz/") || pathname.startsWith("/wc/") ||
     pathname.startsWith("/latest/") ||
-    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/");
+    pathname.startsWith("/catalog/") || pathname.startsWith("/comix/") || pathname.startsWith("/asura/") || pathname.startsWith("/ezmanga/");
 }
 
 export default {
