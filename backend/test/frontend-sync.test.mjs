@@ -37,7 +37,7 @@ test("reader exposes a validated original-source chapter link", () => {
   const app = extractMainScript();
   const html = readFileSync(INDEX_HTML, "utf8");
   assert.match(html, /id="orig"/, "reader contains the original-source control");
-  assert.match(app, /updateOriginalChapterLink\(md,label\)/, "reader refreshes the source link for each chapter");
+  assert.match(app, /updateOriginalChapterLink\(md,label,chapterHome\(src,cid,c\)\)/, "reader refreshes the source link for each chapter");
   assert.match(app, /getExtFeed\(md\)/, "original links come from the exact chapter's external feed");
   assert.match(app, /noopener,noreferrer/, "external source opens without opener access");
   assert.match(app, /trustedOriginalChapterUrl/, "external destinations pass source-host validation");
@@ -57,7 +57,7 @@ test("reader exposes a validated original-source chapter link", () => {
   assert.equal(result.rejected, "", "unknown external domains are rejected");
   assert.equal(result.lookalikeSubdomain, "", "unlisted subdomains are rejected");
   assert.equal(result.nonHttps, "", "non-HTTPS source URLs are rejected");
-  assert.match(app, /updateOriginalChapterLink\(null,label\)/, "Comix reader clears stale source links");
+  assert.match(app, /updateOriginalChapterLink\(null,label,chapterHome\("cz",cid,c\)\)/, "Comizy reader links to the Comizy chapter");
   assert.match(app, /updateOriginalChapterLink\(null,curNum\)/, "community reader clears stale source links");
 });
 
@@ -225,7 +225,8 @@ test("original chapter link matches the exact chapter and survives rapid navigat
   assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-10", "reader opens the asura chapter-10 URL");
   await run(`await reader("1001","ax9");`);
   await settle(150);
-  assert.equal(orig().hidden, true, "previous chapter without external URL hides the link");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://mangadex.org/chapter/ax9", "chapter without external URL links to where its pages came from");
   await run(`await reader("1001","ax10");`);
   await settle(150);
   assert.equal(orig().hidden, false, "navigating back shows the link again");

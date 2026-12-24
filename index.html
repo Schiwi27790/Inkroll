@@ -2608,26 +2608,36 @@ function trustedOriginalChapterUrl(value){
   }catch(e){return ""}
 }
 let originalChapterHref="";
-async function updateOriginalChapterLink(md,chapterLabel){
+async function updateOriginalChapterLink(md,chapterLabel,home){
   const button=$("#orig");originalChapterHref="";
   if(button){button.hidden=true;button.onclick=null;button.textContent=""}
   const active=rdr;
-  if(!button||!md||!chapterLabel||chapterLabel==="?")return;
+  if(!button)return;
+  const show=(url,site)=>{
+    if(!url)return;
+    originalChapterHref=url;
+    button.textContent="Read on "+safeText(site||"Source site",30)+" ↗";
+    button.hidden=false;
+    button.onclick=()=>{
+      const target=safeExternal(originalChapterHref);
+      if(target)window.open(target,"_blank","noopener,noreferrer");
+    };
+  };
+  // Where the pages came from; replaced below if an exact outside link exists.
+  if(home)show(safeExternal(home.url),home.site);
+  if(!md||!chapterLabel||chapterLabel==="?")return;
   try{
     const links=await getExtFeed(md);
     if(rdr!==active)return;
     const key=chKey(chapterLabel);
     const match=(Array.isArray(links)?links:[]).find(item=>chKey(item.ch)===key&&trustedOriginalChapterUrl(item.url));
-    const url=match?trustedOriginalChapterUrl(match.url):"";
-    if(!url)return;
-    originalChapterHref=url;
-    button.textContent="Read on "+safeText(match.site||"Source site",30)+" ↗";
-    button.hidden=false;
-    button.onclick=()=>{
-      const target=trustedOriginalChapterUrl(originalChapterHref);
-      if(target)window.open(target,"_blank","noopener,noreferrer");
-    };
-  }catch(e){if(button){button.hidden=true;button.onclick=null}}
+    if(match)show(trustedOriginalChapterUrl(match.url),match.site);
+  }catch(e){}
+}
+function chapterHome(src,cid,c){
+  if(src==="md")return {url:"https://mangadex.org/chapter/"+encodeURIComponent(cid),site:"MangaDex"};
+  if(src==="cz"&&c&&c.mangaSlug&&c.slug)return {url:"https://comizy.io/"+encodeURIComponent(c.mangaSlug)+"/"+encodeURIComponent(c.slug),site:"Comizy"};
+  return null;
 }
 function czProxyImg(u){
   try{
@@ -4730,7 +4740,7 @@ async function reader(mid,cid,sourceHint=""){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid,md,src,cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
-    updateOriginalChapterLink(md,label);
+    updateOriginalChapterLink(md,label,chapterHome(src,cid,c));
     setReaderTitle(titleOf(m),label);
     const vr=$("#vr");
     if(vr){
@@ -4797,7 +4807,7 @@ async function czReader(slug,cid){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid:sl,md:null,src:"cz",cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
-    updateOriginalChapterLink(null,label);
+    updateOriginalChapterLink(null,label,chapterHome("cz",cid,c));
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
