@@ -3381,6 +3381,11 @@ async function home(reset=true){
       }catch(e){latestErr=e;console.error("Latest updates failed",e)}
     }else if(isMainHome&&homeFeedTab==="hot"){
       try{await hotP;media=hot.items.slice();}catch(e){latestErr=e;console.error("Hot updates failed",e)}
+    }else if(isMainHome&&(homeFeedTab==="rr"||homeFeedTab==="ww"||homeFeedTab==="wn")){
+      try{
+        const r=await latestUpdatesWebnovel(new Set(mine.items.map(feedCardKey).filter(Boolean)),mine, homeFeedTab);
+        media=r.items;hasMore=r.more;
+      }catch(e){latestErr=e;console.error("Webnovel latest updates failed",e)}
     }else if(!browse.q&&(filt.sort==="LATEST"||filt.sort==="COMIZY_LATEST")){
       try{
         const r=await latestUpdates(new Set(mine.items.map(feedCardKey).filter(Boolean)),mine);
@@ -3434,7 +3439,7 @@ async function home(reset=true){
     };
     let homeBody="";
     if(isMainHome){
-      const active=homeFeedTab==="hot"?"hot":"new";
+      const active=homeFeedTab==="hot"?"hot":homeFeedTab==="new"?"new":homeFeedTab||"hot";
       const tabs=`<div class="latest-tabs" role="group" aria-label="Latest update feed">
         <button class="latest-tab${active==="hot"?" active":""}" type="button" data-feed-tab="hot" aria-pressed="${active==="hot"}">Hot</button>
         <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
@@ -3901,6 +3906,9 @@ async function series(id){
         ${mdFeed.length?`<button class="chip${selectedSrc==="md"?" on":""}" type="button" data-list-source="md">MangaDex (${mdFeed.length})</button>`:""}
         ${comixFeed.length?`<button class="chip${selectedSrc==="comix"?" on":""}" type="button" data-list-source="comix">Comix.li (${comixFeed.length})</button>`:""}
         ${asuraFeed.length?`<button class="chip${selectedSrc==="asura"?" on":""}" type="button" data-list-source="asura">Asura (${asuraFeed.length})</button>`:`<button class="chip" type="button" id="asuratab">Asura</button>`}
+        ${rrFeed.length?`<button class="chip${selectedSrc==="rr"?" on":""}" type="button" data-list-source="rr">Royal Road (${rrFeed.length})</button>`:""}
+        ${wwFeed.length?`<button class="chip${selectedSrc==="ww"?" on":""}" type="button" data-list-source="ww">Wattpad (${wwFeed.length})</button>`:""}
+        ${wnFeed.length?`<button class="chip${selectedSrc==="wn"?" on":""}" type="button" data-list-source="wn">Webnovel (${wnFeed.length})</button>`:""}
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
@@ -3922,6 +3930,9 @@ async function series(id){
             ${comixFeed.length?`<button class="btn ghost" type="button" id="srccomix"${src==="comix"?" disabled":""}>Use Comix.li</button>`:""}
             ${selectedSrc!=="all"?`<button class="btn ghost" type="button" id="srcauto">All sources</button>`:""}
             ${`<button class="btn ghost" type="button" id="srcasura">Use Asura</button>`}
+            ${rrFeed.length?`<button class="btn ghost" type="button" id="srcrr"${src==="rr"?" disabled":""}>Use Royal Road</button>`:""}
+            ${wwFeed.length?`<button class="btn ghost" type="button" id="srcww"${src=="ww"?" disabled":""}>Use Wattpad</button>`:""}
+            ${wnFeed.length?`<button class="btn ghost" type="button" id="srcwn"${src=="wn"?" disabled":""}>Use Webnovel</button>`:""}
           </div>
         </div>
         <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
@@ -3930,6 +3941,9 @@ async function series(id){
             <button class="chip" type="button" data-srctab="md">MangaDex</button>
             <button class="chip" type="button" data-srctab="cz">Comizy</button>
             <button class="chip" type="button" data-srctab="asura">Asura</button>
+            <button class="chip" type="button" data-srctab="rr">Royal Road</button>
+            <button class="chip" type="button" data-srctab="ww">Wattpad</button>
+            <button class="chip" type="button" data-srctab="wn">Webnovel</button>
           </div>
           <div data-srcpane="md"${src==="cz"||src==="asura"?" hidden":""}>
             <p class="srchint">Search MangaDex and pick the right entry to use its chapters.${md?" This replaces the automatic match for this series.":""}</p>
@@ -3945,6 +3959,21 @@ async function series(id){
             <p class="srchint">Search Asura and pick the right entry to use its chapters.${asuraM&&asuraM.id?" This replaces the automatic match for this series.":""}</p>
             <div class="srcrow"><input id="asuraq" type="search" placeholder="Asura title…" autocomplete="off" aria-label="Search Asura"><button class="btn primary" id="agasuga" type="button">Search</button></div>
             <div id="asureres" class="srcres"></div>
+          </div>
+          <div data-srcpane="rr"${src==="rr"?"":" hidden"}>
+            <p class="srchint">Search Royal Road and pick the right entry to use its chapters.${rrM&&rrM.id?" This replaces the automatic match for this series.":""}</p>
+            <div class="srcrow"><input id="rrq" type="search" placeholder="Royal Road title…" autocomplete="off" aria-label="Search Royal Road"><button class="btn primary" id="rrgosearch" type="button">Search</button></div>
+            <div id="rrres" class="srcres"></div>
+          </div>
+          <div data-srcpane="ww"${src=="ww"?"":" hidden"}>
+            <p class="srchint">Search Wattpad and pick the right entry to use its chapters.${wwM&&wwM.id?" This replaces the automatic match for this series.":""}</p>
+            <div class="srcrow"><input id="wwq" type="search" placeholder="Wattpad title…" autocomplete="off" aria-label="Search Wattpad"><button class="btn primary" id="wwgosearch" type="button">Search</button></div>
+            <div id="wwres" class="srcres"></div>
+          </div>
+          <div data-srcpane="wn"${src=="wn"?"":" hidden"}>
+            <p class="srchint">Search Webnovel and pick the right entry to use its chapters.${wnM&&wnM.id?" This replaces the automatic match for this series.":""}</p>
+            <div class="srcrow"><input id="wnq" type="search" placeholder="Webnovel title…" autocomplete="off" aria-label="Search Webnovel"><button class="btn primary" id="wngosearch" type="button">Search</button></div>
+            <div id="wnres" class="srcres"></div>
           </div>
         </div>
       </div>
@@ -4084,8 +4113,32 @@ async function series(id){
           });
         }catch(e){asureres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
       };
+      };
+      const doRR=async()=>{
+        if(!rrres)return;
+        const q=safeText(rrq.value.trim(),120);if(!q)return;
+        rrres.innerHTML='<div class="smsg"><span class="spinner"></span>Searching Royal Road…</div>';
+        try{
+          const r=await api(`/rrsearch?q=${encodeURIComponent(q)}`);
+          const list=r.ok?r.items||[]:[];
+          if(!list.length){rrres.innerHTML='<div class="smsg">No Royal Road results.</div>';return}
+          rrres.innerHTML=list.map(x=>{
+            const tl=safeText(x.title||"",120),ch=String(x.chapter_count||""),at="";
+            return `<button class="srcitem" type="button" data-rrname="${esc(safeId(x.name||slug||""))}"><span class="srcname">${esc(tl)}</span>${ch?`<span class="srcmeta">${esc(ch)} chapters</span>`: ""}${at?`<span class="srcmeta">Updated ${agoIso(at)}</span>`: ""}</button>`;
+          }).join("");
+          rrres.querySelectorAll("[data-rrname]").forEach(b=>{
+            const nid=safeId(b.dataset.rrname);if(!nid)return;
+            b.onclick=()=>{st.rr=st.rr||{};st.rr[id]=nid;st.src=st.src||{};st.src[id]="rr";save();series(id)};
+          });
+        }catch(e){rrres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
+      };
       if(asuraq)asuraq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doAsura()}};
       if($("#agasuga"))$("#agasuga").onclick=doAsura;
+      if($("#rrgosearch"))$("#rrgosearch").onclick=doRR;
+      if(rrq)rrq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doRR()}};
+      if($("#agasuga"))$("#agasuga").onclick=doAsura;
+      if($("#wwgosearch"))$("#wwgosearch").onclick=doWW;
+      if($("#wngosearch"))$("#wngosearch").onclick=doWN;
       if(asuraq)asuraq.value=safeText(t,120);
       if($("#asuratab"))$("#asuratab").onclick=()=>{
         // Chapters may have arrived after the page rendered.

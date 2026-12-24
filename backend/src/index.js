@@ -628,6 +628,168 @@ function safeAlNum(v) {
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
 }
 
+async function wwLatestChapters(env, wwId, ratings, paceMs) {
+  // Wattpad web novel source
+  const host = "www.wattpad.com";
+  const requestHtml = async path => {
+    await paceFetch(paceMs);
+    const r = await sourceFetch(env, "https://" + host + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("Wattpad catalog returned " + r.status);
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok || typeof j.html !== "string") throw new Error("Wattpad catalog response invalid");
+    return j.html;
+  };
+  const searchHtml = await requestHtml("/W/works/search?query=" + encodeURIComponent(String(wwId).slice(0,120)));
+  const wanted = String(wwId).toLowerCase();
+  const candidates = [], seenUrls = new Set();
+  const links = searchHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of links) {
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let u;
+    try { u = new URL(href[1], "https://" + host); } catch { continue; }
+    if (u.hostname !== host || !/^\/(?:W|works)\//i.test(u.pathname)) continue;
+    const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    if (!name || seenUrls.has(u.href)) continue;
+    seenUrls.add(u.href);
+    candidates.push({ title: name, url: u.href });
+  }
+  const exact = candidates.filter(x => x.title.toLowerCase().includes(wanted));
+  if (exact.length === 0) throw new Error("No Wattpad match for: " + wwId);
+  if (exact.length > 1) throw new Error("Wattpad title match ambiguous: " + exact.map(x => x.title).join(", "));
+  const seriesHtml = await requestHtml("/" + exact[0].url.replace("https://", "").replace("/", ""));
+  const out = [], seen = new Set();
+  const anchors = seriesHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of anchors) {
+    const label = tag.replace(/<[^>]*>/g, " ");
+    const m = label.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!m) continue;
+    const ch = m[1].slice(0,20);
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let chapterUrl;
+    try { chapterUrl = new URL(href[1], "https://" + host); } catch { continue; }
+    if (chapterUrl.hostname !== host || !/^\/chapter\//i.test(chapterUrl.pathname)) continue;
+    const dateMatch = label.match(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}\b/i);
+    const date = dateMatch ? Date.parse(dateMatch[0]) : NaN;
+    const imgM = tag.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+    const cover = imgM ? imgM[1] : "";
+    out.push({ cid: "ww-" + ch, ch, at: Number.isFinite(date) ? new Date(date).toISOString() : "", url: chapterUrl.href, cover });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+async function rrLatestChapters(env, rrId, ratings, paceMs) {
+  // Royal Road web novel source
+  const host = "royalroad.com";
+  const requestHtml = async path => {
+    await paceFetch(paceMs);
+    const r = await sourceFetch(env, "https://" + host + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("Royal Road catalog returned " + r.status);
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok || typeof j.html !== "string") throw new Error("Royal Road catalog response invalid");
+    return j.html;
+  };
+  const searchHtml = await requestHtml("/search?keyword=" + encodeURIComponent(String(rrId).slice(0,120)));
+  const wanted = String(rrId).toLowerCase();
+  const candidates = [], seenUrls = new Set();
+  const links = searchHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of links) {
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let u;
+    try { u = new URL(href[1], "https://" + host); } catch { continue; }
+    if (u.hostname !== host || !/^\/(?:works|novel)\//i.test(u.pathname)) continue;
+    const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    if (!name || seenUrls.has(u.href)) continue;
+    seenUrls.add(u.href);
+    candidates.push({ title: name, url: u.href });
+  }
+  const exact = candidates.filter(x => x.title.toLowerCase().includes(wanted));
+  if (exact.length === 0) throw new Error("No Royal Road match for: " + rrId);
+  if (exact.length > 1) throw new Error("Royal Road title match ambiguous: " + exact.map(x => x.title).join(", "));
+  const seriesHtml = await requestHtml("/" + exact[0].url.replace("https://", "").replace("/", ""));
+  const out = [], seen = new Set();
+  const anchors = seriesHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of anchors) {
+    const label = tag.replace(/<[^>]*>/g, " ");
+    const m = label.match(/(?:volume|book|chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!m) continue;
+    const ch = m[1].slice(0,20);
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let chapterUrl;
+    try { chapterUrl = new URL(href[1], "https://" + host); } catch { continue; }
+    if (chapterUrl.hostname !== host || !/^\/chapter\//i.test(chapterUrl.pathname)) continue;
+    const dateMatch = label.match(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}\b/i);
+    const date = dateMatch ? Date.parse(dateMatch[0]) : NaN;
+    const imgM = tag.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+    const cover = imgM ? imgM[1] : "";
+    out.push({ cid: "rr-" + ch, ch, at: Number.isFinite(date) ? new Date(date).toISOString() : "", url: chapterUrl.href, cover });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+async function wnLatestChapters(env, wnId, ratings, paceMs) {
+  // Webnovel.com source
+  const host = "www.webnovel.com";
+  const requestHtml = async path => {
+    await paceFetch(paceMs);
+    const r = await sourceFetch(env, "https://" + host + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("Webnovel catalog returned " + r.status);
+    const j = await r.json().catch(() => null);
+    if (!j || !j.ok || typeof j.html !== "string") throw new Error("Webnovel catalog response invalid");
+    return j.html;
+  };
+  const searchHtml = await requestHtml("/search/" + encodeURIComponent(String(wnId).slice(0,120)) + "?order=updated&chapter_status=all");
+  const wanted = String(wnId).toLowerCase();
+  const candidates = [], seenUrls = new Set();
+  const links = searchHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of links) {
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let u;
+    try { u = new URL(href[1], "https://" + host); } catch { continue; }
+    if (u.hostname !== host || !/^\/(?:book|novel)\//i.test(u.pathname)) continue;
+    const name = tag.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    if (!name || seenUrls.has(u.href)) continue;
+    seenUrls.add(u.href);
+    candidates.push({ title: name, url: u.href });
+  }
+  const exact = candidates.filter(x => x.title.toLowerCase().includes(wanted));
+  if (exact.length === 0) throw new Error("No Webnovel match for: " + wnId);
+  if (exact.length > 1) throw new Error("Webnovel title match ambiguous: " + exact.map(x => x.title).join(", "));
+  const seriesHtml = await requestHtml("/" + exact[0].url.replace("https://", "").replace("/", "") + "/chapters");
+  const out = [], seen = new Set();
+  const anchors = seriesHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of anchors) {
+    const label = tag.replace(/<[^>]*>/g, " ");
+    const m = label.match(/(?:chapter|ch\.?)\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (!m) continue;
+    const ch = m[1].slice(0,20);
+    if (seen.has(ch)) continue;
+    seen.add(ch);
+    const href = tag.match(/href="([^"]+)"/);
+    if (!href) continue;
+    let chapterUrl;
+    try { chapterUrl = new URL(href[1], "https://" + host); } catch { continue; }
+    if (chapterUrl.hostname !== host || !/^\/chapter\//i.test(chapterUrl.pathname)) continue;
+    const dateMatch = label.match(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}\b/i);
+    const date = dateMatch ? Date.parse(dateMatch[0]) : NaN;
+    const imgM = tag.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+    const cover = imgM ? imgM[1] : "";
+    out.push({ cid: "wn-" + ch, ch, at: Number.isFinite(date) ? new Date(date).toISOString() : "", url: chapterUrl.href, cover });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 async function mdLatestChapters(env, mdId, ratings, paceMs) {
   const ratingsParam = normalizeRatingList(ratings)
     .map((r) => "contentRating[]=" + encodeURIComponent(r))
@@ -1103,7 +1265,7 @@ function latestCacheKey(alId, src, ratingKey) {
   const rk = String(ratingKey || "");
   // MangaDex keeps the historical "alId|ratingKey" key shape so existing
   // cached rows remain valid. Other providers get their own source segment.
-  return src === "md" ? id + "|" + rk : id + "|" + src + "|" + rk;
+  return src === "md" ? id + "|" + rk : src === "rr" ? id + "|rr|" + rk : src === "ww" ? id + "|ww|" + rk : src === "wn" ? id + "|wn|" + rk : id + "|" + src + "|" + rk;
 }
 
 async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
@@ -1116,7 +1278,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   if (!force && cached && cached.srcId === safeIdStr(srcId) && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : (src === "aqua" || src === "madara") ? await catalogLatestChapters(env, src, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : (src === "aqua" || src === "madara") ? await catalogLatestChapters(env, src, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
   await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
@@ -1147,7 +1309,7 @@ async function handleUpdatesPost(request, env) {
       const sources = wantBoth
         ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }, { src: "aqua", id: safeText(it.aquaTitle, 120).trim() }, { src: "madara", id: safeText(it.madaraTitle, 120).trim() }].filter(x => x.id)
         : (() => {
-            const src = it && ["cz","wc","aqua","madara"].includes(it.src) ? it.src : "md";
+            const src = it && ["cz","wc","aqua","madara","rr","ww","wn"].includes(it.src) ? it.src : "md";
             let id = src === "cz" ? safeIdStr(it && it.cz) : src === "wc" ? safeText(it && it.wcTitle, 120).trim() : src === "aqua" ? safeText(it && it.aquaTitle, 120).trim() : src === "madara" ? safeText(it && it.madaraTitle, 120).trim() : safeIdStr(it && it.md);
             if (!id) {
               const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
@@ -1221,7 +1383,10 @@ async function handleUpdatesGet(request, env) {
       String(k) + "|cz|" + ratingKey,
       String(k) + "|wc|" + ratingKey,
       String(k) + "|aqua|" + ratingKey,
-      String(k) + "|madara|" + ratingKey
+      String(k) + "|madara|" + ratingKey,
+      String(k) + "|rr|" + ratingKey,
+      String(k) + "|ww|" + ratingKey,
+      String(k) + "|wn|" + ratingKey
     ]);
     const rows = await env.DB.prepare(
       `SELECT al_id, latest, checked_at FROM series_latest WHERE al_id IN (${batch.map(() => "?").join(",")})`
