@@ -1683,18 +1683,7 @@ async function ensureSubmissionsTables(env) {
     // Table may not exist yet; ignore error
   }
 
-  // Ensure comments table has delete_token column for comment deletion feature
-  try {
-    await env.DB.prepare(`ALTER TABLE comments ADD COLUMN delete_token TEXT`).run();
-  } catch (e) {
-    // Column may already exist; ignore error
-  }
-  // Ensure sub column allows NULL for anonymous comments
-  try {
-    await env.DB.prepare(`ALTER TABLE comments ALTER COLUMN sub DROP NOT NULL`).run();
-  } catch (e) {
-    // Constraint may already be removed; ignore error
-  }
+  await ensureCommentColumns(env);
 }
 
 async function rateLimit(env, key, limit, windowMs) {
@@ -2287,6 +2276,23 @@ function safeSeriesKey(v) {
 
 const MAX_COMMENT_BODY = 2000;
 const DEFAULT_COMMENT_LIMIT = 50;
+let commentColumnsReady = false;
+async function ensureCommentColumns(env) {
+  if (commentColumnsReady) return;
+  // These migrations must run on comment requests too; they cannot depend on
+  // a submissions endpoint having initialized its tables first.
+  try {
+    await env.DB.prepare("ALTER TABLE comments ADD COLUMN delete_token TEXT").run();
+  } catch (e) {
+    // Column already exists.
+  }
+  try {
+    await env.DB.prepare("ALTER TABLE comments ALTER COLUMN sub DROP NOT NULL").run();
+  } catch (e) {
+    // Constraint already removed, or database does not need this migration.
+  }
+  commentColumnsReady = true;
+}
 let commentReactionsReady = false;
 async function ensureCommentReactions(env) {
   if (commentReactionsReady) return;
@@ -2358,6 +2364,7 @@ async function handleGetComments(request, env) {
 }
 
 async function handleDeleteComment(request, env) {
+  await ensureCommentColumns(env);
   const url = new URL(request.url);
   const commentId = safeText(url.pathname.slice("/comments/".length), 100);
   if (!commentId) return json({ ok: false, error: "Missing comment ID" }, 400);
@@ -2437,6 +2444,7 @@ async function handleCommentReaction(request, env, commentId) {
 }
 
 async function handlePostComment(request, env) {
+  await ensureCommentColumns(env);
   const session = await getSession(env, request);
   const isAnonymous = !session;
 
