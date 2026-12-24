@@ -2445,6 +2445,11 @@ async function handlePostComment(request, env) {
   if (profanityHit(commentBody)) return json({ ok: false, error: "Please keep comments respectful — no inappropriate language." }, 400);
 
   const parentId = safeText(body && body.parentId, 100);
+  if (parentId) {
+    const parent = await env.DB.prepare("SELECT id FROM comments WHERE id = ? AND al_id = ? AND chapter_id = ? AND (parent_id IS NULL OR parent_id = '')")
+      .bind(parentId, alId, chapterId).first();
+    if (!parent) return json({ ok: false, error: "Reply target not found in this discussion." }, 404);
+  }
 
   if (isAnonymous) {
     // Anonymous comment: generate delete token, store it in localStorage on frontend, return token once
