@@ -123,10 +123,16 @@ function extractMangaFreakChapters(html) {
     const id = url.pathname.split("/").filter(Boolean).pop() || "";
     if (!/^[a-z0-9_-]{1,180}$/i.test(id) || seen.has(id)) continue;
     const name = cleanLatestText(m[2], 120);
-    const number = (name.match(/(?:chapter|ch\.?|episode)\s*#?\s*([0-9]+(?:\.[0-9]+)?)/i) || [])[1] || "";
-    if (!number) continue;
+    const rawNumber = (name.match(/(?:chapter|ch\.?|episode)\s*#?\s*([0-9]+(?:\.[0-9]+|[a-i]+)?)/i) || [])[1] || "";
+    if (!rawNumber) continue;
+    const numberMatch = rawNumber.match(/^([0-9]+)(?:\.([0-9]+)|([a-i]+))?$/i);
+    let number = rawNumber;
+    if (numberMatch && numberMatch[3]) {
+      const fraction = numberMatch[3].toLowerCase().split("").map(ch => ch.charCodeAt(0) - 96).join("");
+      number = String(Number(numberMatch[1]) + Number("0." + fraction));
+    }
     seen.add(id);
-    out.push({ id, number, title: name, url: url.href });
+    out.push({ id, number, displayNumber: rawNumber, title: name, url: url.href });
   }
   return out;
 }
