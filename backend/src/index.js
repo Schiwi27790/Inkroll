@@ -3539,6 +3539,16 @@ async function ensureBoardTables(env) {
   ).run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id)").run();
   await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS announcement_votes (
+      announcement_id TEXT NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+      sub TEXT NOT NULL,
+      vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (announcement_id, sub)
+    )`
+  ).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_announcement_votes_announcement ON announcement_votes(announcement_id)").run();
+  await env.DB.prepare(
     `CREATE TABLE IF NOT EXISTS chat_votes (
       message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
       sub TEXT NOT NULL,
@@ -3597,6 +3607,15 @@ async function handleGetBoard(request, env) {
      ORDER BY c.created_at DESC, c.id DESC LIMIT ?`
   ).bind(cutoff, chatParentId || '', BOARD_CHAT_LIMIT).all();
   const annList = annRows && annRows.results ? annRows.results : [];
+  const annVoteMap = new Map();
+  const annIds = annList.map((r) => safeText(r.id, 100)).filter(Boolean);
+  if (annIds.length) {
+    const placeholders = annIds.map(() => "?").join(",");
+    const voteRows = await env.DB.prepare(
+      `SELECT announcement_id, SUM(CASE WHEN vote = 1 THEN 1 ELSE 0 END) AS ups, SUM(CASE WHEN vote = -1 THEN 1 ELSE 0 END) AS downs, COALESCE(MAX(CASE WHEN sub = ? THEN vote END), 0) AS mine FROM announcement_votes WHERE announcement_id IN (${placeholders}) GROUP BY announcement_id`
+    ).bind(session ? session.user.sub : "", ...annIds).all();
+    for (const vr of voteRows && voteRows.results ? voteRows.results : []) annVoteMap.set(safeText(vr.announcement_id, 100), {up:Number(vr.ups||0),down:Number(vr.downs||0),mine:Number(vr.mine||0)});
+  }
   const chatListRows = chatRows && chatRows.results ? chatRows.results : [];
   const chatIds = chatListRows.map((r) => safeText(r.id, 100)).filter(Boolean);
   const voteMap = new Map();
@@ -3622,6 +3641,7 @@ async function handleGetBoard(request, env) {
     name: safeText(nicknames.get(safeText(r.sub, 128)) || r.name || "ItzMangaLoL", 120) || "ItzMangaLoL",
     body: safeText(r.body, MAX_ANNOUNCEMENT_BODY),
     createdAt: Number(r.created_at || 0),
+    votes: annVoteMap.get(safeText(r.id, 100)) || {up:0,down:0,mine:0},
   }));
   const chat = chatListRows
     .slice()
@@ -3646,6 +3666,25 @@ async function handleGetBoard(request, env) {
     })
     .filter((m) => !m.deleted || m.unsentMs > 0);
   return json({ ok: true, announcements, chat });
+}
+
+// Signed-in users can toggle or switch an announcement vote.
+async function handleAnnouncementVote(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const body = await readJson(request);
+  const vote = body && body.vote === "up" ? 1 : body && body.vote === "down" ? -1 : 0;
+  if (!vote) return json({ ok: false, error: "Vote must be up or down" }, 400);
+  await ensureBoardTables(env);
+  const announcement = await env.DB.prepare("SELECT id FROM announcements WHERE id = ?").bind(id).first();
+  if (!announcement) return json({ ok: false, error: "Announcement not found" }, 404);
+  const existing = await env.DB.prepare("SELECT vote FROM announcement_votes WHERE announcement_id = ? AND sub = ?").bind(id, session.user.sub).first();
+  if (existing && Number(existing.vote) === vote) {
+    await env.DB.prepare("DELETE FROM announcement_votes WHERE announcement_id = ? AND sub = ?").bind(id, session.user.sub).run();
+    return json({ ok: true, vote: 0 });
+  }
+  await env.DB.prepare("INSERT INTO announcement_votes (announcement_id, sub, vote, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(announcement_id, sub) DO UPDATE SET vote = excluded.vote, created_at = excluded.created_at").bind(id, session.user.sub, vote, now()).run();
+  return json({ ok: true, vote });
 }
 
 // Admin only: post an announcement.
@@ -3843,6 +3882,9 @@ export default {
         res = await handleGetBoard(request, env);
       } else if (request.method === "POST" && url.pathname === "/announcements") {
         res = await handlePostAnnouncement(request, env);
+      } else if (/^\\/announcements\\/[^/]+\\/vote$/.test(url.pathname) && request.method === "POST") {
+        const aid = safeText(url.pathname.split("/")[2], 100);
+        res = aid ? await handleAnnouncementVote(request, env, aid) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/announcements/")) {
         const aid = safeText(url.pathname.slice("/announcements/".length), 100);
         res = (aid && request.method === "DELETE")
