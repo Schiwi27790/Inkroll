@@ -121,7 +121,7 @@ function extractMangaFreakChapters(html) {
     try { url = new URL(htmlDecode(m[1]), MANGAFREAK_BASE); } catch (e) { continue; }
     if (url.hostname !== "ww3.mangafreak.me" || url.protocol !== "https:") continue;
     const id = url.pathname.split("/").filter(Boolean).pop() || "";
-    if (!/^[a-z0-9_-]{1,180}$/i.test(id) || seen.has(id)) continue;
+    if (!/^[a-z0-9_-]{1,97}$/i.test(id) || seen.has(id)) continue;
     const name = cleanLatestText(m[2], 120);
     const rawNumber = (name.match(/(?:chapter|ch\.?|episode)\s*#?\s*([0-9]+(?:\.[0-9]+|[a-i]+)?)/i) || [])[1] || "";
     if (!rawNumber) continue;
@@ -630,7 +630,7 @@ export async function handleProxy(req) {
         const data = await fetchFlameJson("series/" + id + ".json?id=" + id);
         const props = data && data.pageProps || {};
         const rows = Array.isArray(props.chapters) ? props.chapters : [];
-        const items = rows.slice(0, 500).map(x => ({ token: String(x.token || ""), number: String(x.chapter ?? ""), title: cleanLatestText(x.title || "", 120), releaseDate: Number(x.release_date || 0), seriesId: id })).filter(x => /^[a-zA-Z0-9_-]{1,160}$/.test(x.token) && /^\d+(?:\.\d+)?$/.test(x.number));
+        const items = rows.slice(0, 500).map(x => ({ token: String(x.token || ""), number: String(x.chapter ?? ""), title: cleanLatestText(x.title || "", 120), releaseDate: Number(x.release_date || 0), seriesId: id })).filter(x => /^[a-zA-Z0-9_-]{1,97}$/.test(x.token) && /^\d+(?:\.\d+)?$/.test(x.number));
         return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
       } catch (e) { return jsonResponse({ ok: false, error: "Flame Comics chapters unavailable" }, 502, cors); }
     }
