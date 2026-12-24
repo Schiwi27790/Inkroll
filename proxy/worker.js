@@ -22,7 +22,7 @@ const ASURA_API_BASE = "https://api.asurascans.com";
 const ASURA_SEARCH_RE = /^.{2,}$/;
 const ASURA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 const EZMANGA_API_BASE = "https://vapi.ezmanga.org/api/v1";
-const EZMANGA_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,159}$/i;
+const EZMANGA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
 
