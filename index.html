@@ -621,10 +621,16 @@ dialog#rd::backdrop{background:#050504}
 .srcnote{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:-2px 2px 12px;color:var(--mute);font-size:12.5px;line-height:1.5}
 .srcbadge{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--paper));color:var(--acc);font:800 10px/1 var(--display);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .srcbadge.md{border-color:var(--line2);background:var(--paper2);color:var(--ink)}
-.srcnow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed var(--line2);font-size:12px;font-weight:700;color:var(--mute)}
-.srcnow b{color:var(--ink)}
-.srcacts{display:flex;flex-wrap:wrap;gap:6px}
-.srcacts .btn{padding:7px 10px;font-size:10.5px;box-shadow:2px 2px 0 var(--ink)}
+.srcnow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding-bottom:12px;border-bottom:1px dashed var(--line2);font-size:13px;font-weight:800;color:var(--mute)}
+.srcnow>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px}
+.srcnow b{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid var(--acc);border-radius:999px;background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc);font:800 11px/1 var(--display);text-transform:uppercase;letter-spacing:.06em}
+.srcacts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.srcpanel .srcacts .btn{min-height:38px;padding:9px 13px;border:1.5px solid var(--line2);border-radius:10px;background:var(--paper2);color:var(--ink);font-size:12px;font-weight:800;box-shadow:none;opacity:1}
+.srcpanel .srcacts button.btn:hover:not(:disabled){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 15%,var(--paper2));color:var(--acc)}
+.srcpanel .srcacts button.btn:disabled{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--paper2));color:var(--acc);opacity:1}
+.srcpanel .srcacts a.btn{border-color:color-mix(in srgb,var(--acc) 60%,var(--line2));background:color-mix(in srgb,var(--acc) 10%,var(--paper2));color:var(--acc)}
+.srcpanel .srcacts a.btn::after{content:"↗";font-size:13px;line-height:1}
+.srcpanel .srcacts a.btn:hover{border-color:var(--acc);background:var(--acc);color:#fff}
 .srctabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .ch .chnum.wrap{white-space:normal;overflow-wrap:anywhere;line-height:1.25;flex:0 1 auto;min-width:0}
 .offgroups{display:grid;gap:8px}
@@ -647,10 +653,15 @@ dialog#rd::backdrop{background:#050504}
 .ogo{margin-left:auto;color:var(--acc);display:inline-grid;flex-shrink:0}
 .ogo svg{width:12px;height:12px}
 .chapter-source-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:0 0 12px}.chapter-source-tabs .chip:disabled{opacity:.38;cursor:not-allowed}
-.srcpanel{margin-top:20px}
-.srclink{border:0;background:transparent;padding:8px 2px;color:var(--mute);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-align:left;text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
+.srcpanel{margin-top:18px;padding:15px 16px 14px;border:2px solid color-mix(in srgb,var(--acc) 42%,var(--line2));border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 9%,var(--paper)),var(--paper) 120px);box-shadow:0 8px 22px var(--shadow)}
+.srclink{display:block;width:100%;margin-top:10px;border:0;background:transparent;padding:2px 0 0;color:var(--mute);font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-align:left;text-decoration:underline;text-decoration-color:var(--acc);text-underline-offset:4px}
 .srclink:hover{color:var(--acc)}
-.srcbox{margin-top:8px;padding:14px;border:2px solid var(--line2);background:var(--paper)}
+.srcbox{margin-top:10px;padding:14px;border:1px solid var(--line2);border-radius:10px;background:var(--bg)}
+@media(max-width:520px){
+  .srcpanel{padding:13px 12px 12px}
+  .srcnow{align-items:flex-start;flex-direction:column;gap:9px}
+  .srcacts{width:100%;justify-content:flex-start}
+}
 .srchint{margin:0 0 10px;color:var(--mute);font-size:12.5px;line-height:1.5}
 .srcrow{display:flex;gap:8px}
 .srcrow input{flex:1;min-width:0;height:42px;padding:0 12px;border:2px solid var(--line2);background:var(--bg);color:var(--ink);font-size:13.5px}
@@ -3947,15 +3958,6 @@ async function series(id){
       </div>
       ${srcNote}${gapNote}
       ${chsHtml}${emptyCh}
-      ${ext.length?`<div class="section sechead chaphead"><h2 class="sec-title">Official chapters</h2><span class="pill-count">${ext.length} ${ext.length===1?"link":"links"}</span></div>${extHTML(ext)}`:""}
-      ${relHtml}${recHtml}
-      <div class="section sechead"><h2 class="sec-title">Comments</h2><span class="pill-count" id="commentsCount" hidden>0</span></div>
-      <div class="comments" id="comments">
-        <div class="comments-list" id="commentsList"><div class="comments-pending">Loading comments…</div></div>
-        ${gUser
-          ? `<div class="comment-composer"><textarea id="commentBody" placeholder="Write a comment…" maxlength="${MAX_COMMENT_BODY}"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="commentPost" type="button">Post</button></div></div>`
-          : `<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="commentAuth" type="button">Login / Register</button></div>`}
-      </div>
       <div class="srcpanel">
         <div class="srcnow">
           <span>Chapter list: <b>${selectedSrc==="all"?"All sources":selectedSrc==="cz"?"Comizy":selectedSrc==="md"?"MangaDex":selectedSrc==="asura"?"Asura":"Comix.li"}</b></span>
@@ -3991,6 +3993,15 @@ async function series(id){
             <div id="asureres" class="srcres"></div>
           </div>
         </div>
+      </div>
+      ${ext.length?`<div class="section sechead chaphead"><h2 class="sec-title">Official chapters</h2><span class="pill-count">${ext.length} ${ext.length===1?"link":"links"}</span></div>${extHTML(ext)}`:""}
+      ${relHtml}${recHtml}
+      <div class="section sechead"><h2 class="sec-title">Comments</h2><span class="pill-count" id="commentsCount" hidden>0</span></div>
+      <div class="comments" id="comments">
+        <div class="comments-list" id="commentsList"><div class="comments-pending">Loading comments…</div></div>
+        ${gUser
+          ? `<div class="comment-composer"><textarea id="commentBody" placeholder="Write a comment…" maxlength="${MAX_COMMENT_BODY}"></textarea><div class="composer-foot"><span class="composer-hint">Be kind — comments are public</span><button class="btn primary" id="commentPost" type="button">Post</button></div></div>`
+          : `<div class="comment-empty"><p>Sign in to join the discussion.</p><button class="btn primary" id="commentAuth" type="button">Login / Register</button></div>`}
       </div>
     </div>`;
     const meta={t:safeText(t,160),cover:cv,since:new Date().toISOString()};
