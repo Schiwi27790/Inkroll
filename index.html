@@ -2505,7 +2505,7 @@ async function getEzmangaFeed(slug){
   const out=[];
   for(const c of rows){
     const number=String(c&&c.number!=null?c.number:""),chapterSlug=safeId(c&&c.slug||"");
-    if(!/^\d+(?:\.\d+)?$/.test(number)||!chapterSlug||c.requiresPurchase===true)continue;
+    if(!/^\d+(?:\.\d+)?$/.test(number)||!chapterSlug||chapterSlug.length>97||c.requiresPurchase===true)continue;
     const url="https://ezmanga.org/series/"+encodeURIComponent(slug)+"/"+encodeURIComponent(chapterSlug);
     const at=safeText(c.becameFreeAt||c.createdAt||"",40);
     out.push({id:"ez-"+chapterSlug,ch:number,t:safeText(c.title||"",120),pages:0,at,grp:"EZManga",src:"ezmanga",url,versions:[{id:"ez-"+chapterSlug,pages:0,grp:"EZManga",at}]});
