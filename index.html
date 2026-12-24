@@ -6137,7 +6137,7 @@ function boardPage(){
         const reactionPicker=["👍","❤️","😂","😮","😢"].map(function(emoji){
           return '<button type="button" class="bd-reaction-option" data-chat-reaction="'+esc(emoji)+'" data-chat-id="'+esc(id)+'">'+emoji+'</button>';
         }).join("");
-        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div><div class="bd-reactions">'+reactionButtons+'</div></div></div>';
+        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div><div class="bd-reactions">'+reactionButtons+'<span class="bd-reaction-picker-wrap"><button type="button" class="bd-reaction-add" data-chat-reaction-toggle aria-label="Add reaction" aria-expanded="false">+</button><span class="bd-reaction-picker" hidden>'+reactionPicker+'</span></span></div></div></div>';
       }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
       // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
       chat.forEach(function(m){
