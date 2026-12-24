@@ -1387,7 +1387,7 @@ const $=q=>document.querySelector(q),app=$("#app"),header=$("header");
 const GOOGLE_CLIENT_ID=(localStorage.getItem("itzmangalol_google_client_id")||"").trim() || "485838502357-3knq6qr9c0ndt63rmhf17bfs4efumo2k.apps.googleusercontent.com";
 const SYNC_API_DEFAULT="https://itzmangalol-api.jaysw020.workers.dev";
 const SYNC_API_LEGACY="https://itzmangalol-backend.jaysw020.workers.dev";
-const SYNC_API=((()=>{let v="";try{v=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"")}catch(e){}return (!v||v===SYNC_API_LEGACY)?SYNC_API_DEFAULT:v})());
+const SYNC_API=((()=>{let v="";try{v=(localStorage.getItem("itzmangalol_sync_api")||"").trim().replace(/\/+$/,"")}catch(e){}const staleApis=new Set([SYNC_API_LEGACY,API,"https://cool-bread-66ad.jaysw020.workers.dev"]);return (!v||staleApis.has(v))?SYNC_API_DEFAULT:v})();
 const MAX_COMMENT_BODY=2000;
 let gUser=null;
 let syncToken="";
