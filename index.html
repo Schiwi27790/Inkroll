@@ -1405,7 +1405,7 @@ const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.s
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
 function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],contentTypes:CONTENT_TYPES.slice(),demographics:DEMOGRAPHICS.slice(),blockedTags:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
-function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asura:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
+function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asura:{},ezmanga:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
 const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.ratings:{};const out=RATING_KEYS.filter(k=>r[k]);return out.length?out:["safe"];};
@@ -1508,6 +1508,7 @@ function normalizeState(raw){
     }
     if(raw.cz&&typeof raw.cz==="object")base.cz=raw.cz;
     if(raw.asura&&typeof raw.asura==="object")base.asura=raw.asura;
+    if(raw.ezmanga&&typeof raw.ezmanga==="object")base.ezmanga=raw.ezmanga;
     if(raw.src&&typeof raw.src==="object")base.src=raw.src;
     if(raw.upd&&typeof raw.upd==="object")base.upd=raw.upd;
     if(raw.lastSeen&&typeof raw.lastSeen==="object")base.lastSeen=raw.lastSeen;
@@ -1642,7 +1643,7 @@ const save=()=>{
   writeSettingsLocal();
   syncLibDot();
   if(!canUseLibrary()) return;
-  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},announced:st.announced||[],chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
+  try{localStorage.setItem(storeKey,JSON.stringify({fav:st.fav||{},hist:st.hist||{},nickname:st.nickname||"",originFilter:st.origin||"",md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:st.dismissed||{},announced:st.announced||[],chk:st.chk||"",chkAt:st.chkAt||0,mdv:2}))}catch(e){}
   scheduleCloudSave();
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -5833,7 +5834,7 @@ function loadUser(){
 }
 function saveUser(){try{if(gUser)localStorage.setItem("itzmangalol_user",JSON.stringify({...gUser,syncToken:syncToken||""})); else localStorage.removeItem("itzmangalol_user");}catch(e){}}
 function syncEnabled(){return !!(SYNC_API && gUser && syncToken)}
-function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),announced:capAnnounced(st.announced),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
+function syncPayload(){return {fav:st.fav||{},hist:st.hist||{},md:st.md||{},mdal:st.mdal||{},cz:st.cz||{},asura:st.asura||{},ezmanga:st.ezmanga||{},src:st.src||{},upd:st.upd||{},lastSeen:st.lastSeen||{},dismissed:capDismissed(st.dismissed),announced:capAnnounced(st.announced),chk:st.chk||"",chkAt:st.chkAt||0,nickname:st.nickname||"",originFilter:st.origin||"",mdv:2,updatedAt:Date.now()}}
 async function syncRequestPublic(path,opts={}){
   if(!SYNC_API) throw new Error("Sync not configured");
   const r=await fetch(SYNC_API+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})},credentials:"omit",cache:"no-store"});
