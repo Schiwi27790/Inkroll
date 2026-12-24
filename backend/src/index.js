@@ -3606,7 +3606,7 @@ async function handleGetBoard(request, env) {
       `SELECT message_id,
         SUM(CASE WHEN vote = 1 THEN 1 ELSE 0 END) AS ups,
         SUM(CASE WHEN vote = -1 THEN 1 ELSE 0 END) AS downs,
-        MAX(CASE WHEN sub = ? THEN vote ELSE 0 END) AS mine
+        COALESCE(MAX(CASE WHEN sub = ? THEN vote END), 0) AS mine
        FROM chat_votes WHERE message_id IN (${placeholders}) GROUP BY message_id`
     ).bind(session ? session.user.sub : "", ...chatIds).all();
     for (const vr of voteRows && voteRows.results ? voteRows.results : []) {
