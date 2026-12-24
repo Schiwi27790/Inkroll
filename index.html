@@ -606,10 +606,12 @@ dialog#rd::backdrop{background:#050504}
 .rt .rt-series:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rt .rt-ch{flex:0 0 auto;color:inherit}
 .rt .pc{flex-shrink:0;padding:6px 9px;background:var(--acc);color:#fff;font:800 11px/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
-.rfoot{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease}
+.rfoot{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;padding:6px;border:2px solid #f4f0e7;border-radius:0;background:#0d0d0c;box-shadow:5px 5px 0 var(--acc);transition:opacity .22s ease,transform .22s ease;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 8px)}
 #rd.hid .rfoot{opacity:0;pointer-events:none;transform:translate(-50%,20px)}
 .rfoot button{padding:9px 13px;border:1px solid rgba(244,240,231,.25);border-radius:0;background:rgba(244,240,231,.05);color:#f4f0e7;font:800 11.5px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
 .rfoot button:hover{background:var(--acc);border-color:var(--acc)}
+.rfoot #orig{border-color:color-mix(in srgb,var(--acc) 65%,rgba(244,240,231,.25));color:#ff9b86}
+.rfoot #orig[hidden]{display:none}
 #pg{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
@@ -1329,6 +1331,7 @@ a.bd-msg-name:hover{text-decoration:underline}
   </div>
   <div id="pg" tabindex="0"></div>
   <div class="rfoot">
+    <button id="orig" type="button" hidden>Read on source site ↗</button>
     <button id="vr" type="button" hidden></button>
     <button id="md" type="button"></button>
     <button id="wd" type="button"></button>
@@ -1908,7 +1911,7 @@ const chKey=s=>{const t=String(s??"").trim();if(!t)return "";const m=t.match(/^(
 function safeHref(u){
   try{const x=new URL(String(u??""));if(x.protocol==="http:")x.protocol="https:";return x.protocol==="https:"?x.href:""}catch(e){return ""}
 }
-const SITE_NAMES=[["webtoons.com","WEBTOON"],["webnovel.com","Webnovel"],["tappytoon.com","Tappytoon"],["tapas.io","Tapas"],["manta.net","Manta"],["pocketcomics.com","Pocket Comics"],["mangamillion.shueisha.co.jp","MANGA MILLION"],["mangaplus.shueisha.co.jp","MANGA Plus"],["viz.com","VIZ"],["webcomicsapp.com","WebComics"],["comikey.com","Comikey"],["azuki.co","Azuki"],["yenpress.com","Yen Press"],["kodansha.us","Kodansha"],["bookwalker.jp","BookWalker"],["darkhorse.com","Dark Horse"],["sevenseasentertainment.com","Seven Seas"],["mangamo.com","Mangamo"],["inkr.com","INKR"],["coolmic.me","Coolmic"],["lezhin.com","Lezhin"],["comic.naver.com","Naver Webtoon"],["series.naver.com","Naver Series"],["page.kakao.com","KakaoPage"],["kakaowebtoon.com","Kakao Webtoon"],["piccoma.com","Piccoma"],["copin-comic.com","Copin"],["comic-days.com","Comic Days"],["shonenjumpplus.com","Shonen Jump+"],["younganimal.com","Young Animal"],["manga-park.com","Manga Park"],["bilibili.com","Bilibili"],["dongmanmanhua.cn","Dongman Manhua"],["kuaikanmanhua.com","Kuaikan"]];
+const SITE_NAMES=[["webtoons.com","WEBTOON"],["webnovel.com","Webnovel"],["tappytoon.com","Tappytoon"],["tapas.io","Tapas"],["manta.net","Manta"],["pocketcomics.com","Pocket Comics"],["mangamillion.shueisha.co.jp","MANGA MILLION"],["mangaplus.shueisha.co.jp","MANGA Plus"],["viz.com","VIZ"],["webcomicsapp.com","WebComics"],["comikey.com","Comikey"],["azuki.co","Azuki"],["yenpress.com","Yen Press"],["kodansha.us","Kodansha"],["bookwalker.jp","BookWalker"],["darkhorse.com","Dark Horse"],["sevenseasentertainment.com","Seven Seas"],["mangamo.com","Mangamo"],["inkr.com","INKR"],["coolmic.me","Coolmic"],["lezhin.com","Lezhin"],["comic.naver.com","Naver Webtoon"],["series.naver.com","Naver Series"],["page.kakao.com","KakaoPage"],["kakaowebtoon.com","Kakao Webtoon"],["piccoma.com","Piccoma"],["copin-comic.com","Copin"],["comic-days.com","Comic Days"],["shonenjumpplus.com","Shonen Jump+"],["younganimal.com","Young Animal"],["manga-park.com","Manga Park"],["bilibili.com","Bilibili"],["dongmanmanhua.cn","Dongman Manhua"],["kuaikanmanhua.com","Kuaikan"],["namicomi.com","NamiComi"],["alpha-manga.com","AlphaManga"]];
 const siteName=(h,fb="")=>{const x=String(h||"").toLowerCase().replace(/^www\./,"");const f=SITE_NAMES.find(([d])=>x===d||x.endsWith("."+d));if(f)return f[1];if(fb)return fb;const lab=x.split(".").slice(-2,-1)[0]||x;return cap(lab)};
 const groupName=c=>{const r=(c&&Array.isArray(c.relationships)?c.relationships:[]).find(x=>x&&x.type==="scanlation_group");const n=r&&r.attributes&&r.attributes.name;return safeText(typeof n==="string"?n:"",60)};
 
@@ -2591,6 +2594,40 @@ function openSeriesChapter(ch){
   const url=safeExternal(ch&&ch.url);
   if(url){window.open(url,"_blank","noopener,noreferrer");return true}
   return false;
+}
+const ORIGINAL_SOURCE_HOSTS=["asuracomic.net","asurascans.com","asurascans.net","asuratoon.com","ezmanga.org","mangafreak.me","ww3.mangafreak.me","flamecomics.xyz","comix.li","comix.to","comizy.io","weebcentral.com","dynasty-scans.com"];
+function trustedOriginalChapterUrl(value){
+  const url=safeExternal(value);if(!url)return "";
+  try{
+    const host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");
+    // Supported aggregator/scanlator sources plus every official publisher
+    // platform in SITE_NAMES: any MangaDex externalUrl to a recognized
+    // comic platform is the original, exact-chapter destination.
+    if(ORIGINAL_SOURCE_HOSTS.includes(host))return url;
+    return SITE_NAMES.some(([d])=>host===d||host.endsWith("."+d))?url:"";
+  }catch(e){return ""}
+}
+let originalChapterHref="";
+async function updateOriginalChapterLink(md,chapterLabel){
+  const button=$("#orig");originalChapterHref="";
+  if(button){button.hidden=true;button.onclick=null;button.textContent=""}
+  const active=rdr;
+  if(!button||!md||!chapterLabel||chapterLabel==="?")return;
+  try{
+    const links=await getExtFeed(md);
+    if(rdr!==active)return;
+    const key=chKey(chapterLabel);
+    const match=(Array.isArray(links)?links:[]).find(item=>chKey(item.ch)===key&&trustedOriginalChapterUrl(item.url));
+    const url=match?trustedOriginalChapterUrl(match.url):"";
+    if(!url)return;
+    originalChapterHref=url;
+    button.textContent="Read on "+safeText(match.site||"Source site",30)+" ↗";
+    button.hidden=false;
+    button.onclick=()=>{
+      const target=trustedOriginalChapterUrl(originalChapterHref);
+      if(target)window.open(target,"_blank","noopener,noreferrer");
+    };
+  }catch(e){if(button){button.hidden=true;button.onclick=null}}
 }
 function czProxyImg(u){
   try{
@@ -4543,6 +4580,7 @@ function setReaderTitle(title,chapterLabel){
   if(c)c.textContent=" – Ch "+(chapterLabel||"?");
 }
 function clearReaderTitle(){
+  originalChapterHref="";const original=$("#orig");if(original){original.hidden=true;original.onclick=null;original.textContent=""}
   const a=$("#rtSeries"),c=$("#rtCh");
   if(a){a.textContent="";a.setAttribute("href","#/");}
   if(c)c.textContent="";
@@ -4582,6 +4620,7 @@ async function communityReader(id,cid){
     const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
     const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
     rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx};
+    updateOriginalChapterLink(null,curNum);
     setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
@@ -4691,6 +4730,7 @@ async function reader(mid,cid,sourceHint=""){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid,md,src,cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
+    updateOriginalChapterLink(md,label);
     setReaderTitle(titleOf(m),label);
     const vr=$("#vr");
     if(vr){
@@ -4757,6 +4797,7 @@ async function czReader(slug,cid){
     let ins=feed.length;
     if(num!==null){const k=feed.findIndex(x=>{const nx=chNum(x.ch);return nx!==null&&nx>num});if(k>=0)ins=k}
     rdr={mid:sl,md:null,src:"cz",cid,feed,c,versions:vers,vIdx,idx:realIdx,ins};
+    updateOriginalChapterLink(null,label);
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`

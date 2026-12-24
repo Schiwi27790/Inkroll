@@ -33,6 +33,210 @@ function isProxyRequest(u) {
     pathname.startsWith("/mangafreak/") || pathname.startsWith("/flame/");
 }
 
+test("reader exposes a validated original-source chapter link", () => {
+  const app = extractMainScript();
+  const html = readFileSync(INDEX_HTML, "utf8");
+  assert.match(html, /id="orig"/, "reader contains the original-source control");
+  assert.match(app, /updateOriginalChapterLink\(md,label\)/, "reader refreshes the source link for each chapter");
+  assert.match(app, /getExtFeed\(md\)/, "original links come from the exact chapter's external feed");
+  assert.match(app, /noopener,noreferrer/, "external source opens without opener access");
+  assert.match(app, /trustedOriginalChapterUrl/, "external destinations pass source-host validation");
+
+  const sandbox = makeSandbox();
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(extractMainScript(), ctx, { filename: "itzmangalol-inline-app.js", timeout: 15000 });
+  const result = vm.runInContext(`({
+    allowed: trustedOriginalChapterUrl("https://asuracomic.net/series/example/chapter/101"),
+    wwwFlame: trustedOriginalChapterUrl("https://www.flamecomics.xyz/series/1/chapter/101"),
+    rejected: trustedOriginalChapterUrl("https://malicious.example/chapter/101"),
+    lookalikeSubdomain: trustedOriginalChapterUrl("https://evil.asurascans.com/chapter/101"),
+    nonHttps: trustedOriginalChapterUrl("http://asuracomic.net/chapter/101")
+  })`, ctx);
+  assert.match(result.allowed, /^https:\/\/asuracomic\.net\//, "known Asura domain is accepted");
+  assert.match(result.wwwFlame, /^https:\/\/www\.flamecomics\.xyz\//, "www Flame Comics domain is accepted");
+  assert.equal(result.rejected, "", "unknown external domains are rejected");
+  assert.equal(result.lookalikeSubdomain, "", "unlisted subdomains are rejected");
+  assert.equal(result.nonHttps, "", "non-HTTPS source URLs are rejected");
+  assert.match(app, /updateOriginalChapterLink\(null,label\)/, "Comix reader clears stale source links");
+  assert.match(app, /updateOriginalChapterLink\(null,curNum\)/, "community reader clears stale source links");
+});
+
+test("original chapter link matches the exact chapter and survives rapid navigation", async () => {
+  const code = extractMainScript();
+  const sandbox = makeSandbox();
+  const baseFetch = sandbox.fetch;
+  const elCache = new Map();
+  // Persistent elements: the reader footer control must be the same node across calls.
+  sandbox.document.querySelector = (sel) => {
+    const key = "#" + String(sel ?? "").replace(/^#/, "");
+    if (!elCache.has(key)) elCache.set(key, makeEl());
+    return elCache.get(key);
+  };
+  sandbox.document.getElementById = (id) => {
+    const key = "#" + String(id ?? "");
+    if (!elCache.has(key)) elCache.set(key, makeEl());
+    return elCache.get(key);
+  };
+  sandbox.__opened = [];
+  sandbox.open = (u) => { sandbox.__opened.push(String(u)); return null; };
+
+  const json = (obj, status = 200) =>
+    new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+
+  // Raw MangaDex chapter rows with externalUrl, including hostile candidates.
+  const EXT_ROWS = [
+    { id: "e100", attributes: { chapter: "100", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-100" } },
+    { id: "e101", attributes: { chapter: "101", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-101" } },
+    { id: "e1005", attributes: { chapter: "100.5", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-100-5" } },
+    { id: "e10", attributes: { chapter: "10", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-10" } },
+    { id: "e102", attributes: { chapter: "102", externalUrl: "https://example.com/chapter-102" } },
+    { id: "e104", attributes: { chapter: "104", externalUrl: "https://asuracomic.net.evil.com/chapter-104" } },
+    { id: "e105", attributes: { chapter: "105", externalUrl: "https://asuracomic.net@evil.com/chapter-105" } },
+    { id: "e103", attributes: { chapter: "103", externalUrl: "javascript:alert(1)" } },
+    { id: "e107", attributes: { chapter: "107", externalUrl: "https://asuracomic.net/series/solo-leveling/chapter-107", isUnavailable: true } },
+  ];
+
+  let gateArmed = false, releaseFn = null;
+  // Per-series external feeds: aggregators and official publishers alike.
+  const EXT_FEEDS = {
+    "md-x": EXT_ROWS,
+    "md-y": [{ id: "m10", attributes: { chapter: "10", externalUrl: "https://ww3.mangafreak.me/Read1_Other_10" } }],
+    "md-z": [{ id: "z1", attributes: { chapter: "1", externalUrl: "https://flamecomics.xyz/series/2/abcdef" } }],
+    "md-q": [{ id: "q7", attributes: { chapter: "7", externalUrl: "https://ezmanga.org/series/other/7" } }],
+    "md-r": [{ id: "r200", attributes: { chapter: "200", externalUrl: "https://mangaplus.shueisha.co.jp/viewer/1031567" } }],
+    "md-s": [{ id: "s3", attributes: { chapter: "3", externalUrl: "https://namicomi.com/c/uUSkcupF" } }],
+    "md-t": [{ id: "t300", attributes: { chapter: "300", externalUrl: "https://asuracomic.net/series/other/chapter-300" } }],
+  };
+  // A 700-chapter catalog: the requested chapter sits on the feed's second page.
+  const PAG_ROWS = Array.from({ length: 700 }, (_, i) => ({
+    id: "p" + (i + 1),
+    attributes: { chapter: String(i + 1), externalUrl: "https://mangaplus.shueisha.co.jp/viewer/" + (900001 + i) },
+  }));
+  sandbox.fetch = async (url, init) => {
+    const u = String(url);
+    const feedMatch = u.startsWith(API_BASE) ? u.match(/\/manga\/([^/?]+)\/feed/) : null;
+    if (feedMatch && u.includes("includeExternalUrl=1")) {
+      const mdId = decodeURIComponent(feedMatch[1]);
+      if (mdId === "md-pag") {
+        const off = Number((u.match(/offset=(\d+)/) || [0, 0])[1]);
+        const rows = PAG_ROWS.slice(off, off + 500);
+        return json({ data: rows, total: PAG_ROWS.length, limit: 500 });
+      }
+      const rows = EXT_FEEDS[mdId] || [];
+      if (gateArmed) { gateArmed = false; await new Promise((r) => { releaseFn = r; }); }
+      return json({ data: rows, total: rows.length, limit: 500 });
+    }
+    if (u.startsWith(API_BASE) && u.includes("/at-home/server/")) {
+      return json({ baseUrl: "https://u.mangadex.network", chapter: { hash: "abc123", data: ["p1.jpg", "p2.jpg"], dataSaver: ["p1.jpg"] } });
+    }
+    return baseFetch(url, init);
+  };
+
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(code, ctx, { filename: "itzmangalol-inline-app.js", timeout: 20000 });
+  const run = (snippet) => vm.runInContext(`(async()=>{${snippet}})()`, ctx, { timeout: 20000 });
+  const orig = () => elCache.get("#orig");
+  const lastOpened = () => sandbox.__opened[sandbox.__opened.length - 1] || "";
+  const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+
+  await run(`st.md=st.md||{};st.md["1001"]="md-x";`);
+
+  // Chapter 100 must open the ORIGINAL chapter 100.
+  await run(`await updateOriginalChapterLink("md-x","100");`);
+  await settle();
+  assert.equal(orig().hidden, false, "button appears for a trusted exact URL");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-100", "ch 100 opens chapter-100, not 101 or the series page");
+
+  // Navigation updates the link.
+  await run(`await updateOriginalChapterLink("md-x","101");`);
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-101", "link follows navigation to ch 101");
+
+  // Missing chapter URL hides the button.
+  await run(`await updateOriginalChapterLink("md-x","99");`);
+  await settle();
+  assert.equal(orig().hidden, true, "missing URL hides the button");
+
+  // Decimal chapters match exactly.
+  await run(`await updateOriginalChapterLink("md-x","100.5");`);
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-100-5", "100.5 opens 100.5");
+
+  // Malicious, spoofed, and unavailable URLs never surface.
+  for (const [label, ch] of [["untrusted host", "102"], ["suffix spoof", "104"], ["userinfo trick", "105"], ["javascript: scheme", "103"], ["unavailable", "107"]]) {
+    await run(`await updateOriginalChapterLink("md-x","${ch}");`);
+    await settle();
+    assert.equal(orig().hidden, true, `button hidden for ${label}`);
+    assert.equal(String(orig().textContent || ""), "", `stale label cleared for ${label}`);
+  }
+
+  // The feature is series-agnostic: every supported source domain appears,
+  // including official publishers (MANGA Plus, NamiComi), not one example series.
+  const HOST_CASES = [
+    ["md-t", "300", "https://asuracomic.net/series/other/chapter-300", null],
+    ["md-y", "10", "https://ww3.mangafreak.me/Read1_Other_10", null],
+    ["md-z", "1", "https://flamecomics.xyz/series/2/abcdef", null],
+    ["md-q", "7", "https://ezmanga.org/series/other/7", null],
+    ["md-r", "200", "https://mangaplus.shueisha.co.jp/viewer/1031567", "MANGA Plus"],
+    ["md-s", "3", "https://namicomi.com/c/uUSkcupF", "NamiComi"],
+  ];
+  for (const [md, ch, url, brand] of HOST_CASES) {
+    await run(`rdr={mid:"1001",md:"${md}",src:"md",cid:"c",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+    await run(`await updateOriginalChapterLink("${md}","${ch}");`);
+    await settle();
+    assert.equal(orig().hidden, false, `button appears for ${url}`);
+    orig().onclick();
+    assert.equal(lastOpened(), url, `exact URL opens for ${url}`);
+    if (brand) assert.ok(String(orig().textContent).includes(brand), `label names ${brand}`);
+  }
+
+  // Large catalogs: chapter 600 of a 700-chapter series (second feed page).
+  await run(`rdr={mid:"1001",md:"md-pag",src:"md",cid:"c",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+  await run(`await updateOriginalChapterLink("md-pag","600");`);
+  await settle();
+  assert.equal(orig().hidden, false, "button appears for chapter 600 of a paginated series");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://mangaplus.shueisha.co.jp/viewer/900600", "paginated feed resolves the exact chapter");
+
+  // Rapid chapter switching: the stale ch-100 fetch must not clobber ch 101.
+  await run(`for(const k of Object.keys(extFeeds))delete extFeeds[k];`);
+  gateArmed = true; // one-shot: only the next ext-feed fetch stalls
+  await run(`rdr={mid:"1001",md:"md-x",src:"md",cid:"a",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+  const stale = run(`return updateOriginalChapterLink("md-x","100");`);
+  await settle(30);
+  assert.ok(releaseFn, "stale fetch is in flight");
+  await run(`rdr={mid:"1001",md:"md-x",src:"md",cid:"b",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};
+             await updateOriginalChapterLink("md-x","101");`);
+  await settle();
+  if (releaseFn) { const r = releaseFn; releaseFn = null; r(); }
+  await stale;
+  await settle();
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-101", "stale ch-100 resolution did not clobber ch 101");
+
+  // End-to-end through the real reader(): show, previous-chapter hide, show again.
+  await run(`await reader("1001","ax10");`);
+  await settle(150);
+  assert.equal(orig().hidden, false, "reader() shows the link for ax10");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://asuracomic.net/series/solo-leveling/chapter-10", "reader opens the asura chapter-10 URL");
+  await run(`await reader("1001","ax9");`);
+  await settle(150);
+  assert.equal(orig().hidden, true, "previous chapter without external URL hides the link");
+  await run(`await reader("1001","ax10");`);
+  await settle(150);
+  assert.equal(orig().hidden, false, "navigating back shows the link again");
+
+  // Comizy/community readers clear the control.
+  await run(`await updateOriginalChapterLink(null,"5");`);
+  await settle();
+  assert.equal(orig().hidden, true, "cz/community readers clear the source link");
+  assert.equal(orig().onclick, null, "onclick detached when cleared");
+});
+
 test("MangaFreak and Flame Comics source routes are wired through the proxy", () => {
   assert.equal(isProxyRequest(API_BASE + "/mangafreak/search?q=One%20Piece"), true);
   assert.equal(isProxyRequest(API_BASE + "/mangafreak/series?path=%2FManga%2FOne_Piece"), true);
