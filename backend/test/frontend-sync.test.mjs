@@ -1323,3 +1323,14 @@ test("page URLs keep the MangaDex baseUrl token path", () => {
   }
   assert.equal(safePageURL("https://uploads.mangadex.org", "data", "abc", "p1.jpg"), "https://uploads.mangadex.org/data/abc/p1.jpg");
 });
+
+test("a failed MangaDex page falls back to uploads, then the proxy, then stops", () => {
+  const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../index.html"), "utf8");
+  const fn = html.match(/function pageFallback\([\s\S]*?\n\}/)[0];
+  const next = vm.runInNewContext(`(${fn})`, { API: "https://api.example", encodeURIComponent });
+  const first = next("https://x.mangadex.network/tok/data/abc/p1.jpg", 0);
+  assert.equal(first, "https://uploads.mangadex.org/data/abc/p1.jpg");
+  assert.equal(next(first, 1), "https://api.example/img?u=" + encodeURIComponent(first));
+  assert.equal(next("https://api.example/img?u=x", 2), "");
+  assert.equal(next("https://evil.example/data/abc/p1.jpg", 0), "");
+});

@@ -1713,6 +1713,19 @@ function safePageURL(baseUrl,dir,hash,file){
     return `${base.origin}${base.pathname.replace(/\/+$/,"")}/${dir}/${hash}/${encodeURIComponent(file)}`;
   }catch(e){return ""}
 }
+// A failed MangaDex page retries on MangaDex's own server, then through our proxy.
+function pageFallback(src,tries){
+  const m=String(src||"").match(/^https:\/\/[^/]+\.mangadex\.(?:network|org)(?::\d+)?\/(?:.*\/)?(data|data-saver)\/([A-Za-z0-9]+)\/([A-Za-z0-9._%-]+)$/);
+  if(m&&!tries)return "https://uploads.mangadex.org/"+m[1]+"/"+m[2]+"/"+m[3];
+  if(m&&tries===1)return API+"/img?u="+encodeURIComponent(src);
+  return "";
+}
+document.addEventListener("error",e=>{
+  const img=e.target;
+  if(!img||img.tagName!=="IMG"||!img.closest||!img.closest("#pg"))return;
+  const tries=Number(img.dataset.tries||0),next=pageFallback(img.getAttribute("src"),tries);
+  if(next){img.dataset.tries=String(tries+1);img.src=next}
+},true);
 function settleWithin(p,ms,fallback){
   return new Promise(resolve=>{
     let done=false;
@@ -4725,7 +4738,7 @@ async function reader(mid,cid,sourceHint=""){
           if(known)c={id:cid,ch:safeText(known.chapter??"",20).trim(),t:safeText(known.title??"",160),pages:safeNum(known.pages),versions:[{id:cid,pages:safeNum(known.pages),grp:""}]};
         }
       }
-      const srv=await api("/at-home/server/"+encodeURIComponent(cid));
+      const srv=await api("/at-home/server/"+encodeURIComponent(cid)+"?forcePort443=true");
       const ch=(srv&&srv.chapter)||{},srcFiles=(st.saver?ch.dataSaver:ch.data)||[],dir=st.saver?"data-saver":"data";
       if(!Array.isArray(srcFiles)||!srcFiles.length)throw new Error("No pages");
       pages=srcFiles.map(f=>safePageURL(srv&&srv.baseUrl,dir,ch.hash,f)).filter(Boolean);
