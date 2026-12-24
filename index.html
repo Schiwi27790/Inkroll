@@ -884,6 +884,10 @@ dialog.qb-modal{width:min(100%,520px);max-width:calc(100% - 32px);padding:22px}
 .bd-msg-name{font:700 12.35px/1.2 var(--body);color:var(--ink);overflow-wrap:anywhere}
 a.bd-msg-name:hover{text-decoration:underline}
 .bd-msg-time{color:var(--mute2);font-size:10.45px;white-space:nowrap}
+.bd-reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.bd-reaction{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--line2);border-radius:999px;background:var(--paper2);color:var(--mute);font:600 12px/1.3 var(--body);cursor:pointer}
+.bd-reaction.active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--paper));color:var(--acc)}
+.bd-reaction:disabled{opacity:.55;cursor:wait}
 .bd-msg-body{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:13.3px;line-height:1.5}
 .bd-unsent-msg{opacity:.72}
 .bd-unsent{color:var(--mute);font-style:italic;font-size:13px}
@@ -6116,7 +6120,14 @@ function boardPage(){
           return '<div class="bd-msg bd-unsent-msg" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head"><span class="bd-msg-name">'+esc(name)+'</span>'+boardTimeHtml(m.createdAt)+'</div><div class="bd-msg-body bd-unsent">This message was unsent</div></div></div>';
         }
         const canDel=!!(id&&(mine||admin));
-        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div></div></div>';
+        const reactionCounts=Array.isArray(m.reactions)?m.reactions:[];
+        const reactionButtons=["👍","❤️","😂","😮","😢"].map(function(emoji){
+          const reaction=reactionCounts.find(function(r){return r.emoji===emoji});
+          const count=reaction?Number(reaction.count||0):0;
+          const active=!!(reaction&&reaction.mine);
+          return '<button type="button" class="bd-reaction'+(active?' active':'')+'" data-chat-reaction="'+esc(emoji)+'" data-chat-id="'+esc(id)+'" aria-pressed="'+(active?'true':'false')+'" aria-label="'+esc(emoji)+' reaction, '+count+'">'+emoji+(count?' <span>'+count+'</span>':'')+'</button>';
+        }).join("");
+        return '<div class="bd-msg'+(mine?' bd-mine':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body">'+esc(safeText(m.body||"",300))+'</div><div class="bd-reactions">'+reactionButtons+'</div></div></div>';
       }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
       // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
       chat.forEach(function(m){
@@ -6183,6 +6194,18 @@ function boardPage(){
     if(card){const cid=card.getAttribute("data-ann-id");if(cid)openQuestModal(cid);}
   });
   chatList.addEventListener("click",async e=>{
+    const react=e.target&&e.target.closest?e.target.closest("[data-chat-reaction]"):null;
+    if(react){
+      const id=react.getAttribute("data-chat-id"),emoji=react.getAttribute("data-chat-reaction");
+      if(!syncEnabled()){toast("Sign in to react to messages.");openAuth();return;}
+      react.disabled=true;
+      try{
+        await boardApi("/chat/"+encodeURIComponent(id)+"/reactions",{method:"POST",body:JSON.stringify({emoji})});
+        await loadBoard(true);
+      }catch(err){toast((err&&err.message)||"Couldn't save reaction");}
+      finally{react.disabled=false;}
+      return;
+    }
     const del=e.target&&e.target.closest?e.target.closest("[data-del-chat]"):null;
     if(!del)return;
     const id=del.getAttribute("data-del-chat");if(!id)return;
