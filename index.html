@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head>
+<script>addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.__installEvt=e});</script><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'none'; img-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://*.mangadex.network https://*.mangadex.org https://s4.anilist.co https://*.anilist.co https://media.kitsu.app https://lh3.googleusercontent.com https://*.googleusercontent.com data:; connect-src 'self' https://cool-bread-66ad.jaysw020.workers.dev https://itzmangalol-api.jaysw020.workers.dev https://graphql.anilist.co https://kitsu.io https://accounts.google.com https://*.workers.dev https://formsubmit.co https://cloudflareinsights.com; script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
@@ -5132,11 +5133,13 @@ if(infoModal)infoModal.addEventListener("click",e=>{
 document.querySelectorAll("[data-info]").forEach(b=>{b.onclick=()=>openInfo(b.dataset.info)});
 document.querySelectorAll("[data-home]").forEach(a=>{a.addEventListener("click",e=>{e.preventDefault();$("#nL").click()})});
 
-let installEvt=null;
+let installEvt=window.__installEvt||null;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
 const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
 async function startInstall(){
   if(isStandalone()){toast("ItzMangaLoL is already installed");return}
+  // Tapped before the browser was ready: give the prompt a moment to arrive.
+  for(let i=0;!installEvt&&i<12&&"onbeforeinstallprompt" in window;i++)await new Promise(r=>setTimeout(r,250));
   const evt=installEvt;
   if(!evt){openInfo("install");return}
   installEvt=null;
