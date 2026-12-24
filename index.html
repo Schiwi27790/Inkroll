@@ -4022,15 +4022,15 @@ async function series(id){
             <a class="btn ghost" href="https://www.webnovel.com/search?keywords=${encodeURIComponent(safeText(t,120))}" target="_blank" rel="noopener noreferrer">Search on Webnovel</a>
           </div>
         </div>
-        <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
-        <div id="srcbox" class="srcbox"${!mdFeed.length&&!czFeed.length?"":" hidden"}>
+        <button class="srclink" id="srcbtn" type="button" aria-expanded="${!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length?"true":"false"}">Wrong series or missing chapters? Change the match</button>
+        <div id="srcbox" class="srcbox"${!mdFeed.length&&!czFeed.length&&!comixFeed.length&&!asuraFeed.length&&!ezmangaFeed.length?"":" hidden"}>
           <div class="srctabs">
             <button class="chip" type="button" data-srctab="md">MangaDex</button>
             <button class="chip" type="button" data-srctab="cz">Comizy</button>
             <button class="chip" type="button" data-srctab="asura">Asura</button>
             <button class="chip" type="button" data-srctab="ezmanga">EZManga</button>
           </div>
-          <div data-srcpane="md"${src==="cz"||src==="asura"?" hidden":""}>
+          <div data-srcpane="md"${src==="cz"||src==="asura"||src==="ezmanga"?" hidden":""}>
             <p class="srchint">Search MangaDex and pick the right entry to use its chapters.${md?" This replaces the automatic match for this series.":""}</p>
             <div class="srcrow"><input id="srcq" type="search" placeholder="MangaDex title…" autocomplete="off" aria-label="Search MangaDex"><button class="btn primary" id="srcgo" type="button">Search</button></div>
             <div id="srcres" class="srcres"></div>
