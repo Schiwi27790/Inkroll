@@ -3751,7 +3751,7 @@ export default {
         res = await handleGetComments(request, env);
       } else if (request.method === "POST" && url.pathname === "/comments") {
         res = await handlePostComment(request, env);
-      } else if (/^\\/comments\\/[^/]+\\/reaction$/.test(url.pathname) && request.method === "POST") {
+      } else if (url.pathname.startsWith("/comments/") && url.pathname.endsWith("/reaction") && request.method === "POST") {
         const commentId = safeText(url.pathname.split("/")[2], 100);
         res = commentId ? await handleCommentReaction(request, env, commentId) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/comments/")) {
