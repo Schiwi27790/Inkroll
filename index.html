@@ -4333,7 +4333,7 @@ async function communityReader(id,cid){
     showP();requestAnimationFrame(applyRestore);
     const realIdx=rdr.idx; const hasPrev=realIdx>0; const hasNext=realIdx>=0 && realIdx < chapters.length-1;
     $("#pv").disabled=!hasPrev; $("#nx").disabled=!hasNext;
-  }catch(e){console.error("Chapter reader failed:",e);const detail=safeText(e&&e.message||"Unknown error",220);$("#pg").innerHTML=`<div class="msg">Couldn\'t load this chapter: ${esc(detail)}</div><button class="btn" type="button" onclick="reader(${mid},${JSON.stringify(cid)},${JSON.stringify(sourceHint)})">Retry</button>`}
+  }catch(e){console.error("Chapter reader failed:",e);const detail=safeText(e&&e.message||"Unknown error",220);$("#pg").innerHTML=`<div class="msg">Couldn\'t load this chapter: ${esc(detail)}</div><button class="btn" id="comRetry" type="button">Retry</button>`;$("#comRetry").onclick=()=>communityReader(id,cid)}
 }
 
 async function reader(mid,cid,sourceHint=""){
