@@ -83,32 +83,97 @@ function jsonResponse(data, status, cors, extra) {
 
 
 const MARI_BASE = "https://marimanhwa.com";
-function extractMariCatalog(html) {
-  const source = String(html || "");
-  const out = [], seen = new Set();
-  const re = /<a\b([^>]*href=["']([^"'#]+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
+const MARI_TYPES = new Set(["manhwa", "manga", "manhua"]);
+const MARI_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,180}$/;
+const MARI_ADULT_RE = /\+\s?18\b|\b18\s?\+|[?&;]tags=259\b/;
+
+function mariUrl(raw) {
+  try {
+    const url = new URL(htmlDecode(raw), MARI_BASE);
+    return url.protocol === "https:" && url.hostname === "marimanhwa.com" ? url : null;
+  } catch (e) { return null; }
+}
+function mariImage(raw) {
+  if (!raw) return "";
+  try {
+    const url = new URL(htmlDecode(raw), MARI_BASE);
+    return url.protocol === "https:" && url.hostname === "s2.cdnrxd.xyz" ? url.href : "";
+  } catch (e) { return ""; }
+}
+function mariAttr(tag, name) {
+  const m = String(tag).match(new RegExp("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i"));
+  return m ? (m[1] ?? m[2]) : "";
+}
+function mariImgOf(html) {
+  const tag = (String(html).match(/<img\b[^>]*>/i) || [""])[0];
+  return { alt: cleanLatestText(mariAttr(tag, "alt"), 200), src: mariImage(mariAttr(tag, "data-src") || mariAttr(tag, "src")) };
+}
+const mariStripAlt = v => v.replace(/^(?:(?:manga|manhwa|manhua)\s+)?cover\s+(?:of|for)\s+/i, "");
+
+// Series cards are the anchors pointing at /{type}/{slug}. Adult-marked cards are dropped.
+export function extractMariCatalog(html) {
+  const source = String(html || "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "");
+  const anchors = [];
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
-  while ((m = re.exec(source)) && out.length < 30) {
-    let url;
-    try { url = new URL(htmlDecode(m[2]), MARI_BASE); } catch (e) { continue; }
-    if (url.protocol !== "https:" || url.hostname !== "marimanhwa.com") continue;
-    if (!/^\/(?:series|manga|manhwa|manhua|title|comic)\//i.test(url.pathname)) continue;
-    const key = url.pathname.replace(/\/$/, "");
-    if (seen.has(key)) continue;
-    const title = cleanLatestText(m[3], 180);
-    if (!title || title.length < 2 || /^(read more|details|view all)$/i.test(title)) continue;
-    seen.add(key);
-    const context = source.slice(Math.max(0, m.index - 1800), Math.min(source.length, re.lastIndex + 800));
-    const imgMatch = context.match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
-    let cover = "";
-    try {
-      const imageUrl = new URL(htmlDecode(imgMatch && imgMatch[1] || ""), MARI_BASE);
-      if (imageUrl.protocol === "https:" && (imageUrl.hostname === "marimanhwa.com" || imageUrl.hostname.endsWith(".marimanhwa.com") || /cdn|image|upload/i.test(imageUrl.hostname))) cover = imageUrl.href;
-    } catch (e) {}
-    const chapterMatch = context.match(/(?:chapter|ch\.?)[\s:#-]*([0-9]+(?:\.[0-9]+)?)/i);
-    out.push({ title, url: url.href, cover, chapter: chapterMatch ? chapterMatch[1] : "" });
+  while ((m = re.exec(source))) {
+    const url = mariUrl(mariAttr(m[1], "href"));
+    const parts = url && url.pathname.replace(/\/$/, "").split("/");
+    if (!parts || parts.length !== 3 || !MARI_TYPES.has(parts[1]) || !MARI_SLUG_RE.test(parts[2])) continue;
+    anchors.push({ start: m.index, end: re.lastIndex, attrs: m[1], inner: m[2], type: parts[1], slug: parts[2] });
   }
-  return out;
+  const cards = new Map();
+  anchors.forEach((a, i) => {
+    const key = a.type + "/" + a.slug;
+    const card = cards.get(key) || { type: a.type, slug: a.slug, title: "", cover: "", adult: false };
+    const next = anchors.slice(i + 1).find(x => x.type + "/" + x.slug !== key);
+    // The adult badge may sit just outside the link, so scan up to the next card.
+    const around = source.slice(a.start, next ? next.start : Math.min(source.length, a.end + 600));
+    if (MARI_ADULT_RE.test(around)) card.adult = true;
+    const img = mariImgOf(a.inner);
+    const heading = a.inner.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i);
+    const title = (heading && cleanLatestText(heading[1], 180)) || mariStripAlt(img.alt) ||
+      cleanLatestText(mariAttr(a.attrs, "title"), 180) || (/</.test(a.inner) ? "" : cleanLatestText(a.inner, 180));
+    if (title.length > 1 && !/^(read more|details|view all|start reading)$/i.test(title)) card.title = card.title || title;
+    card.cover = card.cover || img.src;
+    cards.set(key, card);
+  });
+  return [...cards.values()].filter(c => c.title && !c.adult).slice(0, 30)
+    .map(c => ({ title: c.title, type: c.type, slug: c.slug, cover: c.cover, url: MARI_BASE + "/" + c.type + "/" + c.slug }));
+}
+
+export function extractMariSeries(html, type, slug) {
+  const source = String(html || "").replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "");
+  const h1 = source.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const head = source.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const title = (h1 && cleanLatestText(h1[1], 180)) ||
+    (head ? cleanLatestText(head[1], 200).replace(/\s*[-|–]\s*Read\b.*$/i, "") : "");
+  const meta = (source.match(/<meta\b[^>]*property=["']og:image["'][^>]*>/i) || [""])[0];
+  const coverTag = (source.match(/<img\b[^>]*alt=["'][^"']*cover of[^>]*>/i) || [""])[0];
+  const cover = mariImage(mariAttr(meta, "content")) || mariImgOf(coverTag).src;
+  const base = "/" + type + "/" + slug + "/read/";
+  const seen = new Set(), chapters = [];
+  const re = /<a\b([^>]*)>/gi;
+  let m;
+  while ((m = re.exec(source)) && chapters.length < 2000) {
+    const url = mariUrl(mariAttr(m[1], "href"));
+    if (!url || !url.pathname.startsWith(base)) continue;
+    const number = url.pathname.slice(base.length).replace(/\/$/, "");
+    if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(number) || seen.has(number)) continue;
+    seen.add(number);
+    chapters.push({ number, url: MARI_BASE + base + number });
+  }
+  chapters.sort((a, b) => Number(b.number) - Number(a.number));
+  return { title, type, slug, cover, url: MARI_BASE + "/" + type + "/" + slug, chapters, adult: MARI_ADULT_RE.test(source) };
+}
+
+async function mariFetch(target) {
+  const res = await fetchUpstream(target, {
+    headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml" },
+    signal: AbortSignal.timeout(10000),
+  }, { allowUrl: exactHostAllowlist("marimanhwa.com") });
+  if (!res.ok) { const err = new Error("MariManhwa returned " + res.status); err.status = res.status; throw err; }
+  return readBytesLimited(res, 3000000);
 }
 
 function extractNextData(html) {
@@ -610,24 +675,35 @@ export async function handleProxy(req) {
     }
 
 
-    // ---- MariManhwa romance catalog (read-only HTML catalog proxy) ----
+    // ---- MariManhwa: romance catalog and series index (chapters are read on the source site) ----
     if (u.pathname === "/mari/romance") {
-      const page = Math.max(1, Math.min(100, Number(u.searchParams.get("page") || 1) || 1));
+      const page = Math.max(1, Math.min(400, Math.trunc(Number(u.searchParams.get("page"))) || 1));
       const type = String(u.searchParams.get("type") || "manhwa").toLowerCase();
-      const allowedTypes = new Set(["manhwa", "manga", "manhua"]);
-      if (!allowedTypes.has(type)) return jsonResponse({ ok: false, error: "invalid MariManhwa type" }, 400, cors);
+      if (!MARI_TYPES.has(type)) return jsonResponse({ ok: false, error: "invalid MariManhwa type" }, 400, cors);
       try {
-        const target = MARI_BASE + "/catalog?genres=Romance&types=" + encodeURIComponent(type) + "&page=" + page;
-        const res = await fetchUpstream(target, {
-          headers: { "User-Agent": BROWSER_UA, "Accept": "text/html,application/xhtml+xml", "Referer": MARI_BASE + "/catalog" },
-          signal: AbortSignal.timeout(18000),
-        }, { allowUrl: exactHostAllowlist("marimanhwa.com") });
-        if (!res.ok) return jsonResponse({ ok: false, error: "MariManhwa catalog returned " + res.status }, 502, cors);
-        const html = await readBytesLimited(res, 3000000);
-        const items = extractMariCatalog(html);
-        return jsonResponse({ ok: true, source: "marimanhwa", page, type, items, hasMore: items.length >= 24 }, 200, cors, { "Cache-Control": "public, max-age=180" });
+        const html = await mariFetch(MARI_BASE + "/catalog?filters=true&tags=191&types=" + type + (page > 1 ? "&page=" + page : ""));
+        const items = extractMariCatalog(html).filter(x => x.type === type);
+        const hasMore = new RegExp("[?&;]page=" + (page + 1) + "(?!\\d)").test(html);
+        if (!items.length && !hasMore) return jsonResponse({ ok: false, error: "No MariManhwa entries found" }, 502, cors);
+        return jsonResponse({ ok: true, source: "marimanhwa", page, type, items, hasMore }, 200, cors, { "Cache-Control": "public, max-age=180" });
       } catch (e) {
         return jsonResponse({ ok: false, error: "MariManhwa catalog unavailable" }, 502, cors);
+      }
+    }
+
+    if (u.pathname === "/mari/series") {
+      const type = String(u.searchParams.get("type") || "");
+      const slug = String(u.searchParams.get("slug") || "");
+      if (!MARI_TYPES.has(type) || !MARI_SLUG_RE.test(slug)) return jsonResponse({ ok: false, error: "bad series" }, 400, cors);
+      try {
+        const series = extractMariSeries(await mariFetch(MARI_BASE + "/" + type + "/" + slug), type, slug);
+        if (series.adult) return jsonResponse({ ok: false, error: "This series is marked 18+" }, 403, cors);
+        if (!series.title) return jsonResponse({ ok: false, error: "MariManhwa series could not be read" }, 502, cors);
+        delete series.adult;
+        return jsonResponse({ ok: true, series }, 200, cors, { "Cache-Control": "public, max-age=180" });
+      } catch (e) {
+        const gone = e && e.status === 404;
+        return jsonResponse({ ok: false, error: gone ? "Series not found on MariManhwa" : "MariManhwa series unavailable" }, gone ? 404 : 502, cors);
       }
     }
 
