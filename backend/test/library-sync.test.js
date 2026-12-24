@@ -20,6 +20,9 @@ function makeDb() {
     user_settings: new Map(), // sub -> {sub, data, updated_at}
     series_latest: new Map(), // al_id -> {al_id, md_id, latest, checked_at}
     comments: new Map(), // id -> comment row
+    // Column list mirrors the production comments table; ensureCommentColumns()
+    // adds delete_token via ALTER TABLE, mirrored by the handler below.
+    commentsCols: ["id", "al_id", "chapter_id", "sub", "name", "picture", "body", "created_at", "updated_at", "parent_id"],
     cron_locks: new Map(), // id -> {id, started_at, finished_at}
     cron_runs: [], // appended run-stats rows
   };
@@ -143,10 +146,75 @@ function makeDb() {
     }
     if (q.includes("delete from cron_runs")) return { meta: {} }; // prune: no-op in tests
 
+    // ---- Comments write path + ensureCommentColumns migration ----
+    if (q.startsWith("pragma table_info(comments)")) {
+      return tables.commentsCols.map((name) => ({
+        name, type: "TEXT", notnull: name === "sub" ? 1 : 0, dflt_value: null, pk: name === "id" ? 1 : 0,
+      }));
+    }
+    if (q.startsWith("alter table comments add column delete_token")) {
+      if (!tables.commentsCols.includes("delete_token")) tables.commentsCols.push("delete_token");
+      return [];
+    }
+    if (q.startsWith("insert into comments")) {
+      // Anonymous: (id, alId, chapterId, sub, name, picture, body, t, t, parentId||null, deleteToken)
+      // Signed-in: same shape without delete_token.
+      if (args.length !== 11 && args.length !== 10) throw new Error("fake D1: unexpected comments insert arity " + args.length);
+      // Mirror the real NOT NULL constraint on comments.sub.
+      if (args[3] === null || args[3] === undefined || args[3] === "") {
+        throw new Error("NOT NULL constraint failed: comments.sub");
+      }
+      const [id, alId, chapterId, sub, name, picture, body, createdAt, updatedAt, parentId, deleteToken] = args;
+      tables.comments.set(id, {
+        id, al_id: alId, chapter_id: chapterId, sub, name, picture, body,
+        created_at: createdAt, updated_at: updatedAt, parent_id: parentId, delete_token: deleteToken,
+      });
+      return { meta: { changes: 1 } };
+    }
+    if (q.includes("select id from comments where id = ? and al_id = ?")) {
+      const row = tables.comments.get(args[0]);
+      return row && String(row.al_id) === String(args[1]) ? [row] : [];
+    }
+    if (q.includes("select delete_token from comments where id = ?")) {
+      const row = tables.comments.get(args[0]);
+      return row ? [{ delete_token: row.delete_token }] : [];
+    }
+    if (q.includes("delete from comments where id = ? and delete_token = ?")) {
+      const row = tables.comments.get(args[0]);
+      if (row && row.delete_token === args[1]) { tables.comments.delete(args[0]); return { meta: { changes: 1 } }; }
+      return { meta: { changes: 0 } };
+    }
+    if (q.includes("delete from comments where id = ? and sub = ?")) {
+      const row = tables.comments.get(args[0]);
+      if (row && row.sub === args[1]) { tables.comments.delete(args[0]); return { meta: { changes: 1 } }; }
+      return { meta: { changes: 0 } };
+    }
+    if (q.startsWith("delete from comments where id = ?")) {
+      const had = tables.comments.delete(args[0]);
+      return { meta: { changes: had ? 1 : 0 } };
+    }
+    // ensureSubmissionsTables Anonymous-user provisioning
+    if (q.includes("select sub from users where sub = 'anonymous'")) {
+      const u = tables.users.get("Anonymous");
+      return u ? [{ sub: u.sub }] : [];
+    }
+    if (q.includes("insert into users") && q.includes("'anonymous'")) {
+      if (!tables.users.has("Anonymous")) {
+        tables.users.set("Anonymous", { sub: "Anonymous", email: "anonymous@itzmangalol.com", name: "Anonymous", picture: "", created_at: 0, updated_at: 0, public_id: null });
+      }
+      return { meta: { changes: 1 } };
+    }
+
     throw new Error("fake D1: unsupported SQL: " + q);
   }
 
-  return { prepare, tables };
+  async function batch(stmts) {
+    const out = [];
+    for (const s of stmts) out.push(await s.run());
+    return out;
+  }
+
+  return { prepare, batch, tables };
 }
 
 // ---- Stubbed fetch (MangaDex proxy) ---------------------------------------
@@ -366,6 +434,117 @@ test("GET /comments loads top-level comments and does not throw on parentId", as
     assert.equal(j3.ok, true);
     assert.equal(j3.comments.length, 2, "thread mode returns roots and replies together");
     assert.equal(j3.comments.find((c) => c.id === "c2").parentId, "c1");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("anonymous comments anchor to the Anonymous user, persist a one-time undo token, and delete only with the right token", async (t) => {
+  const db = makeDb();
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, makeFetchStub());
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({}), { status: 200 });
+  try {
+    // Anonymous post (no Authorization header): must succeed against the real
+    // schema where comments.sub is NOT NULL (regression: NULL insert used to 500).
+    const postRes = await worker.fetch(new Request("https://api.test/comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alId: "100", chapterId: "", body: "Anonymous hello" }),
+    }), env);
+    const post = await postRes.json();
+    assert.equal(postRes.status, 201, "anonymous comment post returns 201");
+    assert.equal(post.ok, true);
+    let rows = [...db.tables.comments.values()];
+    assert.equal(rows.length, 1, "comment stored");
+    assert.equal(rows[0].sub, "Anonymous", "anonymous comment anchors to the reserved Anonymous user (sub is NOT NULL)");
+    assert.ok(rows[0].delete_token, "one-time delete token stored with the comment");
+    assert.equal(post.comment.deleteToken, rows[0].delete_token, "token returned once to the client");
+    assert.ok(db.tables.commentsCols.includes("delete_token"), "ensureCommentColumns added the delete_token column");
+    assert.ok(db.tables.users.has("Anonymous"), "Anonymous anchor user provisioned");
+
+    // Anonymous undo (5s undo button): the exact token deletes only that comment.
+    const delRes = await worker.fetch(new Request("https://api.test/comments/" + post.comment.id + "?deleteToken=" + post.comment.deleteToken, { method: "DELETE" }), env);
+    const del = await delRes.json();
+    assert.equal(delRes.status, 200, "delete with the correct token succeeds");
+    assert.equal(del.deleted, true);
+    assert.equal(db.tables.comments.size, 0, "comment removed");
+    // A second use of the same token must fail (single-use).
+    const reuseRes = await worker.fetch(new Request("https://api.test/comments/" + post.comment.id + "?deleteToken=" + post.comment.deleteToken, { method: "DELETE" }), env);
+    assert.equal(reuseRes.status, 404, "reused token cannot delete again");
+
+    // A wrong token is rejected and the comment survives.
+    const post2Res = await worker.fetch(new Request("https://api.test/comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alId: "100", chapterId: "", body: "Second anonymous" }),
+    }), env);
+    const post2 = await post2Res.json();
+    assert.equal(post2Res.status, 201);
+    const badRes = await worker.fetch(new Request("https://api.test/comments/" + post2.comment.id + "?deleteToken=deadbeef", { method: "DELETE" }), env);
+    assert.equal(badRes.status, 403, "wrong delete token rejected");
+    assert.equal(db.tables.comments.size, 1, "comment survives a wrong token");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("signed-in comments keep their sub, are loadable, and delete only via owner or token", async (t) => {
+  const db = makeDb();
+  const sub = "u-comment2";
+  db.tables.users.set(sub, { sub, email: "c2@example.com", name: "Signed Commenter", picture: "", created_at: 0, updated_at: 0, public_id: "u_pub2" });
+  db.tables.sessions.set("tok-c2", { token: "tok-c2", sub, expires_at: Date.now() + 3600e3 });
+  const { default: worker } = await import("../src/index.js");
+  const env = makeEnv(db, makeFetchStub());
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({}), { status: 200 });
+  try {
+    // Signed-in post keeps the real sub (no Anonymous anchoring).
+    const postRes = await worker.fetch(new Request("https://api.test/comments", {
+      method: "POST",
+      headers: { Authorization: "Bearer tok-c2", "Content-Type": "application/json" },
+      body: JSON.stringify({ alId: "200", chapterId: "ch1", body: "Signed hello" }),
+    }), env);
+    const post = await postRes.json();
+    assert.equal(postRes.status, 201, "signed-in comment post returns 201");
+    assert.equal(post.ok, true);
+    assert.equal(post.comment.isAnonymous, false);
+    const row = db.tables.comments.get(post.comment.id);
+    assert.equal(row.sub, sub, "signed-in comment keeps the user's sub");
+    assert.equal(row.delete_token, undefined, "signed-in comments store no delete token");
+
+    // Signed-in user deletes their own comment (5s undo path without token).
+    const delRes = await worker.fetch(new Request("https://api.test/comments/" + post.comment.id, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer tok-c2" },
+    }), env);
+    const del = await delRes.json();
+    assert.equal(delRes.status, 200, "owner delete succeeds");
+    assert.equal(del.deleted, true);
+    assert.equal(db.tables.comments.size, 0, "own comment removed");
+
+    // Another user cannot delete someone else's comment.
+    const post2 = await worker.fetch(new Request("https://api.test/comments", {
+      method: "POST",
+      headers: { Authorization: "Bearer tok-c2", "Content-Type": "application/json" },
+      body: JSON.stringify({ alId: "200", chapterId: "", body: "Keep me" }),
+    }), env).then((r) => r.json());
+    db.tables.users.set("u-other", { sub: "u-other", email: "o@example.com", name: "Other", picture: "", created_at: 0, updated_at: 0, public_id: "u_pub3" });
+    db.tables.sessions.set("tok-other", { token: "tok-other", sub: "u-other", expires_at: Date.now() + 3600e3 });
+    const foreignRes = await worker.fetch(new Request("https://api.test/comments/" + post2.comment.id, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer tok-other" },
+    }), env);
+    assert.equal(foreignRes.status, 403, "non-owner signed-in delete rejected");
+    assert.equal(db.tables.comments.size, 1, "comment survives a foreign delete");
+
+    // Comments load with the user's public id (existing render path unaffected).
+    const getRes = await worker.fetch(new Request("https://api.test/comments?alId=200&limit=50", { headers: { Authorization: "Bearer tok-c2" } }), env);
+    const got = await getRes.json();
+    assert.equal(got.ok, true);
+    assert.equal(got.comments.length, 1);
+    assert.equal(got.comments[0].user.publicId, "u_pub2");
   } finally {
     globalThis.fetch = origFetch;
   }
