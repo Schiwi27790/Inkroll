@@ -37,7 +37,7 @@ This backend provides real Google-signin-backed account sessions and cloud-synce
 4. Confirm vars in `wrangler.toml`:
    - `GOOGLE_CLIENT_ID` = your Google Web OAuth client ID
    - `ALLOWED_ORIGINS` = `https://itzmangalol.online,https://www.itzmangalol.online,https://schiwi27790.github.io,https://itzmangalol.jaysw020.workers.dev` (or your site origins)
-   - `MD_API` (optional) = external proxy base for outbound chapter-source fetches; when unset the backend serves the proxy routes (`/manga`, `/chapter`, `/at-home`, `/covers`, `/img`, `/cz`, `/wc`, `/latest`, `/catalog`, `/comix`, `/asura`) in-process using `proxy/worker.js`
+   - `MD_API` (optional) = external proxy base for outbound chapter-source fetches; when unset the backend serves the proxy routes (`/manga`, `/chapter`, `/at-home`, `/covers`, `/img`, `/cz`, `/wc`, `/latest`, `/catalog`, `/comix`, `/asura`, `/ezmanga`, `/mangafreak`, `/flame`) in-process using `proxy/worker.js`
 
 5. Deploy:
    ```bash
@@ -57,6 +57,7 @@ location.reload()
 After that, Google sign-in will use the backend and the user's library/history will sync across devices.
 
 ## Notes
+- MangaFreak and Flame Comics are read-only catalog integrations. Their chapter links open on the original source site; the app does not proxy their reader images.
 - The frontend still keeps a local copy for speed/offline fallback.
 - CORS is restricted by `ALLOWED_ORIGINS`.
 - The Google client ID in frontend code is public by design; do NOT put secrets in frontend code.

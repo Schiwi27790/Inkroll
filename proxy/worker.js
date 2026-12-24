@@ -22,6 +22,8 @@ const ASURA_API_BASE = "https://api.asurascans.com";
 const ASURA_SEARCH_RE = /^.{2,}$/;
 const ASURA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,199}$/i;
 const EZMANGA_API_BASE = "https://vapi.ezmanga.org/api/v1";
+const MANGAFREAK_BASE = "https://ww3.mangafreak.me";
+const FLAME_BASE = "https://flamecomics.xyz";
 const EZMANGA_SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -91,6 +93,60 @@ function extractNextData(html) {
   } catch (e) {
     return null;
   }
+}
+
+function extractMangaFreakSearch(html) {
+  const out = [], seen = new Set();
+  const re = /<a\b[^>]*href=["']([^"'#?]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || ""))) && out.length < 20) {
+    let url;
+    try { url = new URL(htmlDecode(m[1]), MANGAFREAK_BASE); } catch (e) { continue; }
+    if (url.hostname !== "ww3.mangafreak.me" || !/^\/(?:Manga|manga)\//.test(url.pathname)) continue;
+    const slug = url.pathname.split("/").filter(Boolean).pop() || "";
+    if (!/^[a-z0-9_-]{1,160}$/i.test(slug) || seen.has(slug)) continue;
+    const title = cleanLatestText(m[2], 160);
+    if (!title) continue;
+    seen.add(slug);
+    out.push({ slug, title, path: url.pathname, url: url.href });
+  }
+  return out;
+}
+function extractMangaFreakChapters(html) {
+  const out = [], seen = new Set();
+  const re = /<a\b[^>]*href=["']([^"'#?]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(String(html || ""))) && out.length < 500) {
+    let url;
+    try { url = new URL(htmlDecode(m[1]), MANGAFREAK_BASE); } catch (e) { continue; }
+    if (url.hostname !== "ww3.mangafreak.me" || url.protocol !== "https:") continue;
+    const id = url.pathname.split("/").filter(Boolean).pop() || "";
+    if (!/^[a-z0-9_-]{1,97}$/i.test(id) || seen.has(id)) continue;
+    const name = cleanLatestText(m[2], 120);
+    const rawNumber = (name.match(/(?:chapter|ch\.?|episode)\s*#?\s*([0-9]+(?:\.[0-9]+|[a-i]+)?)/i) || [])[1] || "";
+    if (!rawNumber) continue;
+    const numberMatch = rawNumber.match(/^([0-9]+)(?:\.([0-9]+)|([a-i]+))?$/i);
+    let number = rawNumber;
+    if (numberMatch && numberMatch[3]) {
+      const fraction = numberMatch[3].toLowerCase().split("").map(ch => ch.charCodeAt(0) - 96).join("");
+      number = String(Number(numberMatch[1]) + Number("0." + fraction));
+    }
+    seen.add(id);
+    const title = name.replace(/^(?:chapter|ch\.?|episode)\s*#?\s*[0-9]+(?:\.[0-9]+|[a-i]+)?\s*[-:–]?\s*/i, "").slice(0, 120);
+    out.push({ id, number, displayNumber: rawNumber, title, url: url.href });
+  }
+  return out;
+}
+async function fetchFlameJson(path) {
+  const home = await fetchUpstream(FLAME_BASE + "/", { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html" } }, { allowUrl: exactHostAllowlist("flamecomics.xyz") });
+  if (!home.ok) throw new Error("Flame Comics homepage unavailable");
+  const nd = extractNextData(await readBytesLimited(home, 2200000));
+  const buildId = nd && nd.buildId;
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(String(buildId || ""))) throw new Error("Flame Comics build id unavailable");
+  const target = FLAME_BASE + "/_next/data/" + encodeURIComponent(buildId) + "/" + path.replace(/^\/+/, "");
+  const res = await fetchUpstream(target, { headers: { "User-Agent": BROWSER_UA, "Accept": "application/json", "Referer": FLAME_BASE + "/" } }, { allowUrl: exactHostAllowlist("flamecomics.xyz") });
+  if (!res.ok || contentTypeBase(res) !== "application/json") throw new Error("Flame Comics data unavailable");
+  return JSON.parse(await readBytesLimited(res, MAX_JSON_BYTES));
 }
 
 function extractWeebCentralSearch(html) {
@@ -535,6 +591,48 @@ export async function handleProxy(req) {
       } catch (e) {
         return jsonResponse({ ok: false, error: "WeebCentral unavailable" }, 502, cors);
       }
+    }
+    // ---- MangaFreak catalog (read-only HTML parser) ----
+    if (u.pathname === "/mangafreak/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120);
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const res = await fetchUpstream(MANGAFREAK_BASE + "/Find/" + encodeURIComponent(q), { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html", "Referer": MANGAFREAK_BASE + "/" } }, { allowUrl: exactHostAllowlist("ww3.mangafreak.me") });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaFreak search returned " + res.status }, 502, cors);
+        return jsonResponse({ ok: true, items: extractMangaFreakSearch(await readBytesLimited(res, 2200000)) }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "MangaFreak search unavailable" }, 502, cors); }
+    }
+    if (u.pathname === "/mangafreak/series") {
+      const path = String(u.searchParams.get("path") || "");
+      if (!/^\/(?:Manga|manga)\/[a-z0-9_/-]{1,220}\/?$/i.test(path) || path.includes("..")) return jsonResponse({ ok: false, error: "invalid MangaFreak path" }, 400, cors);
+      try {
+        const res = await fetchUpstream(MANGAFREAK_BASE + path, { headers: { "User-Agent": BROWSER_UA, "Accept": "text/html", "Referer": MANGAFREAK_BASE + "/" } }, { allowUrl: exactHostAllowlist("ww3.mangafreak.me") });
+        if (!res.ok) return jsonResponse({ ok: false, error: "MangaFreak series returned " + res.status }, 502, cors);
+        const html = await readBytesLimited(res, 3000000);
+        const title = cleanLatestText((html.match(/<div[^>]*class=["'][^"']*manga_series_data[^"']*["'][^>]*>[\s\S]*?<h5[^>]*>([\s\S]*?)<\/h5>/i) || [])[1] || "", 160);
+        return jsonResponse({ ok: true, title, chapters: extractMangaFreakChapters(html) }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "MangaFreak series unavailable" }, 502, cors); }
+    }
+    // ---- Flame Comics catalog (read-only Next.js data) ----
+    if (u.pathname === "/flame/search") {
+      const q = String(u.searchParams.get("q") || "").trim().slice(0, 120).toLowerCase().replace(/[^a-z0-9 ]/g, "");
+      if (q.length < 2) return jsonResponse({ ok: true, items: [] }, 200, cors);
+      try {
+        const data = await fetchFlameJson("browse.json");
+        const rows = data && data.pageProps && Array.isArray(data.pageProps.series) ? data.pageProps.series : [];
+        const items = rows.filter(x => String(x && x.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").includes(q)).slice(0, 20).map(x => ({ id: String(x.series_id || ""), title: cleanLatestText(x.title, 160) })).filter(x => /^\d{1,12}$/.test(x.id) && x.title);
+        return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "Flame Comics search unavailable" }, 502, cors); }
+    }
+    if (/^\/flame\/series\/\d{1,12}\/chapters$/.test(u.pathname)) {
+      const id = u.pathname.split("/")[3];
+      try {
+        const data = await fetchFlameJson("series/" + id + ".json?id=" + id);
+        const props = data && data.pageProps || {};
+        const rows = Array.isArray(props.chapters) ? props.chapters : [];
+        const items = rows.slice(0, 500).map(x => ({ token: String(x.token || ""), number: String(x.chapter ?? ""), title: cleanLatestText(x.title || "", 120), releaseDate: Number(x.release_date || 0), seriesId: id })).filter(x => /^[a-zA-Z0-9_-]{1,97}$/.test(x.token) && /^\d+(?:\.\d+)?$/.test(x.number));
+        return jsonResponse({ ok: true, items }, 200, cors, { "Cache-Control": "public, max-age=300" });
+      } catch (e) { return jsonResponse({ ok: false, error: "Flame Comics chapters unavailable" }, 502, cors); }
     }
     // ---- EZManga JSON API (read-only proxy) ----
     if (u.pathname === "/ezmanga/search") {
