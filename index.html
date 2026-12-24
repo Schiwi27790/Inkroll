@@ -885,7 +885,7 @@ dialog.qb-modal{width:min(100%,520px);max-width:calc(100% - 32px);padding:22px}
 a.bd-msg-name:hover{text-decoration:underline}
 .bd-msg-time{color:var(--mute2);font-size:10.45px;white-space:nowrap}
 .bd-vote-controls{display:none;justify-content:flex-end;align-items:center;gap:3px;width:100%;margin-top:4px;white-space:nowrap}
-.bd-msg.bd-selected .bd-vote-controls{display:flex}
+.bd-msg.bd-selected .bd-vote-controls,.bd-msg.bd-has-votes .bd-vote-controls{display:flex}
 .bd-vote-btn{display:inline;border:0;border-radius:999px;background:#000;color:#fff;font:700 11px/1.2 var(--body);padding:3px 6px;margin:0 1px;cursor:pointer;vertical-align:baseline}
 .bd-vote-btn.active{color:#fff;background:#000}
 .bd-vote-btn:disabled{opacity:.55;cursor:wait}
@@ -6126,7 +6126,7 @@ function boardPage(){
         const votes=m.votes&&typeof m.votes==="object"?m.votes:{};
         const upCount=Number(votes.up||0),downCount=Number(votes.down||0),myVote=Number(votes.mine||0);
         const voteControls='<div class="bd-vote-controls" data-chat-vote-controls><button type="button" class="bd-vote-btn'+(myVote===1?' active':'')+'" data-chat-vote="up" data-chat-id="'+esc(id)+'" aria-label="Upvote" aria-pressed="'+(myVote===1?'true':'false')+'">↑ <span>'+upCount+'</span></button><button type="button" class="bd-vote-btn'+(myVote===-1?' active':'')+'" data-chat-vote="down" data-chat-id="'+esc(id)+'" aria-label="Downvote" aria-pressed="'+(myVote===-1?'true':'false')+'">↓ <span>'+downCount+'</span></button></div>';
-        return '<div class="bd-msg'+(mine?' bd-mine':'')+(selectedChatId===id?' bd-selected':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body"><span class="bd-msg-text">'+esc(safeText(m.body||"",300))+'</span>'+voteControls+'</div></div></div>';      }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
+        return '<div class="bd-msg'+(mine?' bd-mine':'')+((upCount+downCount)>0?' bd-has-votes':'')+(selectedChatId===id?' bd-selected':'')+'" data-chat-id="'+esc(id)+'">'+avatar+'<div class="bd-msg-main"><div class="bd-msg-head">'+nameHtml+(m.admin?'<span class="bd-badge">Admin</span>':'')+boardTimeHtml(m.createdAt)+(canDel?'<button class="bd-del" type="button" data-del-chat="'+esc(id)+'" aria-label="Delete message">Delete</button>':'')+'</div><div class="bd-msg-body"><span class="bd-msg-text">'+esc(safeText(m.body||"",300))+'</span>'+voteControls+'</div></div></div>';      }).join(""):'<div class="bd-empty">No messages yet. Say hello!</div>';
       // Hide each unsent tombstone the moment its 10s window ends, no poll needed.
       chat.forEach(function(m){
         const mid=safeText(m&&m.id||"",100);
