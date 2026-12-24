@@ -2304,6 +2304,7 @@ async function handleGetComments(request, env) {
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || DEFAULT_COMMENT_LIMIT), 1), 100);
   const before = safeText(url.searchParams.get("before"), 64);
   const parentId = safeText(url.searchParams.get("parentId"), 100);
+  const includeReplies = url.searchParams.get("includeReplies") === "1";
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
 
   let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id,
@@ -2321,7 +2322,7 @@ async function handleGetComments(request, env) {
   if (parentId) {
     query += ` AND c.parent_id = ?`;
     params.push(parentId);
-  } else {
+  } else if (!includeReplies) {
     query += ` AND (c.parent_id IS NULL OR c.parent_id = '')`;
   }
   if (before) {
@@ -2334,6 +2335,7 @@ async function handleGetComments(request, env) {
   const rows = await env.DB.prepare(query).bind(...params).all();
   const comments = (rows && rows.results ? rows.results : []).map(r => ({
     id: safeText(r.id),
+    parentId: safeText(r.parent_id || ""),
     alId: safeText(r.al_id),
     chapterId: safeText(r.chapter_id || ""),
     user: {
