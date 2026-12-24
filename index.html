@@ -5829,12 +5829,15 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
     }catch(e){}
     var ta=parentId?document.querySelector('.reply-input[data-parentid="'+CSS.escape(parentId)+'"] textarea'):$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
-    await loadComments(voteBtn.dataset.alId,voteBtn.dataset.chapterId,voteBtn.dataset.list);
+    await loadComments(alId,chapterId,listSelector);
   }catch(e){
     toast((e&&e.message)||"Failed to post comment");
   }
 }
 function initCommentActions(alId,chapterId,listSelector){
+  app.dataset.commentActionAlId=alId;
+  app.dataset.commentActionChapterId=chapterId||"";
+  app.dataset.commentActionList=listSelector;
   if(app.dataset.commentActionsBound==="1")return;
   app.dataset.commentActionsBound="1";
   app.addEventListener("click",async function(e){
@@ -5845,7 +5848,7 @@ function initCommentActions(alId,chapterId,listSelector){
       voteBtn.disabled=true;
       try{
         await commentRequest("/comments/"+encodeURIComponent(id)+"/reaction",{method:"POST",body:JSON.stringify({vote})});
-        await loadComments(alId,chapterId,listSelector);
+        await loadComments(app.dataset.commentActionAlId,app.dataset.commentActionChapterId,app.dataset.commentActionList);
       }catch(err){toast((err&&err.message)||"Failed to save reaction")}
       finally{voteBtn.disabled=false}
       return;
