@@ -1676,7 +1676,7 @@ function toast(msg,opts){
   el.textContent=safeText(msg,140);el.classList.add("show");
   el.onclick = (opts && typeof opts.onClick==="function") ? ()=>{try{opts.onClick()}catch(e){};el.classList.remove("show");} : null;
   el.style.pointerEvents = (opts && opts.onClick) ? "auto" : "none";
-  clearTimeout(toastTm);toastTm=setTimeout(()=>el.classList.remove("show"),3000);
+  clearTimeout(toastTm);toastTm=setTimeout(()=>el.classList.remove("show"),Math.max(1000,Math.min(10000,Number(opts&&opts.duration)||3000)));
 }
 async function copyText(txt){
   try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt);return true}}catch(e){}
@@ -6082,6 +6082,22 @@ async function loadComments(alId,chapterId,listSelector){
     if(cnt){cnt.hidden=!comments.length;cnt.textContent=comments.length+(comments.length>=50?"+":"")}
   }catch(e){list.innerHTML='<div class="comments-error">Failed to load comments.</div>';}
 }
+async function undoPostedComment(commentId,alId,chapterId,listSelector){
+  if(!commentId)return;
+  try{
+    var path="/comments/"+encodeURIComponent(commentId);
+    if(!syncToken){
+      var token="";
+      try{token=localStorage.getItem("comment_delete_token_"+commentId)||"";}catch(e){}
+      if(!token){toast("Undo is unavailable for this comment.");return;}
+      path+="?deleteToken="+encodeURIComponent(token);
+    }
+    await commentRequest(path,{method:"DELETE"});
+    try{localStorage.removeItem("comment_delete_token_"+commentId);}catch(e){}
+    await loadComments(alId,chapterId,listSelector);
+    toast("Comment removed.");
+  }catch(e){toast((e&&e.message)||"Couldn't undo comment");}
+}
 async function postComment(alId,chapterId,body,listSelector,parentId){
   if(!body||!body.trim()) return;
   try{
@@ -6096,6 +6112,8 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
     var ta=parentId?document.querySelector('.reply-input[data-parentid="'+CSS.escape(parentId)+'"] textarea'):$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
     await loadComments(alId,chapterId,listSelector);
+    var postedId=j&&j.comment&&j.comment.id;
+    if(postedId)toast("Comment posted · Undo (5s)",{duration:5000,onClick:()=>undoPostedComment(postedId,alId,chapterId,listSelector)});
   }catch(e){
     toast((e&&e.message)||"Failed to post comment");
   }
@@ -6139,7 +6157,17 @@ function initCommentActions(alId,chapterId,listSelector){
     }
   });
 }
+function bindCommentPasteSafety(textarea){
+  if(!textarea||textarea.dataset.pasteSafe==="1")return;
+  textarea.dataset.pasteSafe="1";
+  // Pasting is input only. Never let a clipboard event bubble into delegated app handlers.
+  textarea.addEventListener("paste",function(e){e.stopPropagation();});
+  textarea.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();}
+  });
+}
 function initComments(alId,chapterId){
+  bindCommentPasteSafety($("#commentBody"));
   initCommentActions(alId,chapterId,"#commentsList");
   loadComments(alId,chapterId);
   var postBtn=$("#commentPost");
@@ -6202,6 +6230,7 @@ function clearReplyInput(){
   inputs.forEach(i=>i.classList.remove('open'));
 }
 function initChapterComments(alId,chapterId){
+  bindCommentPasteSafety($("#chapterCommentBody"));
   initCommentActions(alId,chapterId,"#chapterCommentsList");
   loadComments(alId,chapterId,"#chapterCommentsList");
   var postBtn=$("#chapterCommentPost");
