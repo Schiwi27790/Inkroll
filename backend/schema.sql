@@ -221,4 +221,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_created ON chat_messages(created_at DESC);
 
+CREATE TABLE IF NOT EXISTS chat_reactions (
+  message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  sub TEXT NOT NULL,
+  emoji TEXT NOT NULL CHECK (emoji IN ('👍','❤️','😂','😮','😢')),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (message_id, sub, emoji)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id);
+
+
 
