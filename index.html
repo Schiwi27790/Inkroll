@@ -4107,6 +4107,8 @@ async function series(id){
             <button class="chip" type="button" data-srctab="cz">Comizy</button>
             <button class="chip" type="button" data-srctab="asura">Asura</button>
             <button class="chip" type="button" data-srctab="ezmanga">EZManga</button>
+            <button class="chip" type="button" data-srctab="mangafreak">MangaFreak</button>
+            <button class="chip" type="button" data-srctab="flame">Flame Comics</button>
           </div>
           <div data-srcpane="md"${src==="cz"||src==="asura"||src==="ezmanga"?" hidden":""}>
             <p class="srchint">Search MangaDex and pick the right entry to use its chapters.${md?" This replaces the automatic match for this series.":""}</p>
@@ -4207,7 +4209,7 @@ async function series(id){
         location.hash="#/r/"+id+"/"+safeId(x.dataset.c)+"/"+(c&&c.src==="cz"?"cz":"md");
       });
       const srcLabel=app.querySelector(".srcnow b");
-      if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":next==="asura"?"Asura":next==="ezmanga"?"EZManga":"Comix.li";
+      if(srcLabel)srcLabel.textContent=next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":next==="asura"?"Asura":next==="ezmanga"?"EZManga":next==="mangafreak"?"MangaFreak":next==="flame"?"Flame Comics":"Comix.li";
       const srcMdBtn=$("#srcmd"),srcCzBtn=$("#srccz"),srcComixBtn=$("#srccomix"),srcAutoBtn=$("#srcauto");
       if(srcMdBtn)srcMdBtn.disabled=next==="md";
       if(srcCzBtn)srcCzBtn.disabled=next==="cz";
@@ -4327,6 +4329,40 @@ async function series(id){
           });
         }catch(e){ezmangares.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
       };
+            const mfq=$("#mangafreakq"),mfres=$("#mangafreakres");
+      const doMangaFreak=async()=>{
+        if(!mfq||!mfres)return;
+        const q=safeText(mfq.value.trim(),120);if(q.length<2)return;
+        mfres.innerHTML='<div class="smsg"><span class="spinner"></span>Searching MangaFreak…</div>';
+        try{
+          const r=await api("/mangafreak/search?q="+encodeURIComponent(q));
+          const items=r&&r.ok&&Array.isArray(r.items)?r.items:[];
+          if(!items.length){mfres.innerHTML='<div class="smsg">No MangaFreak results.</div>';return}
+          mfres.innerHTML=items.map(x=>{const p=String(x.path||""),t=safeText(x.title||"",120);return p.toLowerCase().startsWith("/manga/")?'<button class="srcitem" type="button" data-mfpath="'+esc(p)+'"><span class="srcname">'+esc(t)+'</span></button>':""}).join("");
+          mfres.querySelectorAll("[data-mfpath]").forEach(b=>b.onclick=()=>{const p=String(b.dataset.mfpath||"");if(!p.toLowerCase().startsWith("/manga/")||p.includes(".."))return;st.mangafreak=st.mangafreak||{};st.mangafreak[id]=p;st.src=st.src||{};st.src[id]="mangafreak";save();series(id)});
+        }catch(e){mfres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
+      };
+      if(mfq){mfq.value=safeText(t,120);mfq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doMangaFreak()}}}
+      if($("#mangafreakgo"))$("#mangafreakgo").onclick=doMangaFreak;
+      const fq=$("#flameq"),fres=$("#flameres");
+      const doFlame=async()=>{
+        if(!fq||!fres)return;
+        const q=safeText(fq.value.trim(),120);if(q.length<2)return;
+        fres.innerHTML='<div class="smsg"><span class="spinner"></span>Searching Flame Comics…</div>';
+        try{
+          const r=await api("/flame/search?q="+encodeURIComponent(q));
+          const items=r&&r.ok&&Array.isArray(r.items)?r.items:[];
+          if(!items.length){fres.innerHTML='<div class="smsg">No Flame Comics results.</div>';return}
+          fres.innerHTML=items.map(x=>{const n=safeId(x.id||""),t=safeText(x.title||"",120);return /^\d{1,12}$/.test(n)?'<button class="srcitem" type="button" data-flameid="'+esc(n)+'"><span class="srcname">'+esc(t)+'</span></button>':""}).join("");
+          fres.querySelectorAll("[data-flameid]").forEach(b=>b.onclick=()=>{const n=safeId(b.dataset.flameid||"");if(!/^\d{1,12}$/.test(n))return;st.flame=st.flame||{};st.flame[id]=n;st.src=st.src||{};st.src[id]="flame";save();series(id)});
+        }catch(e){fres.innerHTML='<div class="smsg">Search failed. Try again.</div>'}
+      };
+      if(fq){fq.value=safeText(t,120);fq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doFlame()}}}
+      if($("#flamego"))$("#flamego").onclick=doFlame;
+      if($("#mangafreaktab"))$("#mangafreaktab").onclick=()=>$("#srcmangafreak")?.click();
+      if($("#flametab"))$("#flametab").onclick=()=>$("#srcflame")?.click();
+      if($("#srcmangafreak"))$("#srcmangafreak").onclick=()=>{srcBox.hidden=false;srcBtn.setAttribute("aria-expanded","true");setSrcPane("mangafreak");doMangaFreak();srcBox.scrollIntoView({block:"nearest"})};
+      if($("#srcflame"))$("#srcflame").onclick=()=>{srcBox.hidden=false;srcBtn.setAttribute("aria-expanded","true");setSrcPane("flame");doFlame();srcBox.scrollIntoView({block:"nearest"})};
       if(ezmangaq){ezmangaq.value=safeText(t,120);ezmangaq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doEzmanga()}}}
       if($("#ezmangago"))$("#ezmangago").onclick=doEzmanga;
       if($("#ezmangatab"))$("#ezmangatab").onclick=()=>{
