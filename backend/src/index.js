@@ -3538,6 +3538,16 @@ async function ensureBoardTables(env) {
     )`
   ).run();
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id)").run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS chat_votes (
+      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      sub TEXT NOT NULL,
+      vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (message_id, sub)
+    )`
+  ).run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_chat_votes_message ON chat_votes(message_id)").run();
   // Existing deployments created chat_messages before deleted_at existed.
   try { await env.DB.prepare("ALTER TABLE chat_messages ADD COLUMN deleted_at INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   boardTablesReady = true;
@@ -3589,18 +3599,18 @@ async function handleGetBoard(request, env) {
   const annList = annRows && annRows.results ? annRows.results : [];
   const chatListRows = chatRows && chatRows.results ? chatRows.results : [];
   const chatIds = chatListRows.map((r) => safeText(r.id, 100)).filter(Boolean);
-  const reactionMap = new Map();
+  const voteMap = new Map();
   if (chatIds.length) {
     const placeholders = chatIds.map(() => "?").join(",");
-    const reactionRows = await env.DB.prepare(
-      `SELECT message_id, emoji, COUNT(*) AS total,
-        SUM(CASE WHEN sub = ? THEN 1 ELSE 0 END) AS mine
-       FROM chat_reactions WHERE message_id IN (${placeholders}) GROUP BY message_id, emoji`
+    const voteRows = await env.DB.prepare(
+      `SELECT message_id,
+        SUM(CASE WHEN vote = 1 THEN 1 ELSE 0 END) AS ups,
+        SUM(CASE WHEN vote = -1 THEN 1 ELSE 0 END) AS downs,
+        MAX(CASE WHEN sub = ? THEN vote ELSE 0 END) AS mine
+       FROM chat_votes WHERE message_id IN (${placeholders}) GROUP BY message_id`
     ).bind(session ? session.user.sub : "", ...chatIds).all();
-    for (const rr of reactionRows && reactionRows.results ? reactionRows.results : []) {
-      const mid = safeText(rr.message_id, 100);
-      if (!reactionMap.has(mid)) reactionMap.set(mid, []);
-      reactionMap.get(mid).push({ emoji: rr.emoji, count: Number(rr.total || 0), mine: Number(rr.mine || 0) > 0 });
+    for (const vr of voteRows && voteRows.results ? voteRows.results : []) {
+      voteMap.set(safeText(vr.message_id, 100), {up:Number(vr.ups||0),down:Number(vr.downs||0),mine:Number(vr.mine||0)});
     }
   }
   const nicknames = await boardNicknameMap(env, [
@@ -3621,7 +3631,7 @@ async function handleGetBoard(request, env) {
       const deleted = deletedAt > 0;
       return {
         id: safeText(r.id),
-        reactions: reactionMap.get(safeText(r.id, 100)) || [],
+        votes: voteMap.get(safeText(r.id, 100)) || { up: 0, down: 0, mine: 0 },
         name: safeText(nicknames.get(safeText(r.sub, 128)) || r.name || "Reader", 120) || "Reader",
         picture: safeText(r.picture || "", 500),
         publicId: safeText(r.public_id || "", 80),
@@ -3730,6 +3740,24 @@ async function handleChatReaction(request, env, id) {
   return json({ ok: true, active: true, emoji });
 }
 
+async function handleChatVote(request, env, id) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  const body = await readJson(request);
+  const vote = body && body.vote === "up" ? 1 : body && body.vote === "down" ? -1 : 0;
+  if (!vote) return json({ ok: false, error: "Vote must be up or down" }, 400);
+  await ensureBoardTables(env);
+  const message = await env.DB.prepare("SELECT id FROM chat_messages WHERE id = ? AND deleted_at = 0").bind(id).first();
+  if (!message) return json({ ok: false, error: "Message not found" }, 404);
+  const existing = await env.DB.prepare("SELECT vote FROM chat_votes WHERE message_id = ? AND sub = ?").bind(id, session.user.sub).first();
+  if (existing && Number(existing.vote) === vote) {
+    await env.DB.prepare("DELETE FROM chat_votes WHERE message_id = ? AND sub = ?").bind(id, session.user.sub).run();
+    return json({ ok: true, vote: 0 });
+  }
+  await env.DB.prepare("INSERT INTO chat_votes (message_id, sub, vote, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(message_id, sub) DO UPDATE SET vote = excluded.vote, created_at = excluded.created_at").bind(id, session.user.sub, vote, now()).run();
+  return json({ ok: true, vote });
+}
+
 // Signed-in users: delete own message; admin can delete any message.
 // The message turns into an "unsent" tombstone for 10 seconds, then disappears.
 async function handleDeleteChat(request, env, id) {
@@ -3825,6 +3853,9 @@ export default {
       } else if (/^\\/chat\\/[^/]+\\/reactions$/.test(url.pathname) && request.method === "POST") {
         const cid = safeText(url.pathname.split("/")[2], 100);
         res = cid ? await handleChatReaction(request, env, cid) : json({ ok: false, error: "Not found" }, 404);
+      } else if (/^\\/chat\\/[^/]+\\/vote$/.test(url.pathname) && request.method === "POST") {
+        const cid = safeText(url.pathname.split("/")[2], 100);
+        res = cid ? await handleChatVote(request, env, cid) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/chat/")) {
         const cid = safeText(url.pathname.slice("/chat/".length), 100);
         res = (cid && request.method === "DELETE")
