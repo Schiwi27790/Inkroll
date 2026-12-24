@@ -230,5 +230,15 @@ CREATE TABLE IF NOT EXISTS chat_reactions (
 );
 CREATE INDEX IF NOT EXISTS idx_chat_reactions_message ON chat_reactions(message_id);
 
+CREATE TABLE IF NOT EXISTS chat_votes (
+  message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  sub TEXT NOT NULL,
+  vote INTEGER NOT NULL CHECK (vote IN (-1, 1)),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (message_id, sub)
+);
+CREATE INDEX IF NOT EXISTS idx_chat_votes_message ON chat_votes(message_id);
+
+
 
 
