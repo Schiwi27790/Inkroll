@@ -119,7 +119,7 @@ function extractMangaFreakChapters(html) {
   while ((m = re.exec(String(html || ""))) && out.length < 500) {
     let url;
     try { url = new URL(htmlDecode(m[1]), MANGAFREAK_BASE); } catch (e) { continue; }
-    if (url.hostname !== "ww3.mangafreak.me" || !/chapter/i.test(url.pathname)) continue;
+    if (url.hostname !== "ww3.mangafreak.me" || url.protocol !== "https:") continue;
     const id = url.pathname.split("/").filter(Boolean).pop() || "";
     if (!/^[a-z0-9_-]{1,180}$/i.test(id) || seen.has(id)) continue;
     const name = cleanLatestText(m[2], 120);
