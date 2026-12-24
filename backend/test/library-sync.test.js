@@ -360,6 +360,12 @@ test("GET /comments loads top-level comments and does not throw on parentId", as
     assert.equal(j2.ok, true);
     assert.equal(j2.comments.length, 1, "the reply to c1 is returned");
     assert.equal(j2.comments[0].id, "c2");
+
+    const res3 = await worker.fetch(new Request("https://api.test/comments?alId=100&includeReplies=1&limit=100", { headers: { Authorization: "Bearer tok-c" } }), env);
+    const j3 = await res3.json();
+    assert.equal(j3.ok, true);
+    assert.equal(j3.comments.length, 2, "thread mode returns roots and replies together");
+    assert.equal(j3.comments.find((c) => c.id === "c2").parentId, "c1");
   } finally {
     globalThis.fetch = origFetch;
   }
