@@ -82,12 +82,12 @@ function makeDb() {
     // Optional filters are appended positionally (chapterId, parentId, before) before LIMIT,
     // so detect them from the SQL and pick args accordingly.
     if (q.includes("from comments c") && q.includes("left join users")) {
-      const alId = String(args[0] || "");
+      const alId = String(args[1] || "");
       const hasChapter = q.includes("c.chapter_id = ?");
       const hasParent = q.includes("c.parent_id = ?");
       const hasBefore = q.includes("c.created_at < ?");
       const limit = Number(args[args.length - 1] || 50);
-      let idx = 1;
+      let idx = 2;
       let chapterId = "", parentId = "", before = "";
       if (hasChapter) chapterId = String(args[idx++] || "");
       if (hasParent) parentId = String(args[idx++] || "");
