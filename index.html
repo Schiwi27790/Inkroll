@@ -1911,7 +1911,7 @@ const chKey=s=>{const t=String(s??"").trim();if(!t)return "";const m=t.match(/^(
 function safeHref(u){
   try{const x=new URL(String(u??""));if(x.protocol==="http:")x.protocol="https:";return x.protocol==="https:"?x.href:""}catch(e){return ""}
 }
-const SITE_NAMES=[["webtoons.com","WEBTOON"],["webnovel.com","Webnovel"],["tappytoon.com","Tappytoon"],["tapas.io","Tapas"],["manta.net","Manta"],["pocketcomics.com","Pocket Comics"],["mangamillion.shueisha.co.jp","MANGA MILLION"],["mangaplus.shueisha.co.jp","MANGA Plus"],["viz.com","VIZ"],["webcomicsapp.com","WebComics"],["comikey.com","Comikey"],["azuki.co","Azuki"],["yenpress.com","Yen Press"],["kodansha.us","Kodansha"],["bookwalker.jp","BookWalker"],["darkhorse.com","Dark Horse"],["sevenseasentertainment.com","Seven Seas"],["mangamo.com","Mangamo"],["inkr.com","INKR"],["coolmic.me","Coolmic"],["lezhin.com","Lezhin"],["comic.naver.com","Naver Webtoon"],["series.naver.com","Naver Series"],["page.kakao.com","KakaoPage"],["kakaowebtoon.com","Kakao Webtoon"],["piccoma.com","Piccoma"],["copin-comic.com","Copin"],["comic-days.com","Comic Days"],["shonenjumpplus.com","Shonen Jump+"],["younganimal.com","Young Animal"],["manga-park.com","Manga Park"],["bilibili.com","Bilibili"],["dongmanmanhua.cn","Dongman Manhua"],["kuaikanmanhua.com","Kuaikan"]];
+const SITE_NAMES=[["webtoons.com","WEBTOON"],["webnovel.com","Webnovel"],["tappytoon.com","Tappytoon"],["tapas.io","Tapas"],["manta.net","Manta"],["pocketcomics.com","Pocket Comics"],["mangamillion.shueisha.co.jp","MANGA MILLION"],["mangaplus.shueisha.co.jp","MANGA Plus"],["viz.com","VIZ"],["webcomicsapp.com","WebComics"],["comikey.com","Comikey"],["azuki.co","Azuki"],["yenpress.com","Yen Press"],["kodansha.us","Kodansha"],["bookwalker.jp","BookWalker"],["darkhorse.com","Dark Horse"],["sevenseasentertainment.com","Seven Seas"],["mangamo.com","Mangamo"],["inkr.com","INKR"],["coolmic.me","Coolmic"],["lezhin.com","Lezhin"],["comic.naver.com","Naver Webtoon"],["series.naver.com","Naver Series"],["page.kakao.com","KakaoPage"],["kakaowebtoon.com","Kakao Webtoon"],["piccoma.com","Piccoma"],["copin-comic.com","Copin"],["comic-days.com","Comic Days"],["shonenjumpplus.com","Shonen Jump+"],["younganimal.com","Young Animal"],["manga-park.com","Manga Park"],["bilibili.com","Bilibili"],["dongmanmanhua.cn","Dongman Manhua"],["kuaikanmanhua.com","Kuaikan"],["namicomi.com","NamiComi"],["alpha-manga.com","AlphaManga"]];
 const siteName=(h,fb="")=>{const x=String(h||"").toLowerCase().replace(/^www\./,"");const f=SITE_NAMES.find(([d])=>x===d||x.endsWith("."+d));if(f)return f[1];if(fb)return fb;const lab=x.split(".").slice(-2,-1)[0]||x;return cap(lab)};
 const groupName=c=>{const r=(c&&Array.isArray(c.relationships)?c.relationships:[]).find(x=>x&&x.type==="scanlation_group");const n=r&&r.attributes&&r.attributes.name;return safeText(typeof n==="string"?n:"",60)};
 
@@ -2600,7 +2600,11 @@ function trustedOriginalChapterUrl(value){
   const url=safeExternal(value);if(!url)return "";
   try{
     const host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");
-    return ORIGINAL_SOURCE_HOSTS.includes(host)?url:"";
+    // Supported aggregator/scanlator sources plus every official publisher
+    // platform in SITE_NAMES: any MangaDex externalUrl to a recognized
+    // comic platform is the original, exact-chapter destination.
+    if(ORIGINAL_SOURCE_HOSTS.includes(host))return url;
+    return SITE_NAMES.some(([d])=>host===d||host.endsWith("."+d))?url:"";
   }catch(e){return ""}
 }
 let originalChapterHref="";

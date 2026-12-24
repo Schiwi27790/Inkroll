@@ -97,11 +97,34 @@ test("original chapter link matches the exact chapter and survives rapid navigat
   ];
 
   let gateArmed = false, releaseFn = null;
+  // Per-series external feeds: aggregators and official publishers alike.
+  const EXT_FEEDS = {
+    "md-x": EXT_ROWS,
+    "md-y": [{ id: "m10", attributes: { chapter: "10", externalUrl: "https://ww3.mangafreak.me/Read1_Other_10" } }],
+    "md-z": [{ id: "z1", attributes: { chapter: "1", externalUrl: "https://flamecomics.xyz/series/2/abcdef" } }],
+    "md-q": [{ id: "q7", attributes: { chapter: "7", externalUrl: "https://ezmanga.org/series/other/7" } }],
+    "md-r": [{ id: "r200", attributes: { chapter: "200", externalUrl: "https://mangaplus.shueisha.co.jp/viewer/1031567" } }],
+    "md-s": [{ id: "s3", attributes: { chapter: "3", externalUrl: "https://namicomi.com/c/uUSkcupF" } }],
+    "md-t": [{ id: "t300", attributes: { chapter: "300", externalUrl: "https://asuracomic.net/series/other/chapter-300" } }],
+  };
+  // A 700-chapter catalog: the requested chapter sits on the feed's second page.
+  const PAG_ROWS = Array.from({ length: 700 }, (_, i) => ({
+    id: "p" + (i + 1),
+    attributes: { chapter: String(i + 1), externalUrl: "https://mangaplus.shueisha.co.jp/viewer/" + (900001 + i) },
+  }));
   sandbox.fetch = async (url, init) => {
     const u = String(url);
-    if (u.startsWith(API_BASE) && u.includes("/feed") && u.includes("includeExternalUrl=1")) {
+    const feedMatch = u.startsWith(API_BASE) ? u.match(/\/manga\/([^/?]+)\/feed/) : null;
+    if (feedMatch && u.includes("includeExternalUrl=1")) {
+      const mdId = decodeURIComponent(feedMatch[1]);
+      if (mdId === "md-pag") {
+        const off = Number((u.match(/offset=(\d+)/) || [0, 0])[1]);
+        const rows = PAG_ROWS.slice(off, off + 500);
+        return json({ data: rows, total: PAG_ROWS.length, limit: 500 });
+      }
+      const rows = EXT_FEEDS[mdId] || [];
       if (gateArmed) { gateArmed = false; await new Promise((r) => { releaseFn = r; }); }
-      return json({ data: EXT_ROWS, total: EXT_ROWS.length, limit: 500 });
+      return json({ data: rows, total: rows.length, limit: 500 });
     }
     if (u.startsWith(API_BASE) && u.includes("/at-home/server/")) {
       return json({ baseUrl: "https://u.mangadex.network", chapter: { hash: "abc123", data: ["p1.jpg", "p2.jpg"], dataSaver: ["p1.jpg"] } });
@@ -149,6 +172,34 @@ test("original chapter link matches the exact chapter and survives rapid navigat
     assert.equal(orig().hidden, true, `button hidden for ${label}`);
     assert.equal(String(orig().textContent || ""), "", `stale label cleared for ${label}`);
   }
+
+  // The feature is series-agnostic: every supported source domain appears,
+  // including official publishers (MANGA Plus, NamiComi), not one example series.
+  const HOST_CASES = [
+    ["md-t", "300", "https://asuracomic.net/series/other/chapter-300", null],
+    ["md-y", "10", "https://ww3.mangafreak.me/Read1_Other_10", null],
+    ["md-z", "1", "https://flamecomics.xyz/series/2/abcdef", null],
+    ["md-q", "7", "https://ezmanga.org/series/other/7", null],
+    ["md-r", "200", "https://mangaplus.shueisha.co.jp/viewer/1031567", "MANGA Plus"],
+    ["md-s", "3", "https://namicomi.com/c/uUSkcupF", "NamiComi"],
+  ];
+  for (const [md, ch, url, brand] of HOST_CASES) {
+    await run(`rdr={mid:"1001",md:"${md}",src:"md",cid:"c",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+    await run(`await updateOriginalChapterLink("${md}","${ch}");`);
+    await settle();
+    assert.equal(orig().hidden, false, `button appears for ${url}`);
+    orig().onclick();
+    assert.equal(lastOpened(), url, `exact URL opens for ${url}`);
+    if (brand) assert.ok(String(orig().textContent).includes(brand), `label names ${brand}`);
+  }
+
+  // Large catalogs: chapter 600 of a 700-chapter series (second feed page).
+  await run(`rdr={mid:"1001",md:"md-pag",src:"md",cid:"c",feed:[],c:{},versions:[],vIdx:0,idx:0,ins:0};`);
+  await run(`await updateOriginalChapterLink("md-pag","600");`);
+  await settle();
+  assert.equal(orig().hidden, false, "button appears for chapter 600 of a paginated series");
+  orig().onclick();
+  assert.equal(lastOpened(), "https://mangaplus.shueisha.co.jp/viewer/900600", "paginated feed resolves the exact chapter");
 
   // Rapid chapter switching: the stale ch-100 fetch must not clobber ch 101.
   await run(`for(const k of Object.keys(extFeeds))delete extFeeds[k];`);
