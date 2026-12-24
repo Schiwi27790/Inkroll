@@ -1405,7 +1405,7 @@ const settingsKeyFor=user=>SETTINGS_KEY_PREFIX+((user&&user.sub)?safeText(user.s
 let storeKey=GUEST_KEY;
 function defaultRatings(){return {safe:true,suggestive:true,erotica:false,pornographic:false};}
 function defaultSettings(){return {ratings:defaultRatings(),adultConfirmed:false,theme:"dark",mode:"scroll",fit:false,saver:false,autoCheck:true,origin:"",homeSections:HOME_SECTION_IDS.slice(),hiddenSections:[],blockedGenres:[],contentTypes:CONTENT_TYPES.slice(),demographics:DEMOGRAPHICS.slice(),blockedTags:[],profilePrivacy:{showProfile:false,showHistory:false,showLibrary:false,showStats:false}};}
-function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asura:{},ezmanga:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
+function defaultState(){return {fav:{},hist:{},...defaultSettings(),nickname:"",md:{},mdal:{},cz:{},asura:{},ezmanga:{},mangafreak:{},flame:{},src:{},upd:{},lastSeen:{},dismissed:{},chk:"",chkAt:0};}
 let st=defaultState();
 const canUseLibrary=()=>true;
 const activeRatings=()=>{const r=(st.ratings&&typeof st.ratings==="object")?st.ratings:{};const out=RATING_KEYS.filter(k=>r[k]);return out.length?out:["safe"];};
@@ -2491,6 +2491,67 @@ async function asuraMatch(id,m){
   }
   return null;
 }
+const mangaFreakFeeds={};
+async function getMangaFreakFeed(path){
+  path=String(path||"");
+  if(!/^\/(?:Manga|manga)\/[a-z0-9_/-]{1,220}\/?$/i.test(path)||path.includes(".."))return[];
+  if(mangaFreakFeeds[path])return mangaFreakFeeds[path];
+  const r=await api("/mangafreak/series?path="+encodeURIComponent(path));
+  if(!r||!r.ok||!Array.isArray(r.chapters))return[];
+  const out=r.chapters.map(c=>{
+    const id=safeId(c&&c.id||"");
+    const number=String(c&&c.number||"");
+    if(!id||!/^\d+(?:\.\d+)?$/.test(number))return null;
+    const at="";
+    const url=safeExternal(c&&c.url)||"";
+    return url?{id:"mf-"+id,ch:number,t:safeText(c.title||"",120),pages:0,at,grp:"MangaFreak",src:"mangafreak",url,versions:[{id:"mf-"+id,pages:0,grp:"MangaFreak",at}]}:null;
+  }).filter(Boolean);
+  out.sort(chOrder);
+  if(out.length)mangaFreakFeeds[path]=out;
+  return out;
+}
+const flameFeeds={};
+async function getFlameFeed(id){
+  id=safeId(id);if(!/^\d{1,12}$/.test(id))return[];
+  if(flameFeeds[id])return flameFeeds[id];
+  const r=await api("/flame/series/"+encodeURIComponent(id)+"/chapters");
+  if(!r||!r.ok||!Array.isArray(r.items))return[];
+  const out=r.items.map(c=>{
+    const token=safeId(c&&c.token||""),number=String(c&&c.number||"");
+    if(!token||!/^\d+(?:\.\d+)?$/.test(number))return null;
+    const at=Number(c.releaseDate)>0?new Date(Number(c.releaseDate)*1000).toISOString():"";
+    const url="https://flamecomics.xyz/series/"+encodeURIComponent(id)+"/"+encodeURIComponent(token);
+    return {id:"fl-"+token,ch:number,t:safeText(c.title||"",120),pages:0,at,grp:"Flame Comics",src:"flame",url,versions:[{id:"fl-"+token,pages:0,grp:"Flame Comics",at}]};
+  }).filter(Boolean);
+  out.sort(chOrder);
+  if(out.length)flameFeeds[id]=out;
+  return out;
+}
+const mangaFreakMatches={},flameMatches={};
+async function mangaFreakMatch(id,m){
+  if(id in mangaFreakMatches)return mangaFreakMatches[id];
+  const ti=(m&&m.title)||{},names=[ti.english,ti.romaji,ti.userPreferred,titleOf(m),...((m&&m.synonyms)||[])].filter(Boolean);
+  const norm=v=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+  const wanted=new Set(names.map(norm));
+  for(const q of [...new Set(names)].slice(0,3)){
+    const r=await api("/mangafreak/search?q="+encodeURIComponent(safeText(q,120)));
+    const hit=((r&&r.ok&&r.items)||[]).find(x=>wanted.has(norm(x.title))&&/^\/(?:Manga|manga)\//i.test(String(x.path||"")));
+    if(hit)return mangaFreakMatches[id]={path:String(hit.path)};
+  }
+  return null;
+}
+async function flameMatch(id,m){
+  if(id in flameMatches)return flameMatches[id];
+  const ti=(m&&m.title)||{},names=[ti.english,ti.romaji,ti.userPreferred,titleOf(m),...((m&&m.synonyms)||[])].filter(Boolean);
+  const norm=v=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+  const wanted=new Set(names.map(norm));
+  for(const q of [...new Set(names)].slice(0,3)){
+    const r=await api("/flame/search?q="+encodeURIComponent(safeText(q,120)));
+    const hit=((r&&r.ok&&r.items)||[]).find(x=>wanted.has(norm(x.title))&&/^\d{1,12}$/.test(String(x.id||"")));
+    if(hit)return flameMatches[id]={id:String(hit.id)};
+  }
+  return null;
+}
 const ezmangaFeeds={};
 async function getEzmangaFeed(slug){
   slug=safeId(slug);if(!slug)return[];
@@ -2567,7 +2628,7 @@ function storedMd(id){
   if(!md){for(const [m,alv] of Object.entries(st.mdal||{})){if(String(alv)===String(id)&&safeId(m)){md=safeId(m);break}}}
   return md;
 }
-function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"||v==="ezmanga"?v:""}
+function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"||v==="ezmanga"||v==="mangafreak"||v==="flame"?v:""}
 // Chapter counts for cards AniList has no total for (ongoing series): looked up
 // on Comizy only when the card scrolls into view, two at a time.
 const countNeed={},countMem={},countQueue=[];
@@ -3826,7 +3887,7 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
   if(mdFeed.length)return "md";
   return "";
 }
-function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[],ezmangaFeed=[]){
+function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[],ezmangaFeed=[],mangafreakFeed=[],flameFeed=[]){
   const byChapter=new Map();
   for(const c of (Array.isArray(mdFeed)?mdFeed:[])){
     const key=chKey(c&&c.ch);if(!key)continue;
@@ -3846,6 +3907,12 @@ function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[],ezmangaFeed=[
     const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
   }
   for(const c of ezmangaFeed){
+    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
+  }
+  for(const c of mangafreakFeed){
+    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
+  }
+  for(const c of flameFeed){
     const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
   }
   return [...byChapter.values()].sort(chOrder);
