@@ -2283,12 +2283,21 @@ function safeSeriesKey(v) {
 
 const MAX_COMMENT_BODY = 2000;
 const DEFAULT_COMMENT_LIMIT = 50;
+let commentReactionsReady = false;
+async function ensureCommentReactions(env) {
+  if (commentReactionsReady) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_reactions (comment_id TEXT NOT NULL REFERENCES comments(id) ON DELETE CASCADE, sub TEXT NOT NULL REFERENCES users(sub) ON DELETE CASCADE, vote TEXT NOT NULL CHECK (vote IN ('like','dislike')), updated_at INTEGER NOT NULL, PRIMARY KEY (comment_id, sub))").run();
+  commentReactionsReady = true;
+}
 
 function safeBody(v) {
   return String(v ?? "").trim().slice(0, MAX_COMMENT_BODY);
 }
 
 async function handleGetComments(request, env) {
+  await ensureCommentReactions(env);
+  const viewer = await getSession(env, request);
+  const viewerSub = viewer && viewer.user ? safeText(viewer.user.sub, 128) : "";
   const url = new URL(request.url);
   const alId = safeSeriesKey(url.searchParams.get("alId"));
   const chapterId = safeText(url.searchParams.get("chapterId"), 64);
@@ -2297,9 +2306,12 @@ async function handleGetComments(request, env) {
   const parentId = safeText(url.searchParams.get("parentId"), 100);
   if (!alId) return json({ ok: false, error: "Missing alId" }, 400);
 
-  let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id
+  let query = `SELECT c.id, c.al_id, c.chapter_id, c.sub, c.name, c.picture, c.body, c.created_at, c.updated_at, u.public_id,
+                 (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.vote = 'like') AS likes,
+                 (SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.vote = 'dislike') AS dislikes,
+                 (SELECT cr.vote FROM comment_reactions cr WHERE cr.comment_id = c.id AND cr.sub = ?) AS my_vote
                FROM comments c LEFT JOIN users u ON u.sub = c.sub WHERE c.al_id = ?`;
-  const params = [alId];
+  const params = [viewerSub, alId];
   if (chapterId) {
     query += ` AND c.chapter_id = ?`;
     params.push(chapterId);
@@ -2332,6 +2344,9 @@ async function handleGetComments(request, env) {
     body: safeText(r.body, MAX_COMMENT_BODY),
     createdAt: Number(r.created_at || 0),
     updatedAt: Number(r.updated_at || 0),
+    likes: Number(r.likes || 0),
+    dislikes: Number(r.dislikes || 0),
+    myVote: r.my_vote === "like" || r.my_vote === "dislike" ? r.my_vote : null,
   }));
   return json({ ok: true, comments, count: comments.length });
 }
@@ -2392,6 +2407,27 @@ async function handleDeleteComment(request, env) {
 
     return json({ ok: true, deleted: true });
   }
+}
+
+async function handleCommentReaction(request, env, commentId) {
+  const session = await getSession(env, request);
+  if (!session) return json({ ok: false, error: "Sign in to react to comments." }, 401);
+  await ensureCommentReactions(env);
+  const body = await readJson(request);
+  const vote = body && body.vote;
+  if (vote !== "like" && vote !== "dislike" && vote !== null) return json({ ok: false, error: "Invalid reaction." }, 400);
+  const exists = await env.DB.prepare("SELECT id FROM comments WHERE id = ?").bind(commentId).first();
+  if (!exists) return json({ ok: false, error: "Comment not found." }, 404);
+  const sub = safeText(session.user.sub, 128);
+  const current = await env.DB.prepare("SELECT vote FROM comment_reactions WHERE comment_id = ? AND sub = ?").bind(commentId, sub).first();
+  if (vote === null || (current && current.vote === vote)) {
+    await env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id = ? AND sub = ?").bind(commentId, sub).run();
+  } else {
+    await env.DB.prepare("INSERT INTO comment_reactions (comment_id, sub, vote, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(comment_id, sub) DO UPDATE SET vote = excluded.vote, updated_at = excluded.updated_at").bind(commentId, sub, vote, now()).run();
+  }
+  const counts = await env.DB.prepare("SELECT SUM(CASE WHEN vote = 'like' THEN 1 ELSE 0 END) AS likes, SUM(CASE WHEN vote = 'dislike' THEN 1 ELSE 0 END) AS dislikes FROM comment_reactions WHERE comment_id = ?").bind(commentId).first();
+  const updated = await env.DB.prepare("SELECT vote FROM comment_reactions WHERE comment_id = ? AND sub = ?").bind(commentId, sub).first();
+  return json({ ok: true, likes: Number(counts && counts.likes || 0), dislikes: Number(counts && counts.dislikes || 0), myVote: updated ? updated.vote : null });
 }
 
 async function handlePostComment(request, env) {
@@ -3715,6 +3751,9 @@ export default {
         res = await handleGetComments(request, env);
       } else if (request.method === "POST" && url.pathname === "/comments") {
         res = await handlePostComment(request, env);
+      } else if (/^\\/comments\\/[^/]+\\/reaction$/.test(url.pathname) && request.method === "POST") {
+        const commentId = safeText(url.pathname.split("/")[2], 100);
+        res = commentId ? await handleCommentReaction(request, env, commentId) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/comments/")) {
         const commentId = safeText(url.pathname.slice("/comments/".length), 100);
         res = (commentId && request.method === "DELETE")
