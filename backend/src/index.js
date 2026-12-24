@@ -3850,10 +3850,10 @@ export default {
           : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "POST" && url.pathname === "/chat") {
         res = await handlePostChat(request, env);
-      } else if (/^\\/chat\\/[^/]+\\/reactions$/.test(url.pathname) && request.method === "POST") {
+      } else if (/^\/chat\/[^/]+\/reactions$/.test(url.pathname) && request.method === "POST") {
         const cid = safeText(url.pathname.split("/")[2], 100);
         res = cid ? await handleChatReaction(request, env, cid) : json({ ok: false, error: "Not found" }, 404);
-      } else if (/^\\/chat\\/[^/]+\\/vote$/.test(url.pathname) && request.method === "POST") {
+      } else if (/^\/chat\/[^/]+\/vote$/.test(url.pathname) && request.method === "POST") {
         const cid = safeText(url.pathname.split("/")[2], 100);
         res = cid ? await handleChatVote(request, env, cid) : json({ ok: false, error: "Not found" }, 404);
       } else if (url.pathname.startsWith("/chat/")) {
