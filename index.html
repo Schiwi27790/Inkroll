@@ -109,8 +109,6 @@ header{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);bac
 .navlink.on{color:var(--acc)}
 .navlink svg{width:24px;height:24px;flex-shrink:0;stroke-width:1.75}
 .navboard{display:none}
-#nC{position:relative}
-.has-new::after{content:"";position:absolute;top:8px;left:calc(50% + 7px);width:9px;height:9px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px var(--paper)}
 @media(min-width:768px){.navboard{display:inline-flex}}
 @media(min-width:768px) and (max-width:919px){
   .hnav{gap:2px;margin-left:6px}
@@ -5918,33 +5916,6 @@ let boardPollTimer=null,boardUnsentTimers=[];
 function clearBoardUnsentTimers(){boardUnsentTimers.forEach(clearTimeout);boardUnsentTimers=[];}
 function stopBoardPolling(){if(boardPollTimer){clearInterval(boardPollTimer);boardPollTimer=null;}clearBoardUnsentTimers();}
 function boardApi(path,opts={}){return syncEnabled()?syncRequest(path,opts):syncRequestPublic(path,opts);}
-// Red dot on the Board buttons when someone else has posted a chat message
-// since this browser last opened the board.
-const BOARD_SEEN_KEY="itzmangalol_board_seen";
-let boardSeen=null;
-function setBoardDot(on){
-  ["#nC","#tab-board"].forEach(q=>{const el=$(q);if(!el)return;el.classList.toggle("has-new",on);el.setAttribute("aria-label",on?"Board, new messages":"Board")});
-}
-function noteBoard(j){
-  const latest=((j&&j.chat)||[]).reduce((n,m)=>m&&!m.mine&&!m.deleted?Math.max(n,Number(m.createdAt)||0):n,0);
-  if(boardSeen===null){try{const v=localStorage.getItem(BOARD_SEEN_KEY);if(v!==null)boardSeen=Number(v)||0}catch(e){}}
-  // First visit starts from what is already there; viewing the board marks it read.
-  if(boardSeen===null||(view==="board"&&!document.hidden)){
-    boardSeen=Math.max(boardSeen||0,latest);
-    try{localStorage.setItem(BOARD_SEEN_KEY,String(boardSeen))}catch(e){}
-  }
-  setBoardDot(latest>boardSeen);
-}
-let boardPolledAt=0;
-async function pollBoardDot(){
-  // At most once per 10 minutes, including when the tab is reopened.
-  if(document.hidden||view==="board"||Date.now()-boardPolledAt<590000)return;
-  boardPolledAt=Date.now();
-  try{noteBoard(await boardApi("/board",{method:"GET"}))}catch(e){}
-}
-setTimeout(pollBoardDot,2000);
-setInterval(pollBoardDot,600000);
-document.addEventListener("visibilitychange",pollBoardDot);
 function boardTimeHtml(ms){
   const ts=Number(ms)||0;
   let rel="";
@@ -6112,7 +6083,6 @@ function boardPage(){
       const j=await boardApi("/board",{method:"GET"});
       if(view!=="board"||!annList.isConnected||!chatList.isConnected)return;
       renderBoardData(j||{},!!forceScroll);
-      noteBoard(j);
       hasData=true;
     }catch(e){
       if(view!=="board"||!annList.isConnected)return;
