@@ -3497,6 +3497,7 @@ async function home(reset=true){
       homeBody=order.map(id=>sectionHtml[id]||"").join("");
     }
     app.innerHTML=homeBody;
+    if(isMainHome)showInstallNotice();
     const exploreRetry=$("#exploreRetry");if(exploreRetry)exploreRetry.onclick=()=>{exploreRetry.disabled=true;return home(true)};
     // Keep followed-series updates visible on the main Hot feed as a separate rail.
     if($("#upd")){
@@ -5147,6 +5148,22 @@ async function startInstall(){
   }catch(e){toast("Couldn't open install prompt");openInfo("install")}
 }
 document.querySelectorAll("[data-install]").forEach(b=>{b.onclick=startInstall});
+
+// Dismissible "get the app" notice on the home page.
+const INSTALL_NOTICE_KEY="itzmangalol_install_notice_off";
+let installNoticeOff=false;
+function showInstallNotice(){
+  try{installNoticeOff=installNoticeOff||localStorage.getItem(INSTALL_NOTICE_KEY)==="1"}catch(e){}
+  if(installNoticeOff||isStandalone()||$("#installNotice"))return;
+  const el=document.createElement("div");el.id="installNotice";el.setAttribute("role","status");
+  el.style.cssText="display:flex;align-items:center;gap:12px;margin:12px 14px 0;padding:12px 14px;border:1px solid var(--line2);border-radius:14px;background:var(--paper)";
+  el.innerHTML='<div style="flex:1;min-width:0"><b>Get the ItzMangaLoL app</b><div style="font-size:13px;opacity:.75">Install this website on your device.</div></div><button class="btn primary" type="button">Install</button><button class="btn ghost" type="button" aria-label="Dismiss" style="padding:10px 12px">✕</button>';
+  const[get,off]=el.querySelectorAll("button");
+  get.onclick=startInstall;
+  off.onclick=()=>{installNoticeOff=true;try{localStorage.setItem(INSTALL_NOTICE_KEY,"1")}catch(e){}el.remove()};
+  $("#app").prepend(el);
+}
+addEventListener("appinstalled",()=>$("#installNotice")?.remove());
 
 // ---- Request a series / contact (email) ----
 const ADMIN_EMAIL="itzmangalol.official@gmail.com";
