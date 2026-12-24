@@ -4111,7 +4111,7 @@ async function series(id){
       const note= document.createElement("p");
       note.className="srcnote";
       if(czFeed.length||mdFeed.length||comixFeed.length||asuraFeed.length){
-        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":next==="asura"?"Asura":next==="ezmanga"?"EZManga":"Comix.li")+'</span><span>'+(next==="all"?"Combined list: "+[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · "):next==="cz"?"Showing chapters supplied by Comizy.":next==="md"?"Showing chapters supplied by MangaDex.":next==="asura"?"Showing chapters supplied by Asura; open chapters on Asura.":"Showing chapters supplied by Comix.li; open chapters on Comix.li.")+'</span>';
+        note.innerHTML='<span class="srcbadge">'+(next==="all"?"All sources":next==="cz"?"Comizy":next==="md"?"MangaDex":next==="asura"?"Asura":next==="ezmanga"?"EZManga":"Comix.li")+'</span><span>'+(next==="all"?"Combined list: "+[comixFeed.length?comixFeed.length+" Comix.li":"",czFeed.length?czFeed.length+" Comizy":"",mdFeed.length?mdFeed.length+" MangaDex":""].filter(Boolean).join(" · "):next==="cz"?"Showing chapters supplied by Comizy.":next==="md"?"Showing chapters supplied by MangaDex.":next==="asura"?"Showing chapters supplied by Asura; open chapters on Asura.":next==="ezmanga"?"Showing chapters supplied by EZManga; open chapters on EZManga.":"Showing chapters supplied by Comix.li; open chapters on Comix.li.")+'</span>';
         list?.insertAdjacentElement("afterend",note);
       }
       const chapterHtml=nextFeed.length?'<div class="chs">'+[...nextFeed].reverse().map(c=>{
