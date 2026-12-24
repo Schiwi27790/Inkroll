@@ -2490,6 +2490,41 @@ async function asuraMatch(id,m){
   }
   return null;
 }
+const ezmangaFeeds={};
+async function getEzmangaFeed(slug){
+  slug=safeId(slug);if(!slug)return[];
+  if(ezmangaFeeds[slug])return ezmangaFeeds[slug];
+  const first=await api("/ezmanga/series/"+encodeURIComponent(slug)+"/chapters?page=1");
+  if(!first||!first.ok||!Array.isArray(first.data))return[];
+  let rows=first.data.slice();
+  const total=Math.max(1,Math.min(50,safeNum(first.totalPages)||1));
+  if(total>1){
+    const rest=await Promise.all(Array.from({length:total-1},(_,i)=>api("/ezmanga/series/"+encodeURIComponent(slug)+"/chapters?page="+(i+2)).catch(()=>null)));
+    for(const page of rest)if(page&&page.ok&&Array.isArray(page.data))rows.push(...page.data);
+  }
+  const out=[];
+  for(const c of rows){
+    const number=String(c&&c.number!=null?c.number:""),chapterSlug=safeId(c&&c.slug||"");
+    if(!/^\\d+(?:\\.\\d+)?$/.test(number)||!chapterSlug||c.requiresPurchase===true)continue;
+    const url="https://ezmanga.org/series/"+encodeURIComponent(slug)+"/"+encodeURIComponent(chapterSlug);
+    const at=safeText(c.becameFreeAt||c.createdAt||"",40);
+    out.push({id:"ez-"+chapterSlug,ch:number,t:safeText(c.title||"",120),pages:0,at,grp:"EZManga",src:"ezmanga",url,versions:[{id:"ez-"+chapterSlug,pages:0,grp:"EZManga",at}]});
+  }
+  out.sort(chOrder);if(out.length)ezmangaFeeds[slug]=out;return out;
+}
+const ezmangaMatches={};
+async function ezmangaMatch(id,m){
+  if(id in ezmangaMatches)return ezmangaMatches[id];
+  const norm=v=>String(v||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+  const ti=(m&&m.title)||{},names=[ti.english,ti.romaji,ti.userPreferred,titleOf(m),...((m&&m.synonyms)||[])].filter(v=>norm(v));
+  const wanted=new Set(names.map(norm));
+  for(const q of [...new Set(names)].slice(0,3)){
+    const r=await api("/ezmanga/search?q="+encodeURIComponent(safeText(q,120)));
+    const hit=((r&&r.ok&&r.items)||[]).find(x=>wanted.has(norm(x.title)));
+    if(hit&&safeId(hit.slug))return ezmangaMatches[id]={id:safeId(hit.slug)};
+  }
+  return null;
+}
 function openSeriesChapter(ch){
   const url=safeExternal(ch&&ch.url);
   if(url){window.open(url,"_blank","noopener,noreferrer");return true}
@@ -2531,7 +2566,7 @@ function storedMd(id){
   if(!md){for(const [m,alv] of Object.entries(st.mdal||{})){if(String(alv)===String(id)&&safeId(m)){md=safeId(m);break}}}
   return md;
 }
-function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"?v:""}
+function storedSrc(id){const v=st.src&&st.src[id];return v==="cz"||v==="md"||v==="comix"||v==="asura"||v==="ezmanga"?v:""}
 // Chapter counts for cards AniList has no total for (ongoing series): looked up
 // on Comizy only when the card scrolls into view, two at a time.
 const countNeed={},countMem={},countQueue=[];
@@ -3790,7 +3825,7 @@ function pickSrcForSeries(mdFeed,czFeed,pref){
   if(mdFeed.length)return "md";
   return "";
 }
-function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[]){
+function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[],ezmangaFeed=[]){
   const byChapter=new Map();
   for(const c of (Array.isArray(mdFeed)?mdFeed:[])){
     const key=chKey(c&&c.ch);if(!key)continue;
@@ -3807,6 +3842,9 @@ function mergeChapterFeeds(mdFeed,czFeed,comixFeed=[],asuraFeed=[]){
   }
   // Asura only fills chapters the other sources don't have.
   for(const c of asuraFeed){
+    const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
+  }
+  for(const c of ezmangaFeed){
     const key=chKey(c&&c.ch);if(key&&!byChapter.has(key))byChapter.set(key,c);
   }
   return [...byChapter.values()].sort(chOrder);
