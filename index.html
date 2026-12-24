@@ -5829,7 +5829,44 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
     toast((e&&e.message)||"Failed to post comment");
   }
 }
+function initCommentActions(alId,chapterId,listSelector){
+  if(app.dataset.commentActionsBound==="1")return;
+  app.dataset.commentActionsBound="1";
+  app.addEventListener("click",async function(e){
+    const voteBtn=e.target.closest("[data-comment-vote]");
+    if(voteBtn){
+      const id=voteBtn.dataset.commentId,vote=voteBtn.dataset.commentVote;
+      if(!syncEnabled()){toast("Sign in to like or dislike comments.");openAuth();return}
+      voteBtn.disabled=true;
+      try{
+        await commentRequest("/comments/"+encodeURIComponent(id)+"/reaction",{method:"POST",body:JSON.stringify({vote})});
+        await loadComments(alId,chapterId,listSelector);
+      }catch(err){toast((err&&err.message)||"Failed to save reaction")}
+      finally{voteBtn.disabled=false}
+      return;
+    }
+    const replyBtn=e.target.closest("[data-comment-reply]");
+    if(replyBtn){
+      const box=replyBtn.closest(".comment-main").querySelector('.reply-input[data-parentid="'+replyBtn.dataset.commentReply+'"]');
+      if(box){box.classList.add("open");box.querySelector(".reply-name").textContent="Replying to "+replyBtn.dataset.commentName;box.querySelector("textarea").focus()}
+      return;
+    }
+    const closeBtn=e.target.closest("[data-comment-reply-close]");
+    if(closeBtn){const box=closeBtn.closest(".reply-input");if(box){box.classList.remove("open");box.querySelector("textarea").value=""}return}
+    const submit=e.target.closest("[data-comment-reply-submit]");
+    if(submit){
+      const box=submit.closest(".reply-input"),ta=box&&box.querySelector("textarea");
+      if(!ta||!ta.value.trim())return;
+      submit.disabled=true;
+      try{
+        await postComment(submit.dataset.alId,submit.dataset.chapterId,ta.value,submit.dataset.list,submit.dataset.commentReplySubmit);
+        if(box)box.classList.remove("open");
+      }finally{submit.disabled=false}
+    }
+  });
+}
 function initComments(alId,chapterId){
+  initCommentActions(alId,chapterId,"#commentsList");
   loadComments(alId,chapterId);
   var postBtn=$("#commentPost");
   if(postBtn) postBtn.onclick=function(){
@@ -5891,6 +5928,7 @@ function clearReplyInput(){
   inputs.forEach(i=>i.classList.remove('open'));
 }
 function initChapterComments(alId,chapterId){
+  initCommentActions(alId,chapterId,"#chapterCommentsList");
   loadComments(alId,chapterId,"#chapterCommentsList");
   var postBtn=$("#chapterCommentPost");
   if(postBtn) postBtn.onclick=function(){
