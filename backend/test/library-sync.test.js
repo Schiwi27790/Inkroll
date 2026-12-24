@@ -85,6 +85,7 @@ function makeDb() {
       const alId = String(args[1] || "");
       const hasChapter = q.includes("c.chapter_id = ?");
       const hasParent = q.includes("c.parent_id = ?");
+      const hasRootFilter = q.includes("c.parent_id is null");
       const hasBefore = q.includes("c.created_at < ?");
       const limit = Number(args[args.length - 1] || 50);
       let idx = 2;
@@ -96,13 +97,13 @@ function makeDb() {
       if (chapterId) rows = rows.filter((c) => String(c.chapter_id || "") === chapterId);
       else rows = rows.filter((c) => String(c.chapter_id || "") === "");
       if (parentId) rows = rows.filter((c) => String(c.parent_id || "") === parentId);
-      else rows = rows.filter((c) => String(c.parent_id || "") === "" || String(c.parent_id || "") === "null");
+      else if (hasRootFilter) rows = rows.filter((c) => String(c.parent_id || "") === "" || String(c.parent_id || "") === "null");
       if (before) rows = rows.filter((c) => Number(c.created_at || 0) < Number(before));
       rows = rows.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0)).slice(0, limit);
       return rows.map((c) => {
         const u = tables.users.get(c.sub);
         return {
-          id: c.id, al_id: c.al_id, chapter_id: c.chapter_id, sub: c.sub,
+          id: c.id, al_id: c.al_id, chapter_id: c.chapter_id, parent_id: c.parent_id, sub: c.sub,
           name: c.name, picture: c.picture, body: c.body,
           created_at: c.created_at, updated_at: c.updated_at,
           public_id: u ? u.public_id : "",
