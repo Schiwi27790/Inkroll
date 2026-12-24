@@ -873,68 +873,6 @@ async function wcLatestChapters(env, title, paceMs) {
 }
 
 
-function catalogNormTitle(value) {
-  return String(value || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
-}
-function catalogText(html) {
-  return String(html || "").replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim();
-}
-function catalogAttr(tag, name) {
-  const re = new RegExp("\\b" + name + "=(?:\"([^\"]+)\"|'([^']+)')", "i");
-  const m = String(tag || "").match(re);
-  const value = m ? (m[1] || m[2] || "") : "";
-  return value.replace(/&amp;/g, "&").replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"');
-}
-async function catalogLatestChapters(env, source, title, paceMs) {
-  const host = source === "aqua" ? "aquamanga.io" : "madarascans.net";
-  const requestHtml = async path => {
-    await paceFetch(paceMs);
-    const r = await sourceFetch(env, path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(16000) });
-    if (!r.ok) throw new Error(source + " catalog returned " + r.status);
-    const j = await r.json().catch(() => null);
-    if (!j || !j.ok || typeof j.html !== "string") throw new Error(source + " catalog response invalid");
-    return j.html;
-  };
-  const searchHtml = await requestHtml("/catalog/search?source=" + source + "&q=" + encodeURIComponent(String(title).slice(0,120)));
-  const wanted = catalogNormTitle(title);
-  const candidates = [], seenUrls = new Set();
-  const links = searchHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
-  for (const tag of links) {
-    const href = catalogAttr(tag, "href");
-    if (!href) continue;
-    let u;
-    try { u = new URL(href, "https://" + host); } catch { continue; }
-    if (u.hostname !== host || !/^\/(?:series|manga)\/[A-Za-z0-9%._~-]+\/?$/.test(u.pathname)) continue;
-    const name = catalogText(tag);
-    if (!name || seenUrls.has(u.href)) continue;
-    seenUrls.add(u.href);
-    candidates.push({ title: name, url: u.href });
-  }
-  const exact = candidates.filter(x => catalogNormTitle(x.title) === wanted);
-  if (exact.length !== 1) throw new Error(exact.length ? source + " title match ambiguous" : "No exact " + source + " match");
-  const seriesHtml = await requestHtml("/catalog/series?source=" + source + "&url=" + encodeURIComponent(exact[0].url));
-  const out = [], seen = new Set();
-  const anchors = seriesHtml.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
-  for (const tag of anchors) {
-    const label = catalogText(tag);
-    const m = label.match(/(?:chapter|ch\.?)[\s:#-]*([0-9]+(?:\.[0-9]+)?)/i);
-    if (!m) continue;
-    const ch = m[1].slice(0,20);
-    if (seen.has(ch)) continue;
-    const href = catalogAttr(tag, "href");
-    if (!href) continue;
-    let chapterUrl;
-    try { chapterUrl = new URL(href, "https://" + host); } catch { continue; }
-    if (chapterUrl.hostname !== host || !/^\/(?:chapter|chapters)\//i.test(chapterUrl.pathname)) continue;
-    const dateMatch = label.match(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}\b/i);
-    const date = dateMatch ? Date.parse(dateMatch[0]) : NaN;
-    seen.add(ch);
-    out.push({ cid: source + "-" + ch, ch, at: Number.isFinite(date) ? new Date(date).toISOString() : "", url: chapterUrl.href });
-    if (out.length >= 8) break;
-  }
-  return out;
-}
-
 async function clwLatestChapters(env, clwId, paceMs) {
   const host = "comix.ws";
   const requestHtml = async path => {
@@ -1278,7 +1216,7 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
   if (!force && cached && cached.srcId === safeIdStr(srcId) && now() - cached.checkedAt < UPD_CACHE_TTL && cached.latest.length) {
     return { cached: true, latest: cached.latest };
   }
-  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : (src === "aqua" || src === "madara") ? await catalogLatestChapters(env, src, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
+  const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
   await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
@@ -1307,10 +1245,10 @@ async function handleUpdatesPost(request, env) {
       const alId = safeAlNum(it && it.al);
       const wantBoth = it && it.src === "both";
       const sources = wantBoth
-        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }, { src: "aqua", id: safeText(it.aquaTitle, 120).trim() }, { src: "madara", id: safeText(it.madaraTitle, 120).trim() }].filter(x => x.id)
+        ? [{ src: "cz", id: safeIdStr(it.cz) }, { src: "md", id: safeIdStr(it.md) }, { src: "wc", id: safeText(it.wcTitle, 120).trim() }].filter(x => x.id)
         : (() => {
-            const src = it && ["cz","wc","aqua","madara","rr","ww","wn"].includes(it.src) ? it.src : "md";
-            let id = src === "cz" ? safeIdStr(it && it.cz) : src === "wc" ? safeText(it && it.wcTitle, 120).trim() : src === "aqua" ? safeText(it && it.aquaTitle, 120).trim() : src === "madara" ? safeText(it && it.madaraTitle, 120).trim() : safeIdStr(it && it.md);
+            const src = it && ["cz","wc","rr","ww","wn"].includes(it.src) ? it.src : "md";
+            let id = src === "cz" ? safeIdStr(it && it.cz) : src === "wc" ? safeText(it && it.wcTitle, 120).trim() : safeIdStr(it && it.md);
             if (!id) {
               const alt = src === "cz" ? safeIdStr(it && it.md) : safeIdStr(it && it.cz);
               if (alt) return [{ src: src === "cz" ? "md" : "cz", id: alt }];
@@ -1382,8 +1320,6 @@ async function handleUpdatesGet(request, env) {
       String(k) + "|md|" + ratingKey,
       String(k) + "|cz|" + ratingKey,
       String(k) + "|wc|" + ratingKey,
-      String(k) + "|aqua|" + ratingKey,
-      String(k) + "|madara|" + ratingKey,
       String(k) + "|rr|" + ratingKey,
       String(k) + "|ww|" + ratingKey,
       String(k) + "|wn|" + ratingKey
@@ -1400,7 +1336,7 @@ async function handleUpdatesGet(request, env) {
       try { latest = JSON.parse(r.latest || "[]"); } catch { continue; }
       const cacheParts = String(r.al_id || "").split("|");
       const alKey = cacheParts[0];
-      const source = cacheParts.length >= 3 && ["cz","wc","aqua","madara","dc","mc","md","clw","cli","clst"].includes(cacheParts[1]) ? cacheParts[1] : "md";
+      const source = cacheParts.length >= 3 && ["cz","wc","dc","mc","md","clw","cli","clst"].includes(cacheParts[1]) ? cacheParts[1] : "md";
       latest = latest.map(ch => ({ ...ch, src: source }));
       if (latest.length && alKey) {
         const merged = [...(updates[alKey] || []), ...latest];
@@ -1521,7 +1457,7 @@ async function refreshCron(env) {
       const mdId = safeIdStr(md[al]) || reverse[alId] || "";
       const czId = safeIdStr(cz[al]);
       // Cron only refreshes concrete provider mappings (MangaDex/Comizy).
-      // Title-based providers (WeebCentral/Aqua/Madara) are resolved on demand
+      // Title-based providers (WeebCentral) are resolved on demand
       // by POST /updates; running them for every favorite every 15 minutes
       // multiplied jobs per series and starved imported/stale series under the
       // per-fire cap.

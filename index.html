@@ -2544,11 +2544,11 @@ function pumpCounts(){
       .then(n=>paintCount(el,n)).finally(()=>{countBusy--;pumpCounts()});
   }
 }
-const countSeen=new IntersectionObserver(es=>{
+const countSeen=typeof IntersectionObserver==="function"&&new IntersectionObserver(es=>{
   es.forEach(e=>{if(e.isIntersecting){countSeen.unobserve(e.target);countQueue.push(e.target)}});
   pumpCounts();
 },{rootMargin:"200px"});
-new MutationObserver(()=>{
+if(countSeen&&typeof MutationObserver==="function")new MutationObserver(()=>{
   document.querySelectorAll("[data-count]:not([data-watched])").forEach(el=>{el.dataset.watched="1";countSeen.observe(el)});
 }).observe(document.documentElement,{childList:true,subtree:true});
 const alCard=(m,opts)=>{
@@ -3242,8 +3242,7 @@ async function resolveUpdateItems(favEntries){
       if(!md&&!late){try{md=await mdOf(al,m,3)}catch(e){}}
       if(!cz&&!late){try{const cm=await czMatch(al,m);if(cm){cz=cm.id;st.cz=st.cz||{};st.cz[al]=cz;dirty=true}}catch(e){}}
       const wcTitle=safeText((f&&(f.t||f.title))||"",120).trim();
-      const aquaTitle=wcTitle,madaraTitle=wcTitle;
-      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle,aquaTitle,madaraTitle});
+      if(md||cz||wcTitle)items.push({al:+al,src:"both",md:md||"",cz:cz||"",wcTitle});
       // No confirmed chapter source yet: title-based providers are still tried,
       // but report the series as unmatched unless the response contains data.
       if(!md&&!cz)unmatched.push({al:+al,t:safeText((f&&f.t)||"",120)});
@@ -3293,7 +3292,7 @@ async function serverCheckUpdates(force){
 }
 async function clientCheckUpdates(force){
   // Use the authenticated backend aggregator so every supported provider is checked:
-  // Comizy, MangaDex, WeebCentral, Aqua Manga, and Madara Scans.
+  // Comizy, MangaDex and WeebCentral.
   const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
   chkDone=0;chkTotal=favEntries.length;
   updInfo={checked:favEntries.length,matched:0,picked:0,source:"server",failed:0,failedIds:[],unmatched:0};
@@ -3348,7 +3347,7 @@ async function runCheckUpdates(force){
   let ok=false,err=null;
   try{
     // Prefer the authenticated backend aggregator: Comizy, MangaDex,
-    // WeebCentral, Aqua Manga, and Madara Scans are checked independently.
+    // and WeebCentral are checked independently.
     // Keep the browser Comizy checker as a fallback for sessions without sync.
     const server=await serverCheckUpdates(force);
     if(server){
