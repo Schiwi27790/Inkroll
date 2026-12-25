@@ -3225,7 +3225,14 @@ function latestIsNewer(cand,prev){
   return true;
 }
 const FRESH_MS=2*60*60*1000;
-function freshCount(e){const x=e&&e.add;return x&&Date.now()-x.t<FRESH_MS?Math.min(safeNum(x.n),99):0}
+// Counts chapters released, or first seen by this device, within the window.
+function isFresh(at){const t=isoMs(at),age=Date.now()-t;return !!t&&age<FRESH_MS&&age>-10*60*1000}
+function freshCount(e){
+  if(!e)return 0;
+  const x=e.add,seen=x&&Date.now()-x.t<FRESH_MS?safeNum(x.n):0;
+  const released=Array.isArray(e.rec)?e.rec.filter(isFresh).length:0;
+  return Math.min(Math.max(seen,released,isFresh(e.at)?1:0),99);
+}
 function keepLatest(a,c,src,fromReader){
   if(!c||!safeId(c.cid))return;
   const next={
@@ -3368,6 +3375,11 @@ function applyServerUpdates(updates,meta){
     if(Array.isArray(list)&&list.length){
       matched++;
       keepLatest(a,list[0]);
+      const entry=latestMap()[a];
+      if(entry){
+        entry.rec=[...new Map(list.filter(c=>c&&isFresh(c.at)).map(c=>[String(c.ch||c.cid),safeText(c.at,40)])).values()];
+        latestDirty=true;
+      }
       const picks=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{}),3);
       if(picks&&picks.length){
         // Store the first chapter in st.upd[a] for backward compat with updRow/toast
