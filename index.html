@@ -1006,6 +1006,16 @@ a.bd-msg-name:hover{text-decoration:underline}
 .bd-chat-form:focus-within{border-color:#e8357a;box-shadow:0 0 16px rgba(232,53,122,.3)}
 .bd-chat-form .bd-textarea{border:0;background:transparent;outline:0;resize:none}
 .bd-chat-form .btn.primary{border-radius:999px;padding:11px 24px}
+/* Comment polish */
+.comment-sort{display:flex;gap:6px;margin:0 0 10px}
+.comment-sort[hidden],.comment-body[hidden]{display:none}
+.comment-sort button,.comment-reply-btn,.comment-edit-btn,.comments .comment-vote,.chapter-comments .comment-vote{min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper2);color:var(--mute);font:700 12px/1 var(--body);cursor:pointer}
+.comment-sort button[aria-pressed="true"],.comments .comment-vote.active,.chapter-comments .comment-vote.active{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--paper2));box-shadow:none}
+.comment-body{font-size:14.5px;line-height:1.6;margin-top:4px}
+.comment-actions{gap:6px;margin-top:10px}
+.comment-editor{display:grid;gap:8px;margin-top:6px}
+.comment-editor textarea{width:100%;box-sizing:border-box;min-height:80px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:var(--paper2);color:var(--ink);font:16px/1.5 var(--body)}
+.comment-editor div{display:flex;gap:8px}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -6054,9 +6064,45 @@ function renderCommentItem(c, alId, chapterId, listSelector, isReply) {
   var who=pid&&!mine?'<a class="comment-userlink comment-name-link" href="#/user/'+encodeURIComponent(pid)+'">'+esc(name)+'</a>':'<span class="comment-name">'+esc(name)+'</span>';
   var canDelete=(!pid&&localStorage.getItem("comment_delete_token_"+c.id))||mine||isAdminUser();
   var del=canDelete?'<button type="button" class="comment-delete" data-comment-id="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'" aria-label="Delete comment">×</button>':"";
-  var actions='<div class="comment-actions">'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+del+'<div class="comment-votes"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-label="Upvote comment" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">↑ <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-label="Downvote comment" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">↓ <span>'+Number(c.dislikes||0)+'</span></button></div></div>';
+  var canEdit=mine||(!pid&&!!localStorage.getItem("comment_delete_token_"+c.id));
+  var edit=canEdit?'<button type="button" class="comment-edit-btn" data-comment-edit="'+esc(c.id)+'">Edit</button>':"";
+  var actions='<div class="comment-actions">'+(!isReply?'<button type="button" class="comment-reply-btn" data-comment-reply="'+esc(c.id)+'" data-comment-name="'+esc(name)+'">Reply</button>':"")+edit+del+'<div class="comment-votes"><button type="button" class="comment-vote'+(c.myVote==="like"?" active":"")+'" data-comment-vote="like" data-comment-id="'+esc(c.id)+'" aria-label="Upvote comment" aria-pressed="'+(c.myVote==="like"?"true":"false")+'">↑ <span>'+Number(c.likes||0)+'</span></button><button type="button" class="comment-vote'+(c.myVote==="dislike"?" active":"")+'" data-comment-vote="dislike" data-comment-id="'+esc(c.id)+'" aria-label="Downvote comment" aria-pressed="'+(c.myVote==="dislike"?"true":"false")+'">↓ <span>'+Number(c.dislikes||0)+'</span></button></div></div>';
   var replyBox=!isReply?'<div class="reply-input" data-parentid="'+esc(c.id)+'"><div class="reply-header"><span class="reply-name">Reply</span><button type="button" class="reply-close" data-comment-reply-close>Cancel</button></div><textarea maxlength="2000" placeholder="Write a reply…"></textarea><button type="button" class="btn primary" data-comment-reply-submit="'+esc(c.id)+'" data-al-id="'+esc(alId)+'" data-chapter-id="'+esc(chapterId||"")+'" data-list="'+esc(listSelector)+'">Post reply</button></div>':"";
-  return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+'</span></div></div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
+  return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+(Number(c.updatedAt)>Number(c.createdAt)?" · edited":"")+'</span></div></div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
+}
+function commentSort(){try{return localStorage.getItem("itzmangalol_comment_sort")==="top"?"top":"new"}catch(e){return "new"}}
+function commentSortBar(list,alId,chapterId,listSelector,count){
+  let bar=list.previousElementSibling;
+  if(!bar||!bar.classList.contains("comment-sort")){bar=document.createElement("div");bar.className="comment-sort";list.before(bar)}
+  bar.hidden=count<2;
+  const cur=commentSort();
+  bar.innerHTML=["new","top"].map(k=>'<button type="button" data-sort="'+k+'" aria-pressed="'+(k===cur)+'">'+(k==="new"?"Newest":"Top")+'</button>').join("");
+  bar.onclick=e=>{
+    const b=e.target.closest("[data-sort]");if(!b||b.dataset.sort===commentSort())return;
+    try{localStorage.setItem("itzmangalol_comment_sort",b.dataset.sort)}catch(err){}
+    loadComments(alId,chapterId,listSelector);
+  };
+}
+// Swaps the comment text for an editor; Save sends it, Cancel restores it.
+function startCommentEdit(btn){
+  const main=btn.closest(".comment-main"),text=main&&main.querySelector(".comment-body"),list=btn.closest(".comments-list");
+  if(!text||!list||main.querySelector(".comment-editor"))return;
+  const id=btn.dataset.commentEdit,box=document.createElement("div");
+  box.className="comment-editor";
+  box.innerHTML='<textarea maxlength="2000" aria-label="Edit comment"></textarea><div><button type="button" class="btn primary">Save</button><button type="button" class="btn ghost">Cancel</button></div>';
+  const ta=box.querySelector("textarea"),[save,cancel]=box.querySelectorAll("button");
+  ta.value=text.textContent;bindCommentPasteSafety(ta);
+  text.hidden=true;text.after(box);ta.focus();
+  cancel.onclick=()=>{box.remove();text.hidden=false};
+  save.onclick=async()=>{
+    if(!ta.value.trim())return;
+    save.disabled=true;
+    try{
+      let tk="";try{tk=localStorage.getItem("comment_delete_token_"+id)||""}catch(e){}
+      await commentRequest("/comments/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({body:ta.value.trim(),deleteToken:tk})});
+      await loadComments(list.dataset.alId,list.dataset.chapterId,"#"+list.id);
+    }catch(e){toast((e&&e.message)||"Failed to save");save.disabled=false}
+  };
 }
 async function loadComments(alId,chapterId,listSelector){
   // Own-comment delete buttons need the profile id, which a direct link into the reader has not loaded yet.
@@ -6077,6 +6123,8 @@ async function loadComments(alId,chapterId,listSelector){
       if(emptyCount){emptyCount.hidden=true;emptyCount.textContent="0"}
       return;
     }
+    commentSortBar(list,alId,chapterId,listSelector,comments.length);
+    if(commentSort()==="top"){const score=c=>Number(c.likes||0)-Number(c.dislikes||0);comments.sort((a,b)=>score(b)-score(a))}
     const rendered=comments.map(function(c){
       const replies=repliesByParent[c.id]||[];
       return renderCommentItem(c,alId,chapterId,listSelector,false)+(replies.length?'<div class="comment-thread">'+replies.map(r=>renderCommentItem(r,alId,chapterId,listSelector,true)).join("")+'</div>':"");
@@ -6125,6 +6173,8 @@ function initCommentActions(alId,chapterId,listSelector){
       finally{voteBtn.disabled=false}
       return;
     }
+    const editBtn=e.target.closest("[data-comment-edit]");
+    if(editBtn){startCommentEdit(editBtn);return}
     const replyBtn=e.target.closest("[data-comment-reply]");
     if(replyBtn){
       const box=replyBtn.closest(".comment-main").querySelector('.reply-input[data-parentid="'+replyBtn.dataset.commentReply+'"]');

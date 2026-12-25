@@ -2435,6 +2435,26 @@ async function handleDeleteComment(request, env) {
   }
 }
 
+async function handleEditComment(request, env, commentId) {
+  await ensureSubmissionsTables(env);
+  const session = await getSession(env, request);
+  const body = await readJson(request);
+  const text = safeBody(body && body.body);
+  if (!text) return json({ ok: false, error: "Comment is empty" }, 400);
+  if (profanityHit(text)) return json({ ok: false, error: "Please keep comments respectful — no inappropriate language." }, 400);
+  const row = await env.DB.prepare("SELECT sub, delete_token FROM comments WHERE id = ?").bind(commentId).first();
+  if (!row) return json({ ok: false, error: "Comment not found." }, 404);
+  // Owners only (admins can delete, not rewrite). Anonymous authors prove it with their one-time token.
+  const token = safeText(body && body.deleteToken, 200);
+  const owns = row.sub === "Anonymous"
+    ? !!(token && row.delete_token && token === row.delete_token)
+    : !!(session && session.user.sub === row.sub);
+  if (!owns) return json({ ok: false, error: "You can only edit your own comment." }, 403);
+  const t = now();
+  await env.DB.prepare("UPDATE comments SET body = ?, updated_at = ? WHERE id = ?").bind(text, t, commentId).run();
+  return json({ ok: true, body: text, updatedAt: t });
+}
+
 async function handleCommentReaction(request, env, commentId) {
   const session = await getSession(env, request);
   if (!session) return json({ ok: false, error: "Sign in to react to comments." }, 401);
@@ -3907,6 +3927,8 @@ export default {
         const commentId = safeText(url.pathname.slice("/comments/".length), 100);
         res = (commentId && request.method === "DELETE")
           ? await handleDeleteComment(request, env, commentId)
+          : (commentId && request.method === "PATCH")
+          ? await handleEditComment(request, env, commentId)
           : json({ ok: false, error: "Not found" }, 404);
       } else if (request.method === "GET" && url.pathname === "/board") {
         res = await handleGetBoard(request, env);
