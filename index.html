@@ -4908,7 +4908,7 @@ async function czReader(slug,cid){
   }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter. It may be unavailable or the source rejected the request.</div>'}
 }
 function modeUI(){
-  const pg=$("#pg");pg.className=st.mode==="paged"?"paged":(st.fit?"fit":"");
+  const pg=$("#pg");pg.className=st.mode==="paged"?"paged":(st.fit?"fit":"");if(st.mode==="paged")pg.scrollTop=0;
   const md=$("#md"),wd=$("#wd");
   md.textContent="Mode: "+(st.mode==="paged"?"Pages":"Scroll");md.title="Toggle reading mode (M)";
   wd.style.display=st.mode==="paged"?"none":"";
