@@ -1268,7 +1268,7 @@ a.bd-msg-name:hover{text-decoration:underline}
   <form method="dialog" class="confirm-form">
     <div class="confirm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></div>
     <h2 id="cdmTitle">Delete this comment?</h2>
-    <p class="confirm-desc">It will be permanently removed. This can't be undone.</p>
+    <p class="confirm-desc">You'll have 5 seconds to undo.</p>
     <div class="confirm-actions">
       <button type="submit" value="cancel" class="btn ghost" autofocus>Cancel</button>
       <button type="submit" value="delete" class="btn danger-solid">Delete</button>
@@ -6084,23 +6084,8 @@ async function loadComments(alId,chapterId,listSelector){
     list.innerHTML=rendered.join("");
     var cnt=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
     if(cnt){cnt.hidden=!comments.length;cnt.textContent=comments.length+(comments.length>=50?"+":"")}
+    pendingCommentDeletes.forEach(function(_,id){setCommentHidden(id,true)});
   }catch(e){list.innerHTML='<div class="comments-error">Failed to load comments.</div>';}
-}
-async function undoPostedComment(commentId,alId,chapterId,listSelector){
-  if(!commentId)return;
-  try{
-    var path="/comments/"+encodeURIComponent(commentId);
-    if(!syncToken){
-      var token="";
-      try{token=localStorage.getItem("comment_delete_token_"+commentId)||"";}catch(e){}
-      if(!token){toast("Undo is unavailable for this comment.");return;}
-      path+="?deleteToken="+encodeURIComponent(token);
-    }
-    await commentRequest(path,{method:"DELETE"});
-    try{localStorage.removeItem("comment_delete_token_"+commentId);}catch(e){}
-    await loadComments(alId,chapterId,listSelector);
-    toast("Comment removed.");
-  }catch(e){toast((e&&e.message)||"Couldn't undo comment");}
 }
 async function postComment(alId,chapterId,body,listSelector,parentId){
   if(!body||!body.trim()) return;
@@ -6116,8 +6101,6 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
     var ta=parentId?document.querySelector('.reply-input[data-parentid="'+CSS.escape(parentId)+'"] textarea'):$(listSelector==="#chapterCommentsList"?"#chapterCommentBody":"#commentBody");
     if(ta) ta.value="";
     await loadComments(alId,chapterId,listSelector);
-    var postedId=j&&j.comment&&j.comment.id;
-    if(postedId)toast("Comment posted · Undo (5s)",{duration:5000,onClick:()=>undoPostedComment(postedId,alId,chapterId,listSelector)});
   }catch(e){
     toast((e&&e.message)||"Failed to post comment");
   }
@@ -6248,27 +6231,49 @@ function initChapterComments(alId,chapterId){
 // Runs the delete after the in-app confirmation dialog.
 // Signed-in: backend matches the comment's sub (admins can delete any).
 // Anonymous: backend requires the one-time ?deleteToken= saved when posting.
-async function performCommentDelete(commentId,ctx){
-  if (!commentId) return;
+// The comment is only hidden for 5 seconds so Undo can bring it back; the server delete runs afterwards.
+const pendingCommentDeletes=new Map();
+function setCommentHidden(commentId,hidden){
+  document.querySelectorAll('.comment[data-comment-id="'+CSS.escape(commentId)+'"]').forEach(function(el){el.style.display=hidden?"none":""});
+}
+function performCommentDelete(commentId,ctx){
+  if (!commentId || pendingCommentDeletes.has(commentId)) return;
   ctx = ctx || {};
   var alId = ctx.alId || "", chapterId = ctx.chapterId || "", listSelector = ctx.listSelector || "#commentsList";
-  try{
-    var path = "/comments/" + encodeURIComponent(commentId);
-    if (!syncEnabled()) {
-      var tk = "";
-      try{ tk = localStorage.getItem("comment_delete_token_" + commentId) || ""; }catch(e){}
-      if (!tk) { toast("You can only delete anonymous comments posted from this device."); return; }
-      path += "?deleteToken=" + encodeURIComponent(tk);
-    }
-    await commentRequest(path,{method:"DELETE"});
-    try{ localStorage.removeItem("comment_delete_token_" + commentId); }catch(e){}
-    toast("Comment deleted.");
-    // Reload the list so the deleted comment disappears immediately.
-    await loadComments(alId,chapterId,listSelector);
-  }catch(e){
-    toast((e&&e.message)||"Failed to delete comment");
+  var path = "/comments/" + encodeURIComponent(commentId);
+  if (!syncEnabled()) {
+    var tk = "";
+    try{ tk = localStorage.getItem("comment_delete_token_" + commentId) || ""; }catch(e){}
+    if (!tk) { toast("You can only delete anonymous comments posted from this device."); return; }
+    path += "?deleteToken=" + encodeURIComponent(tk);
   }
+  var timer=0;
+  async function commit(keepalive){
+    clearTimeout(timer);
+    try{
+      await commentRequest(path,{method:"DELETE",keepalive:!!keepalive});
+      try{ localStorage.removeItem("comment_delete_token_" + commentId); }catch(e){}
+      pendingCommentDeletes.delete(commentId);
+      await loadComments(alId,chapterId,listSelector);
+    }catch(e){
+      pendingCommentDeletes.delete(commentId);
+      setCommentHidden(commentId,false);
+      toast((e&&e.message)||"Failed to delete comment");
+    }
+  }
+  pendingCommentDeletes.set(commentId,commit);
+  setCommentHidden(commentId,true);
+  timer=setTimeout(commit,5000);
+  toast("Comment deleted · Undo",{duration:5000,onClick:function(){
+    if(!pendingCommentDeletes.has(commentId))return;
+    clearTimeout(timer);
+    pendingCommentDeletes.delete(commentId);
+    setCommentHidden(commentId,false);
+    toast("Comment restored.");
+  }});
 }
+// Leaving the page within the 5 seconds still deletes.
+window.addEventListener("pagehide",function(){pendingCommentDeletes.forEach(function(commit){commit(true)})});
 
 // ---- Board: announcements + community chat ----
 let boardPollTimer=null,boardUnsentTimers=[];
