@@ -3231,10 +3231,17 @@ function latestIsNewer(cand,prev){
 const FRESH_MS=2*60*60*1000;
 // Counts chapters released, or first seen by this device, within the window.
 function isFresh(at){const t=isoMs(at),age=Date.now()-t;return !!t&&age<FRESH_MS&&age>-10*60*1000}
-function freshCount(e){
+function freshCount(e,id){
   if(!e)return 0;
+  // Server updates store every unread chapter from the latest list in rec.
+  // Recompute against reading history/dismissals so read chapters drop off.
+  if(Array.isArray(e.rec)&&(safeNum(e.recAt)>0||e.rec.some(c=>c&&typeof c==="object"&&safeId(c.cid)))){
+    const f=(id&&st.fav&&st.fav[id])||{};
+    const n=pickUnreadCh(e.rec,f,id&&st.hist&&st.hist[id],id&&st.lastSeen&&st.lastSeen[id],id&&st.dismissed&&st.dismissed[id],99).length;
+    return Math.min(n,99);
+  }
   const x=e.add,seen=x&&Date.now()-x.t<FRESH_MS?safeNum(x.n):0;
-  const released=Array.isArray(e.rec)?e.rec.filter(isFresh).length:0;
+  const released=Array.isArray(e.rec)?e.rec.filter(c=>isFresh(Array.isArray(c)?c[1]:c&&c.at)).length:0;
   return Math.min(Math.max(seen,released,isFresh(e.at)?1:0),99);
 }
 function keepLatest(a,c,src,fromReader){
@@ -3254,7 +3261,9 @@ function keepLatest(a,c,src,fromReader){
   }
   // Remember chapters that showed up recently, for the "+N new" indicator.
   if(prev&&typeof prev==="object"){
-    const old=freshCount(prev),diff=safeFloat(next.ch)-safeFloat(prev.ch);
+    if(Array.isArray(prev.rec))next.rec=prev.rec;
+    if(safeNum(prev.recAt))next.recAt=prev.recAt;
+    const old=freshCount(prev,a),diff=safeFloat(next.ch)-safeFloat(prev.ch);
     const n=!fromReader&&!prev.fromReader&&safeFloat(prev.ch)>0&&diff>0?Math.max(1,Math.floor(diff)):0;
     if(old+n>0)next.add={n:old+n,t:n?Date.now():prev.add.t};
   }
@@ -3277,7 +3286,8 @@ function savedCards(){
       if(!u)return posterCard({href:"#/m/"+encodeURIComponent(id),id,t,cover,badge:"Saved",ch:"",left:"No chapter found yet",right:""});
       const ch=safeText(u.ch??"",20),ext=safeExternal(u.url);
       const href=ext||("#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(safeId(u.cid))+(u.src==="cz"?"/cz":"/md"));
-      return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:freshCount(latest[id])?"+"+freshCount(latest[id])+" new":isNew?"New chapter":"Latest",right:agoIso(u.at),external:!!ext});
+      const nn=freshCount(latest[id],id);
+      return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:nn?"+"+nn+" new chapter"+(nn===1?"":"s"):isNew?"New chapter":"Latest",right:agoIso(u.at),external:!!ext});
     }).filter(Boolean);
 }
 function updRow(){
@@ -3287,7 +3297,7 @@ function updRow(){
   const bv=curBrowse();
   document.title=(l.length?"("+l.length+") ":"")+(bv?bv.title:"ItzMangaLoL – Read manga & manhwa");
   const cards=savedCards();
-  const fresh=Object.keys(st.fav||{}).reduce((n,id)=>n+freshCount(latestMap()[id]),0);
+  const fresh=Object.keys(st.fav||{}).reduce((n,id)=>n+freshCount(latestMap()[id],id),0);
   const favCount=Object.keys(st.fav||{}).length;
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
   const info=updInfo.checked?` ${verb} ${updInfo.checked} series${updInfo.matched?`, matched ${updInfo.matched}`:""}, found ${updInfo.picked} unread.`:"";
@@ -3309,7 +3319,7 @@ function updRow(){
   }else{
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
-  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p>${fresh?`<span class="fresh-pill">+${fresh} new in the last 2h</span>`:""}</div>
+  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p>${fresh?`<span class="fresh-pill">+${fresh} new chapter${fresh===1?"":"s"}</span>`:""}</div>
     <div class="sechd-r">${l.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
   const newRail=el.querySelector(".rail");if(newRail&&oldScroll>0)newRail.scrollLeft=oldScroll;
@@ -3317,7 +3327,10 @@ function updRow(){
     st.dismissed=(st.dismissed&&typeof st.dismissed==="object")?st.dismissed:{};
     for(const {id,u} of updList()){
       const arr=Array.isArray(st.dismissed[id])?st.dismissed[id]:[];
-      for(const k of [safeId(u.cid),chKey(u.ch)].filter(Boolean))if(!arr.includes(k))arr.push(k);
+      const e=latestMap()[id],extra=(e&&Array.isArray(e.rec))?e.rec:[];
+      for(const c of [u,...extra]){
+        for(const k of [safeId(c&&c.cid),chKey(c&&c.ch)].filter(Boolean))if(!arr.includes(k))arr.push(k);
+      }
       st.dismissed[id]=arr.slice(-100);
       delete st.upd[id];
     }
@@ -3355,7 +3368,20 @@ function pickUnreadCh(list,f,h,ls,dismissed, maxPicks = 3){
   return picks;
 }
 function updAnnounceId(a,u){const id=safeAl(a)||safeId(a)||String(a||"");const cid=safeId(u&&u.cid);return (id&&cid)?(id+":"+cid):"";}
-function currentFeedIds(){return updList().map(({id,u})=>updAnnounceId(id,u)).filter(Boolean)}
+function currentFeedIds(){
+  const out=[];
+  for(const {id,u} of updList()){
+    const e=latestMap()[id];
+    if(e&&Array.isArray(e.rec)&&(safeNum(e.recAt)>0||e.rec.some(c=>c&&typeof c==="object"&&safeId(c.cid)))){
+      const f=(st.fav&&st.fav[id])||{};
+      const list=pickUnreadCh(e.rec,f,st.hist&&st.hist[id],st.lastSeen&&st.lastSeen[id],st.dismissed&&st.dismissed[id],99);
+      const ids=list.map(c=>updAnnounceId(id,c)).filter(Boolean);
+      if(ids.length){out.push(...ids);continue}
+    }
+    const x=updAnnounceId(id,u);if(x)out.push(x);
+  }
+  return out;
+}
 function keepExistingUnread(a){
   const e=st.upd&&st.upd[a],f=st.fav&&st.fav[a];
   if(!e||typeof e!=="object"||!safeId(e.cid)||!f)return false;
@@ -3379,12 +3405,14 @@ function applyServerUpdates(updates,meta){
     if(Array.isArray(list)&&list.length){
       matched++;
       keepLatest(a,list[0]);
+      const unread=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{}),99);
       const entry=latestMap()[a];
       if(entry){
-        entry.rec=[...new Map(list.filter(c=>c&&isFresh(c.at)).map(c=>[String(c.ch||c.cid),safeText(c.at,40)])).values()];
+        entry.rec=unread.slice(0,50).map(c=>({cid:c.cid,ch:c.ch,at:c.at,url:c.url,src:c.src}));
+        entry.recAt=Date.now();
         latestDirty=true;
       }
-      const picks=pickUnreadCh(list,f,st.hist[a],(st.lastSeen||{})[a],(st.dismissed||{}),3);
+      const picks=unread.slice(0,3);
       if(picks&&picks.length){
         // Store the first chapter in st.upd[a] for backward compat with updRow/toast
         keepNewestUpdate(a,picks[0]);
