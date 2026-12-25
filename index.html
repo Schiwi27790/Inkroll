@@ -3441,10 +3441,10 @@ function announceUpdToast(meta){
   toast(`${fresh.length} new chapter${fresh.length===1?"":"s"} found`, {onClick:()=>{const el=document.getElementById("sec-upd")||document.getElementById("upd"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"});}});
   return fresh.length;
 }
-async function resolveUpdateItems(favEntries){
+async function resolveUpdateItems(favEntries,until){
   const items=[],unmatched=[];
   let dirty=false;
-  const deadline=Date.now()+25000;
+  const deadline=until||Date.now()+25000;
   for(let i=0;i<favEntries.length;i+=4){
     await Promise.all(favEntries.slice(i,i+4).map(async([alKey,f])=>{
       const al=safeAl(alKey)||safeId(alKey);if(!al)return;
@@ -3475,9 +3475,10 @@ function filterUnmatched(unmatched,updates){
 async function serverCheckUpdates(force){
   if(!SYNC_API)return null;
   const request=syncEnabled()?syncRequest:syncRequestPublic;
-  const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
-  const {items,unmatched}=await resolveUpdateItems(favEntries);
-  if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
+  // Most recently read first, so those results show up soonest.
+  const readAt=([a,f])=>Math.max(savedAtMs(st.lastSeen&&st.lastSeen[a]&&st.lastSeen[a].at),savedAtMs(st.hist&&st.hist[a]&&st.hist[a].at),savedAtMs(f.since));
+  const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object")
+    .sort((x,y)=>readAt(y)-readAt(x));
   const j={ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],at:Date.now()};
   let okCount=0,lastErr=null;
   // Each series queries up to 5 sources; keep requests tiny so the Worker stays
@@ -3494,12 +3495,23 @@ async function serverCheckUpdates(force){
       okCount++;
     }catch(e){lastErr=e;j.failed+=part.length;j.failedIds.push(...part.map(x=>String(x.al)))}
   };
-  for(let i=0;i<items.length;i+=6){
-    await Promise.all([0,2,4].map(n=>items.slice(i+n,i+n+2)).filter(p=>p.length).map(one));
-    // show what has arrived so far; series not checked yet keep their old entry
-    applyServerUpdates(j.updates,{failedIds:[...j.failedIds,...items.slice(i+6).map(x=>String(x.al))]});
-    updRow();
+  // Look up and check a small group at a time instead of the whole library first.
+  const unmatched=[],deadline=Date.now()+25000;
+  let sent=0;
+  for(let c=0;c<favEntries.length;c+=24){
+    const found=await resolveUpdateItems(favEntries.slice(c,c+24),deadline),items=found.items;
+    unmatched.push(...found.unmatched);
+    const waiting=favEntries.slice(c+24).map(([a])=>String(a));
+    for(let i=0;i<items.length;i+=6){
+      await Promise.all([0,2,4].map(n=>items.slice(i+n,i+n+2)).filter(p=>p.length).map(one));
+      // show what has arrived so far; series not checked yet keep their old entry
+      applyServerUpdates(j.updates,{failedIds:[...j.failedIds,...items.slice(i+6).map(x=>String(x.al)),...waiting]});
+      updRow();
+    }
+    sent+=items.length;
+    if(items.length&&c%120===0)save();
   }
+  if(!sent)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
   if(!okCount)throw lastErr;
   j.cached=false;
   j.unmatched=filterUnmatched(unmatched,j.updates);
