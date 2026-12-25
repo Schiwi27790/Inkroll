@@ -1673,6 +1673,8 @@ function safeExternal(url){
 let toastTm=null;
 function toast(msg,opts){
   const el=$("#toast");if(!el)return;
+  // A modal reader covers everything outside it, so the toast must live inside it to be seen and tapped.
+  const host=$("#rd")&&$("#rd").open?$("#rd"):document.body;if(el.parentNode!==host)host.appendChild(el);
   el.textContent=safeText(msg,140);el.classList.add("show");
   el.onclick = (opts && typeof opts.onClick==="function") ? ()=>{try{opts.onClick()}catch(e){};el.classList.remove("show");} : null;
   el.style.pointerEvents = (opts && opts.onClick) ? "auto" : "none";
