@@ -6059,6 +6059,8 @@ function renderCommentItem(c, alId, chapterId, listSelector, isReply) {
   return '<article class="comment'+(isReply?" comment-reply":"")+'" data-comment-id="'+esc(c.id)+'"><div class="comment-main"><div class="comment-head"><div class="comment-who">'+who+'<span class="comment-meta">'+agoIso(c.createdAt)+'</span></div></div><div class="comment-body">'+esc(c.body)+'</div>'+actions+replyBox+'</div></article>';
 }
 async function loadComments(alId,chapterId,listSelector){
+  // Own-comment delete buttons need the profile id, which a direct link into the reader has not loaded yet.
+  if(syncToken&&!myProfilePublicId){try{await fetchMyProfilePrivacy()}catch(e){}}
   const list=$(listSelector||"#commentsList");
   if(!list) return;
   try{
@@ -6121,20 +6123,21 @@ async function postComment(alId,chapterId,body,listSelector,parentId){
   }
 }
 function initCommentActions(alId,chapterId,listSelector){
-  app.dataset.commentActionAlId=alId;
-  app.dataset.commentActionChapterId=chapterId||"";
-  app.dataset.commentActionList=listSelector;
+  const list=$(listSelector);
+  if(list){list.dataset.alId=alId;list.dataset.chapterId=chapterId||"";}
   if(app.dataset.commentActionsBound==="1")return;
   app.dataset.commentActionsBound="1";
-  app.addEventListener("click",async function(e){
+  document.addEventListener("click",async function(e){
     const voteBtn=e.target.closest("[data-comment-vote]");
     if(voteBtn){
       const id=voteBtn.dataset.commentId,vote=voteBtn.dataset.commentVote;
       if(!syncEnabled()){toast("Sign in to like or dislike comments.");openAuth();return}
+      const listId=(voteBtn.closest(".comments-list")||{}).id;
       voteBtn.disabled=true;
       try{
         await commentRequest("/comments/"+encodeURIComponent(id)+"/reaction",{method:"POST",body:JSON.stringify({vote})});
-        await loadComments(app.dataset.commentActionAlId,app.dataset.commentActionChapterId,app.dataset.commentActionList);
+        const box=$("#"+listId);
+        if(box)await loadComments(box.dataset.alId,box.dataset.chapterId,"#"+listId);
       }catch(err){toast((err&&err.message)||"Failed to save reaction")}
       finally{voteBtn.disabled=false}
       return;
@@ -6186,8 +6189,8 @@ function initCommentDelete(){
   const modal = $("#commentDelModal");
   if(!modal) return;
   // Delegated clicks: .comment-delete buttons are rendered dynamically after
-  // comments load, so listen on the app container.
-  app.addEventListener('click', function(e) {
+  // comments load, and chapter comments live in the reader outside #app, so listen on document.
+  document.addEventListener('click', function(e) {
     var btn = e.target.closest('.comment-delete');
     if(!btn) return;
     e.stopPropagation();
