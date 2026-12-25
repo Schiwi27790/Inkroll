@@ -1016,6 +1016,7 @@ a.bd-msg-name:hover{text-decoration:underline}
 .comment-editor{display:grid;gap:8px;margin-top:6px}
 .comment-editor textarea{width:100%;box-sizing:border-box;min-height:80px;padding:10px;border:1px solid var(--line2);border-radius:10px;background:var(--paper2);color:var(--ink);font:16px/1.5 var(--body)}
 .comment-editor div{display:flex;gap:8px}
+.fresh-pill{display:inline-block;margin-top:6px;padding:4px 10px;border:1px solid var(--acc);border-radius:999px;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);font:700 12px/1.2 var(--body)}
 </style>
 <script>/* Canonical domain: mirror hosts forward to the main domain (preserves the #/route). */(function(){try{var h=location.hostname;if(h==="www.itzmangalol.online"||h==="itzmangalol.jaysw020.workers.dev"||h==="schiwi27790.github.io"){location.replace("https://itzmangalol.online/"+(location.hash||""));}}catch(e){}})();</script>
 <script>try{if(!sessionStorage.getItem("iml-intro-v1")&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")}catch(e){}</script>
@@ -3223,6 +3224,8 @@ function latestIsNewer(cand,prev){
   if(cc>0&&pc>0&&cc!==pc)return cc>pc;
   return true;
 }
+const FRESH_MS=2*60*60*1000;
+function freshCount(e){const x=e&&e.add;return x&&Date.now()-x.t<FRESH_MS?Math.min(safeNum(x.n),99):0}
 function keepLatest(a,c,src){
   if(!c||!safeId(c.cid))return;
   const next={
@@ -3236,6 +3239,12 @@ function keepLatest(a,c,src){
   if(prev&&typeof prev==="object"){
     if(!latestIsNewer(next,prev))return;
     if(prev.cid===next.cid&&prev.ch===next.ch&&prev.at===next.at&&prev.url===next.url&&prev.src===next.src)return;
+  }
+  // Remember chapters that showed up recently, for the "+N new" indicator.
+  if(prev&&typeof prev==="object"){
+    const old=freshCount(prev),diff=safeFloat(next.ch)-safeFloat(prev.ch);
+    const n=safeFloat(prev.ch)>0&&diff>0?Math.max(1,Math.floor(diff)):0;
+    if(old+n>0)next.add={n:old+n,t:n?Date.now():prev.add.t};
   }
   map[a]=next;
   latestDirty=true;
@@ -3256,7 +3265,7 @@ function savedCards(){
       if(!u)return posterCard({href:"#/m/"+encodeURIComponent(id),id,t,cover,badge:"Saved",ch:"",left:"No chapter found yet",right:""});
       const ch=safeText(u.ch??"",20),ext=safeExternal(u.url);
       const href=ext||("#/r/"+encodeURIComponent(id)+"/"+encodeURIComponent(safeId(u.cid))+(u.src==="cz"?"/cz":"/md"));
-      return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:isNew?"New chapter":"Latest",right:agoIso(u.at),external:!!ext});
+      return posterCard({href,id,t,cover,badge:ch?"Ch. "+ch:"Update",ch,left:freshCount(latest[id])?"+"+freshCount(latest[id])+" new":isNew?"New chapter":"Latest",right:agoIso(u.at),external:!!ext});
     }).filter(Boolean);
 }
 function updRow(){
@@ -3266,6 +3275,7 @@ function updRow(){
   const bv=curBrowse();
   document.title=(l.length?"("+l.length+") ":"")+(bv?bv.title:"ItzMangaLoL – Read manga & manhwa");
   const cards=savedCards();
+  const fresh=Object.keys(st.fav||{}).reduce((n,id)=>n+freshCount(latestMap()[id]),0);
   const favCount=Object.keys(st.fav||{}).length;
   const verb=updInfo.source==="cache"?"Loaded cached updates for":updInfo.source==="browser"?"Checked":"Server checked";
   const info=updInfo.checked?` ${verb} ${updInfo.checked} series${updInfo.matched?`, matched ${updInfo.matched}`:""}, found ${updInfo.picked} unread.`:"";
@@ -3289,7 +3299,7 @@ function updRow(){
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
   if(signIn)body=signIn+(cards.length?`<div class="rail">${cards.join("")}</div>`:"");
-  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p></div>
+  el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p>${fresh?`<span class="fresh-pill">+${fresh} new in the last 2h</span>`:""}</div>
     <div class="sechd-r">${l.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
   const newRail=el.querySelector(".rail");if(newRail&&oldScroll>0)newRail.scrollLeft=oldScroll;
