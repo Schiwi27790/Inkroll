@@ -1647,6 +1647,9 @@ function parseGenresJson(v) { try { const a = JSON.parse(v || "[]"); return Arra
 function makeId(prefix = "") { return prefix + makeToken().slice(0, 24); }
 
 async function ensureSubmissionsTables(env) {
+  // Runs on every call until it verifies success, so a transient failure is
+  // retried by the next request instead of being silently skipped.
+  await ensureCommentColumns(env);
   if (submissionsTablesReady) return;
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS submissions (
@@ -1681,19 +1684,6 @@ async function ensureSubmissionsTables(env) {
     }
   } catch (e) {
     // Table may not exist yet; ignore error
-  }
-
-  // Ensure comments table has delete_token column for comment deletion feature
-  try {
-    await env.DB.prepare(`ALTER TABLE comments ADD COLUMN delete_token TEXT`).run();
-  } catch (e) {
-    // Column may already exist; ignore error
-  }
-  // Ensure sub column allows NULL for anonymous comments
-  try {
-    await env.DB.prepare(`ALTER TABLE comments ALTER COLUMN sub DROP NOT NULL`).run();
-  } catch (e) {
-    // Constraint may already be removed; ignore error
   }
 }
 
@@ -2287,6 +2277,29 @@ function safeSeriesKey(v) {
 
 const MAX_COMMENT_BODY = 2000;
 const DEFAULT_COMMENT_LIMIT = 50;
+let commentColumnsReady = false;
+async function ensureCommentColumns(env) {
+  if (commentColumnsReady) return;
+  // These migrations must run on comment requests too; they cannot depend on
+  // a submissions endpoint having initialized its tables first.
+  try {
+    // D1/SQLite has no ALTER COLUMN, so comments.sub keeps its NOT NULL
+    // constraint: anonymous comments are anchored to the reserved "Anonymous"
+    // user row (provisioned in ensureSubmissionsTables), never NULL.
+    const info = await env.DB.prepare("PRAGMA table_info(comments)").all();
+    const cols = (info && info.results) || [];
+    if (!cols.length) return; // comments table not created yet; retry on a later request
+    if (!cols.some((c) => c && c.name === "delete_token")) {
+      await env.DB.prepare("ALTER TABLE comments ADD COLUMN delete_token TEXT").run();
+    }
+    // Only mark the migration complete once the expected end state is verified;
+    // a failed migration must not be permanently skipped.
+    const verify = await env.DB.prepare("PRAGMA table_info(comments)").all();
+    commentColumnsReady = ((verify && verify.results) || []).some((c) => c && c.name === "delete_token");
+  } catch (e) {
+    // Leave commentColumnsReady false so the next request retries.
+  }
+}
 let commentReactionsReady = false;
 async function ensureCommentReactions(env) {
   if (commentReactionsReady) return;
@@ -2358,6 +2371,10 @@ async function handleGetComments(request, env) {
 }
 
 async function handleDeleteComment(request, env) {
+  // Flag-guarded; provisions the comments table prerequisites (Anonymous user,
+  // delete_token column) so comment endpoints never depend on a submissions
+  // request having initialized them first.
+  await ensureSubmissionsTables(env);
   const url = new URL(request.url);
   const commentId = safeText(url.pathname.slice("/comments/".length), 100);
   if (!commentId) return json({ ok: false, error: "Missing comment ID" }, 400);
@@ -2375,7 +2392,8 @@ async function handleDeleteComment(request, env) {
         `DELETE FROM comments WHERE id = ?`
       ).bind(commentId).run();
 
-      if (result.changes === 0) return json({ ok: false, error: "Comment not found" }, 404);
+      // D1 reports the affected row count in meta.changes (not top-level).
+      if (!result || !result.meta || result.meta.changes === 0) return json({ ok: false, error: "Comment not found" }, 404);
 
       return json({ ok: true, deleted: true });
     } else {
@@ -2385,7 +2403,8 @@ async function handleDeleteComment(request, env) {
         `DELETE FROM comments WHERE id = ? AND sub = ?`
       ).bind(commentId, session.user.sub).run();
 
-      if (result.changes === 0) return json({ ok: false, error: "Comment not found or not your own" }, 403);
+      // D1 reports the affected row count in meta.changes (not top-level).
+      if (!result || !result.meta || result.meta.changes === 0) return json({ ok: false, error: "Comment not found or not your own" }, 403);
 
       return json({ ok: true, deleted: true });
     }
@@ -2409,7 +2428,8 @@ async function handleDeleteComment(request, env) {
       `DELETE FROM comments WHERE id = ? AND delete_token = ?`
     ).bind(commentId, deleteToken).run();
 
-    if (delResult.changes === 0) return json({ ok: false, error: "Delete failed" }, 403);
+    // D1 reports the affected row count in meta.changes (not top-level).
+    if (!delResult || !delResult.meta || delResult.meta.changes === 0) return json({ ok: false, error: "Delete failed" }, 403);
 
     return json({ ok: true, deleted: true });
   }
@@ -2437,6 +2457,10 @@ async function handleCommentReaction(request, env, commentId) {
 }
 
 async function handlePostComment(request, env) {
+  // Flag-guarded; provisions the comments table prerequisites (Anonymous user,
+  // delete_token column) so comment endpoints never depend on a submissions
+  // request having initialized them first.
+  await ensureSubmissionsTables(env);
   const session = await getSession(env, request);
   const isAnonymous = !session;
 
@@ -2461,12 +2485,14 @@ async function handlePostComment(request, env) {
 
     const id = makeToken();
     const t = now();
-    // Use null for sub; the DELETE endpoint handles anonymous flow via delete token
+    // comments.sub is NOT NULL in D1 and cannot be altered, so anonymous
+    // comments anchor to the reserved "Anonymous" user row (FK-valid).
+    // The DELETE endpoint still authenticates anonymous deletion via delete token.
     await env.DB.prepare(
-      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO comments (id, al_id, chapter_id, sub, name, picture, body, created_at, updated_at, parent_id, delete_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, alId, chapterId, null, "Anonymous", "", commentBody, t, t, parentId || null)
+      .bind(id, alId, chapterId, "Anonymous", "Anonymous", "", commentBody, t, t, parentId || null, deleteToken)
       .run();
 
     return json({

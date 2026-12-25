@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS comments (
   id TEXT PRIMARY KEY,
   al_id TEXT NOT NULL,
   chapter_id TEXT NOT NULL DEFAULT '',
+  -- NOT NULL on purpose: D1/SQLite cannot drop this constraint, and anonymous
+  -- comments anchor to the reserved "Anonymous" user row (seeded at runtime)
+  -- instead of using NULL.
   sub TEXT NOT NULL,
   name TEXT NOT NULL DEFAULT '',
   picture TEXT NOT NULL DEFAULT '',
@@ -74,6 +77,7 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   parent_id TEXT DEFAULT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  delete_token TEXT,
   FOREIGN KEY (sub) REFERENCES users(sub) ON DELETE CASCADE
 );
 
