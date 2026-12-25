@@ -3226,7 +3226,7 @@ function latestIsNewer(cand,prev){
 }
 const FRESH_MS=2*60*60*1000;
 function freshCount(e){const x=e&&e.add;return x&&Date.now()-x.t<FRESH_MS?Math.min(safeNum(x.n),99):0}
-function keepLatest(a,c,src){
+function keepLatest(a,c,src,fromReader){
   if(!c||!safeId(c.cid))return;
   const next={
     cid:safeId(c.cid),
@@ -3235,15 +3235,16 @@ function keepLatest(a,c,src){
     url:safeExternal(c.url)||"",
     src:["cz","wc","aqua","madara"].includes(c.src)?c.src:(["cz","wc","aqua","madara"].includes(src)?src:"md")
   };
+  if(fromReader)next.fromReader=true;
   const map=latestMap(),prev=map[a];
   if(prev&&typeof prev==="object"){
     if(!latestIsNewer(next,prev))return;
-    if(prev.cid===next.cid&&prev.ch===next.ch&&prev.at===next.at&&prev.url===next.url&&prev.src===next.src)return;
+    if(prev.cid===next.cid&&prev.ch===next.ch&&prev.at===next.at&&prev.url===next.url&&prev.src===next.src&&!prev.fromReader===!next.fromReader)return;
   }
   // Remember chapters that showed up recently, for the "+N new" indicator.
   if(prev&&typeof prev==="object"){
     const old=freshCount(prev),diff=safeFloat(next.ch)-safeFloat(prev.ch);
-    const n=safeFloat(prev.ch)>0&&diff>0?Math.max(1,Math.floor(diff)):0;
+    const n=!fromReader&&!prev.fromReader&&safeFloat(prev.ch)>0&&diff>0?Math.max(1,Math.floor(diff)):0;
     if(old+n>0)next.add={n:old+n,t:n?Date.now():prev.add.t};
   }
   map[a]=next;
@@ -3284,7 +3285,6 @@ function updRow(){
   const btn=(k,n)=>`<button class="txtbtn${k==="ucl"?" muted":""}" id="${k}" type="button">${n}</button>`;
   const loading=chkBusy||updStatus==="loading";
   const errHtml=updStatus==="error"?`<div class="upd-empty" style="margin-bottom:14px"><span class="orb sm" aria-hidden="true">${IC.alert}</span><div class="upd-msg"><p>${esc(updError||"Couldn't check for new chapters.")}</p><button class="btn primary" id="updRetry" type="button">${IC.refresh}Retry</button></div></div>`:"";
-  const signIn=favCount&&!syncEnabled()?`<div class="upd-empty" style="margin-bottom:14px"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>Sign in to check for updates.</p></div></div>`:"";
   let body;
   if(!favCount){
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><p>Save or follow series to get new chapter updates here.</p></div>`;
@@ -3298,7 +3298,6 @@ function updRow(){
   }else{
     body=`<div class="upd-empty"><span class="orb sm" aria-hidden="true">${IC.bell}</span><div class="upd-msg"><p>No new chapters yet.${info}${unInfo}</p>${diag}</div></div>`;
   }
-  if(signIn)body=signIn+(cards.length?`<div class="rail">${cards.join("")}</div>`:"");
   el.innerHTML=`<div class="sechead"><div><h2 class="sec-title sm">New Chapters from Followed/Saved</h2><p class="sec-sub">Updates from series in your library</p>${fresh?`<span class="fresh-pill">+${fresh} new in the last 2h</span>`:""}</div>
     <div class="sechd-r">${l.length?btn("ucl","Clear"):""}${cards.length?`<span class="sep" aria-hidden="true"></span><button class="sqbtn" type="button" data-scroll="-1" aria-label="Scroll left">${IC.chevL}</button><button class="sqbtn" type="button" data-scroll="1" aria-label="Scroll right">${IC.chevR}</button>`:""}</div>
   </div>${body}`;
@@ -3354,7 +3353,7 @@ function keepExistingUnread(a){
 function rememberChapterForRail(id,ch,cid,at,src){
   if(!id||!st.fav||!st.fav[id])return;
   if(!safeId(cid)||ch==null||String(ch).trim()==="")return;
-  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara"].includes(src)?src:"md"});
+  keepLatest(id,{cid,ch:safeText(ch,20),at:safeText(at||"",40),url:"",src:["cz","wc","aqua","madara"].includes(src)?src:"md"},undefined,true);
   flushLatest();
 }
 function applyServerUpdates(updates,meta){
@@ -3462,7 +3461,8 @@ function filterUnmatched(unmatched,updates){
   });
 }
 async function serverCheckUpdates(force){
-  if(!syncEnabled())return null;
+  if(!SYNC_API)return null;
+  const request=syncEnabled()?syncRequest:syncRequestPublic;
   const favEntries=Object.entries(st.fav||{}).filter(([a,f])=>safeAl(a)&&f&&typeof f==="object");
   const {items,unmatched}=await resolveUpdateItems(favEntries);
   if(!items.length)return {ok:true,updates:{},checked:0,matched:0,failed:0,failedIds:[],unmatched,at:Date.now(),cached:false,empty:true};
@@ -3474,7 +3474,7 @@ async function serverCheckUpdates(force){
     try{
       const opts={method:"POST",body:JSON.stringify({items:part,force:!!force,ratings:activeRatings()})};
       if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(force?90000:45000);
-      const r=await syncRequest("/updates",opts);
+      const r=await request("/updates",opts);
       if(!r||!r.ok)throw new Error("Update request failed");
       Object.assign(j.updates,r.updates||{});
       for(const k of ["checked","matched","failed"])j[k]+=safeNum(r[k]);
@@ -3543,7 +3543,6 @@ function checkUpdates(force){
 async function runCheckUpdates(force){
   const favKeys=Object.keys(st.fav||{});
   if(chkBusy||!favKeys.length)return;
-  if(!syncEnabled()){updStatus="ready";updError="";updRow();return}
   const sig=favKeys.slice().sort().join(",");
   if(!force&&updMemSig===sig&&Date.now()-updMemAt<UPD_ITEM_TTL)return;
   chkBusy=true;updStatus="loading";updError="";chkDone=0;chkTotal=0;updRow();
@@ -6129,6 +6128,7 @@ async function loadComments(alId,chapterId,listSelector){
     const comments=allComments.filter(function(c){return !c.parentId});
     if(!comments.length){
       list.innerHTML='<div class="comments-empty">No comments yet.<br>Be the first to share your thoughts!</div>';
+      commentSortBar(list,alId,chapterId,listSelector,0);
       var emptyCount=$(listSelector==="#chapterCommentsList"?"#chapterCommentsCount":"#commentsCount");
       if(emptyCount){emptyCount.hidden=true;emptyCount.textContent="0"}
       return;

@@ -1210,7 +1210,7 @@ function latestCacheKey(alId, src, ratingKey) {
   return src === "md" ? id + "|" + rk : src === "rr" ? id + "|rr|" + rk : src === "ww" ? id + "|ww|" + rk : src === "wn" ? id + "|wn|" + rk : id + "|" + src + "|" + rk;
 }
 
-async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
+async function updateSeries(env, alId, src, srcId, force, ratings, paceMs, readOnly) {
   const ratingList = normalizeRatingList(ratings);
   const ratingKey = ratingList.join("-");
   // Cache is keyed per content-rating filter so a mature-enabled response can
@@ -1221,22 +1221,31 @@ async function updateSeries(env, alId, src, srcId, force, ratings, paceMs) {
     return { cached: true, latest: cached.latest };
   }
   const latest = src === "cz" ? await czLatestChapters(env, srcId, paceMs) : src === "wc" ? await wcLatestChapters(env, srcId, paceMs) : src === "dc" ? await dcLatestChapters(env, srcId, paceMs) : src === "mc" ? await mcLatestChapters(env, srcId, paceMs) : src === "clw" ? await clwLatestChapters(env, srcId, paceMs) : src === "cli" ? await cliLatestChapters(env, srcId, paceMs) : src === "clst" ? await clstLatestChapters(env, srcId, paceMs) : src === "rr" ? await rrLatestChapters(env, srcId, paceMs) : src === "ww" ? await wwLatestChapters(env, srcId, paceMs) : src === "wn" ? await wnLatestChapters(env, srcId, paceMs) : await mdLatestChapters(env, srcId, ratingList, paceMs);
-  await putLatestCache(env, cacheKey, srcId, latest);
+  if (!readOnly) await putLatestCache(env, cacheKey, srcId, latest);
   return { cached: false, latest };
 }
 
+const GUEST_UPD_ITEMS = 6;
 async function handleUpdatesPost(request, env) {
   const session = await getSession(env, request);
-  if (!session) return json({ ok: false, error: "Unauthorized" }, 401);
+  // Guests can check too: small batches, rate limited per IP, never forced and
+  // never written to the shared cache (the source ids come from the client).
+  const guest = !session;
+  if (guest) {
+    await ensureSubmissionsTables(env);
+    const ip = safeText(request.headers.get("CF-Connecting-IP") || "anon", 80);
+    const rl = await rateLimit(env, "upd:" + ip, 60, 60 * 1000);
+    if (!rl.ok) return json({ ok: false, error: "Too many checks. Try again in a minute." }, 429);
+  }
 
   const body = await readJson(request);
-  const items = Array.isArray(body && body.items) ? body.items.slice(0, UPD_MAX_ITEMS) : [];
-  const force = !!(body && body.force);
+  const items = Array.isArray(body && body.items) ? body.items.slice(0, guest ? GUEST_UPD_ITEMS : UPD_MAX_ITEMS) : [];
+  const force = !guest && !!(body && body.force);
   let ratings = null;
   if (body && (Array.isArray(body.ratings) || typeof body.ratings === "string")) {
     ratings = normalizeRatingList(body.ratings);
   } else {
-    const saved = await getSettingsRow(env, session.user.sub);
+    const saved = guest ? null : await getSettingsRow(env, session.user.sub);
     ratings = saved ? normalizeRatingList(CONTENT_RATINGS.filter((k) => saved.ratings[k])) : normalizeRatingList(null);
   }
 
@@ -1263,7 +1272,7 @@ async function handleUpdatesPost(request, env) {
       checked++;
       const results = await Promise.all(sources.map(async source => ({
         src: source.src,
-        result: await updateSeries(env, alId, source.src, source.id, force, ratings)
+        result: await updateSeries(env, alId, source.src, source.id, force, ratings, undefined, guest)
       })).map(p => p.catch(error => ({ error }))));
       const good = results.filter(x => x.result);
       const bad = results.filter(x => x.error);
