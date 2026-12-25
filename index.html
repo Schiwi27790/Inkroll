@@ -620,11 +620,11 @@ dialog#rd::backdrop{background:#050504}
 #pg{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
-#pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0}
+#pg.paged{display:block;overflow-y:auto;overflow-x:hidden;padding:0}
 #pg.paged > .chapter-back,#pg.paged > .chapter-comments{display:none}
 #pg.paged > .msg{width:100%;padding:24px;box-sizing:border-box;color:#a9a49a}
 #pg:not(.paged).fit > img{width:100%;max-width:100%}
-#pg.paged > img{max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;min-width:0;min-height:0;flex:0 1 auto}
+#pg.paged > img{display:block;width:100%;max-width:800px;height:auto;max-height:none;margin:0 auto;min-width:0;min-height:0}
 #pg .msg{padding-top:42vh;color:#a9a49a}
 
 /* ---------- Official links / source picker ---------- */
@@ -4918,7 +4918,9 @@ function modeUI(){
 function showP(){
   const im=[...$("#pg").querySelectorAll("img")],pc=$("#pc");
   if(st.mode!=="paged"){im.forEach(i=>i.style.display="");if(pc){pc.hidden=true;pc.textContent=""}if(rdr)setProg(scrollFrac());return}
+  const prevIdx=idx;
   idx=Math.max(0,Math.min(idx,im.length-1));
+  if(prevIdx!==idx)$("#pg").scrollTop=0;
   im.forEach((i,k)=>{i.style.display=k===idx?"":"none";if(Math.abs(k-idx)<=1)i.loading="eager"});
   im[idx]&&im[idx].decode&&im[idx].decode().catch(()=>{});
   if(pc){pc.hidden=!im.length;pc.textContent=im.length?`${idx+1} / ${im.length}`:""}
