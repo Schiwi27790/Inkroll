@@ -620,9 +620,11 @@ dialog#rd::backdrop{background:#050504}
 #pg{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;text-align:center;scrollbar-width:thin;scrollbar-color:var(--acc) transparent}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
-#pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden}
-#pg.paged > img{max-height:100%;width:auto;max-width:100%;object-fit:contain;min-height:0}
-#pg.fit > img{width:100%;max-width:100%}
+#pg.paged{display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0}
+#pg.paged > .chapter-back,#pg.paged > .chapter-comments{display:none}
+#pg.paged > .msg{width:100%;padding:24px;box-sizing:border-box;color:#a9a49a}
+#pg:not(.paged).fit > img{width:100%;max-width:100%}
+#pg.paged > img{max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain;min-width:0;min-height:0;flex:0 1 auto}
 #pg .msg{padding-top:42vh;color:#a9a49a}
 
 /* ---------- Official links / source picker ---------- */
@@ -4906,7 +4908,7 @@ async function czReader(slug,cid){
   }catch(e){console.error(e);$("#pg").innerHTML='<div class="msg">Couldn\'t load this chapter. It may be unavailable or the source rejected the request.</div>'}
 }
 function modeUI(){
-  const pg=$("#pg");pg.className=(st.mode==="paged"?"paged ":"")+(st.fit?"fit":"");
+  const pg=$("#pg");pg.className=st.mode==="paged"?"paged":(st.fit?"fit":"");
   const md=$("#md"),wd=$("#wd");
   md.textContent="Mode: "+(st.mode==="paged"?"Pages":"Scroll");md.title="Toggle reading mode (M)";
   wd.style.display=st.mode==="paged"?"none":"";
@@ -4917,7 +4919,8 @@ function showP(){
   const im=[...$("#pg").querySelectorAll("img")],pc=$("#pc");
   if(st.mode!=="paged"){im.forEach(i=>i.style.display="");if(pc){pc.hidden=true;pc.textContent=""}if(rdr)setProg(scrollFrac());return}
   idx=Math.max(0,Math.min(idx,im.length-1));
-  im.forEach((i,k)=>i.style.display=k===idx?"":"none");
+  im.forEach((i,k)=>{i.style.display=k===idx?"":"none";if(Math.abs(k-idx)<=1)i.loading="eager"});
+  im[idx]&&im[idx].decode&&im[idx].decode().catch(()=>{});
   if(pc){pc.hidden=!im.length;pc.textContent=im.length?`${idx+1} / ${im.length}`:""}
   const f=scrollFrac();setProg(f);saveProg(f);
 }
