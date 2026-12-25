@@ -1,0 +1,13 @@
+{
+  "name": "itzmangalol",
+  "main": "worker/site.js",
+  "compatibility_date": "2026-09-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // "none" serves .html files at their exact URL (Google verification file)
+    "html_handling": "none",
+    // Only page loads run the Worker; other files are served directly
+    "run_worker_first": ["/", "/index.html"]
+  }
+}

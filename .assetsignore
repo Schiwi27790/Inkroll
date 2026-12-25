@@ -1,0 +1,19 @@
+# Everything listed here stays private (not published with the site)
+.git
+.github
+.wrangler
+node_modules
+backend
+proxy
+worker
+*.md
+*.jsonc
+*.toml
+.assetsignore
+.gitignore
+.dev.vars*
+.env*
+_headers
+CNAME
+test-comments.html
+simple-comment-test.html
