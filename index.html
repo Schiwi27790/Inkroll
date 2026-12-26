@@ -354,7 +354,7 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
   overflow-x:scroll;
   overflow-y:hidden;
   overscroll-behavior-x:contain;
-  touch-action:pan-x;
+  touch-action:pan-x pan-y;
   -webkit-overflow-scrolling:touch;
   scroll-snap-type:x proximity;
   scroll-behavior:auto;
@@ -3125,10 +3125,10 @@ async function latestUpdates(existing,state=browse){
   const more=!!(mdMore||czMore||wcMore);
   return {items:out,more};
 }
-let hot={items:[]};
+let hot={items:[],genre:"",error:null};
 
 const HOT_MEDIA_FIELDS="id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status chapters countryOfOrigin format startDate{year month day} popularity averageScore favourites description(asHtml:false)";
-const hotPageQ=args=>`Page(page:1,perPage:24){media(type:MANGA,${args}${alRatingArgs()},format_not_in:[NOVEL]){${HOT_MEDIA_FIELDS}}}`;
+const hotPageQ=args=>`Page(page:1,perPage:8){media(type:MANGA,${args}${alRatingArgs()},format_not_in:[NOVEL]){${HOT_MEDIA_FIELDS}}}`;
 
 function hotQuery(){
   const since=String(new Date().getFullYear()-1)+"0101";
@@ -3218,8 +3218,14 @@ function buildHotItems(d){
 }
 
 async function loadHot(){
-  if(hot.items.length) return hot.items;
   const g=GENRES.includes(filt.genre)?filt.genre:"";
+  if(hot.genre!==g){
+    hot.genre=g;
+    hot.items=[];
+    hot.error=null;
+  }
+  if(hot.items.length)return hot.items;
+  hot.error=null;
   const key="hot:hybrid:v3"+(g?":g-"+safeText(g,40):"");
   const cached=alCacheGet(key,10*60*1000);
   if(cached&&cached.data){
@@ -3227,13 +3233,12 @@ async function loadHot(){
     return hot.items;
   }
   try{
-    const d=await alCached("hot:hybrid:v3"+(g?":g-"+safeText(g,40):""),10*60*1000,hotQuery(),{});
+    const d=await alCached(key,10*60*1000,hotQuery(),{});
     hot.items=buildHotItems(d);
     alCacheSet(key,{data:d});
   }catch(e){
-    // Preserve any previously loaded items on failure; log but don't clear
-    console.warn("Hot feed load failed, using cached/stale results:", e);
-    // Do NOT reset hot.items; keep whatever was loaded before
+    hot.error=e;
+    console.warn("Hot feed load failed:",e);
   }
   return hot.items;
 }
@@ -3882,6 +3887,7 @@ async function home(reset=true){
       });
     }
     await hotP;
+    if(isMainHome&&homeFeedTab==="hot"&&hot.error)latestErr=hot.error;
     const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(n)}</option>`).join("");
     const _eco=effOrigin();
     const chips=LANGS.map(([k,n])=>`<button type="button" class="chip${k===_eco?" on":""}" data-lang="${k}" aria-pressed="${k===_eco}">${n}</button>`).join("");
