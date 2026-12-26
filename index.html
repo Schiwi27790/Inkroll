@@ -526,10 +526,10 @@ dialog.panel.confirm-modal{width:min(100%,380px);text-align:center}
 .cc-head .section-title{margin:0}
 .pill-count[hidden]{display:none}
 .chapter-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:calc(100% - 24px);max-width:600px;margin:24px auto 0}
-.chapter-back,.chapter-next{display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:clamp(13px,3.8vw,16px);font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;cursor:pointer;transition:transform .15s,box-shadow .2s}
-.chapter-back:hover,.chapter-next:hover:not(:disabled){box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
-.chapter-back:active,.chapter-next:active:not(:disabled){transform:scale(.95)}
-.chapter-next:disabled{background:var(--mute2);opacity:.4;cursor:not-allowed}
+.chapter-prev,.chapter-next{display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:clamp(13px,3.8vw,16px);font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.chapter-prev:hover:not(:disabled),.chapter-next:hover:not(:disabled){box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
+.chapter-prev:active:not(:disabled),.chapter-next:active:not(:disabled){transform:scale(.95)}
+.chapter-prev:disabled,.chapter-next:disabled{background:var(--mute2);opacity:.4;cursor:not-allowed}
 .chapter-comments{margin:24px auto 0;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line);text-align:left}
 .chapter-comments .section-title{font:800 18px/1 var(--display);color:var(--ink);margin:0 0 14px 0;text-transform:uppercase;letter-spacing:.04em}
 .reply-line{position:relative;height:24px;margin:4px 0;padding:0 12px;border-top:1px solid var(--line);border-radius:0}
@@ -623,7 +623,7 @@ dialog#rd::backdrop{background:#050504}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
 #pg.paged{display:block;overflow-y:auto;overflow-x:hidden;padding:0}
-#pg.paged > .chapter-back,#pg.paged > .chapter-nav,#pg.paged > .chapter-comments{display:none}
+#pg.paged > .chapter-nav,#pg.paged > .chapter-comments{display:none}
 #pg.paged > .msg{width:100%;padding:24px;box-sizing:border-box;color:#a9a49a}
 #pg:not(.paged).fit > img{width:100%;max-width:100%}
 #pg.paged > img{display:block;width:100%;max-width:800px;height:auto;max-height:none;margin:0 auto;min-width:0;min-height:0}
@@ -4968,9 +4968,9 @@ function chapterUrl(ch){
   return rdr.src==="cz"?base+"/cz":rdr.src==="md"?base+"/md":base;
 }
 function chapterFooterHtml(){
-  const next=chapterStep(1);
+  const prev=chapterStep(-1),next=chapterStep(1);
   return `<div class="chapter-nav">
-      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
+      <button class="chapter-prev" type="button"${prev?"":" disabled"} onclick="event.stopPropagation();chap(-1)">← Previous chapter</button>
       <button class="chapter-next" type="button"${next?"":" disabled"} onclick="event.stopPropagation();chap(1)">Next chapter →</button>
     </div>`;
 }
