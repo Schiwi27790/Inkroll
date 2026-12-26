@@ -1944,16 +1944,16 @@ const cardMeta={};
 function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,save:canSave=true,count=false}){
   const sid=safeId(id);if(!sid)return"";
   const tt=safeText(t,160)||"Untitled";
-  // Prefer extraLarge > large > medium for cover quality
+  // Prefer the large cover for cards; extraLarge wastes bandwidth at card size.
   let cv=String(cover||"");
   if(cv&&cv.includes("coverImage")){
     // cover is an object from AniList GraphQL; pick highest available resolution
-    const extraL=cv.match(/extraLarge[":]([^,"]+)/);
     const large=cv.match(/large[":]([^,"]+)/);
     const med=cv.match(/medium[":]([^,"]+)/);
-    if(extraL)cv=extraL[1];
-    else if(large)cv=large[1];
+    const extraL=cv.match(/extraLarge[":]([^,"]+)/);
+    if(large)cv=large[1];
     else if(med)cv=med[1];
+    else if(extraL)cv=extraL[1];
   }
   cv=safeImg(cv,"");
   // Upgrade MangaDex cover from .256.jpg to .512.jpg
@@ -1963,8 +1963,8 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,s
   const lab=isSaved?"Remove from saved":"Save series";
   const b=safeText(badge||"",24);
   const extAttrs=external?' target="_blank" rel="noopener noreferrer"':"";
-  const first3=idx>=0&&idx<3;
-  const imgAttrs=first3?' fetchpriority="high"':' loading="lazy"';
+  const first=idx===0;
+  const imgAttrs=(first?' fetchpriority="high"':' loading="lazy"')+' decoding="async"';
   return `<div class="card" role="group">
     <a class="poster" href="${esc(href)}"${extAttrs} aria-label="${esc(tt)}">
       <span class="ph" aria-hidden="true">ItzMangaLoL</span>
@@ -2868,8 +2868,8 @@ const alCard=(m,opts)=>{
   const badge=ch||hkTag||(m.format==="ONE_SHOT"?"One-shot":origin);
   const total=m.status==="FINISHED"?safeNum(m.chapters):0;
   const right=u?(agoIso(u.at)||""):total?total+" ch":"";
-  // prefer extraLarge > large > medium
-  let mc=m.coverImage||{};const mcv=mc.extraLarge||mc.large||mc.medium||"";
+  // Use the standard large cover for feed cards to reduce image transfer size.
+  let mc=m.coverImage||{};const mcv=mc.large||mc.medium||mc.extraLarge||"";
   const count=!ch&&!total;
   if(count)countNeed[id]=m;
   return posterCard({href:"#/m/"+id,id,t:titleOf(m),cover:mcv,badge,ch,left:status,right,count});
@@ -3838,7 +3838,7 @@ function spotlightItem(m){
   }else{
     id=safeAl(m.id);if(!id)return null;
     const c=m.coverImage||{};
-    t=titleOf(m);cover=c.extraLarge||c.large||c.medium||"";href="#/m/"+id;
+    t=titleOf(m);cover=c.large||c.medium||c.extraLarge||"";href="#/m/"+id;
     meta=[langName(m.countryOfOrigin),cap(stat(m.status)),...(Array.isArray(m.genres)?m.genres.slice(0,2):[]),ch];
   }
   const sid=safeId(id);cover=safeImg(cover,"");if(!sid||!cover)return null;
@@ -3853,11 +3853,12 @@ function spotlightHTML(list){
     cardMeta[x.id]={t:safeText(x.t,120),cover:x.cover};
     const saved=!!st.fav[x.id],lab=saved?"Remove from saved":"Save series";
     const ext=x.external?' target="_blank" rel="noopener noreferrer"':"";
-    const load=i?' loading="lazy"':' fetchpriority="high"';
+    const bgLoad=' loading="lazy" decoding="async"';
+    const artLoad=(i?' loading="lazy"':' fetchpriority="high"')+' decoding="async"';
     return `<div class="spotlight-slide" data-spot-slide="${i}"${i?" hidden":""}>
-      <img class="spotlight-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer"${load} src="${esc(x.cover)}">
+      <img class="spotlight-bg" alt="" aria-hidden="true" referrerpolicy="no-referrer"${bgLoad} src="${esc(x.cover)}">
       <div class="spotlight-in">
-        <a class="spotlight-art" href="${esc(x.href)}"${ext} tabindex="-1" aria-hidden="true"><span class="ph">ItzMangaLoL</span><img alt="" referrerpolicy="no-referrer"${load} src="${esc(x.cover)}"></a>
+        <a class="spotlight-art" href="${esc(x.href)}"${ext} tabindex="-1" aria-hidden="true"><span class="ph">ItzMangaLoL</span><img alt="" referrerpolicy="no-referrer"${artLoad} src="${esc(x.cover)}"></a>
         <div class="spotlight-info${x.desc?" has-desc":" no-desc"}">
           ${x.meta.length?`<p class="spotlight-meta">${esc(x.meta.join(" · "))}</p>`:""}
           <h2>${esc(x.t)}</h2>
@@ -4374,7 +4375,7 @@ async function series(id){
     const readCh=new Set((h&&Array.isArray(h.doneCh)?h.doneCh:[]).filter(x=>typeof x==="string"));
     const isRead=c=>read.has(c.id)||(readCh.size>0&&!!chKey(c.ch)&&readCh.has(chKey(c.ch)));
     const desc=(m.description||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()||"No description.";
-    const cv=safeImg(m.coverImage&&(m.coverImage.extraLarge||m.coverImage.large||m.coverImage.medium),"");
+    const cv=safeImg(m.coverImage&&(m.coverImage.large||m.coverImage.medium||m.coverImage.extraLarge),"");
     const first=feed.find(c=>chNum(c.ch)!==null)||feed[0],hKey=h&&h.ch&&h.ch!=="?"?chKey(h.ch):"",cont=pickCont(feed,h&&(feed.find(c=>c.id===h.cid)||(hKey?feed.find(c=>chKey(c.ch)===hKey):null)),isRead);
     const authTxt=safeText(auth,120),statusTxt=safeText(cap(stat(m.status)),30),originTxt=safeText(langName(m.countryOfOrigin),20);
     const metaLine=[originTxt,authTxt,statusTxt].filter(Boolean).map(esc).join(" · ");
