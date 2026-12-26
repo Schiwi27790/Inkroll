@@ -17,6 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Run backend regression tests
+        run: node --test backend/test/*.test.*
+
       - name: Resolve D1 database id (create if missing)
         id: d1
         working-directory: backend
