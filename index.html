@@ -3423,7 +3423,9 @@ function keepLatest(a,c,src,fromReader){
     if(safeNum(prev.recAt))next.recAt=prev.recAt;
     const old=freshCount(prev,a),diff=safeFloat(next.ch)-safeFloat(prev.ch);
     const n=!fromReader&&!prev.fromReader&&safeFloat(prev.ch)>0&&diff>0?Math.max(1,Math.floor(diff)):0;
-    if(old+n>0)next.add={n:old+n,t:n?Date.now():prev.add.t};
+    // "old" can come from fresh releases alone, so prev.add may not exist.
+    if(n)next.add={n:old+n,t:Date.now()};
+    else if(prev.add)next.add=prev.add;
   }
   map[a]=next;
   latestDirty=true;
