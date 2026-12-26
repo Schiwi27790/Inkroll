@@ -980,6 +980,8 @@ a.bd-msg-name:hover{text-decoration:underline}
 @media(hover:hover){.btn.primary:hover,.reqfab:hover{background:var(--acc2);box-shadow:none}}
 .btn.danger,.bd-del,.comment-delete{border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:10px;color:var(--acc)}
 .btn.danger-solid,.btn.danger-solid:hover{background:var(--acc);color:#fff;border-color:transparent;box-shadow:none}
+.btn.primary,.seg button[aria-pressed=true],.latest-tabs .latest-tab.active,.reqfab,.chip.on[data-lang]{background:#C9362E}
+@media(hover:hover){.btn.primary:hover,.reqfab:hover{background:#B32C25}}
 /* community chat bubbles */
 .bd-chat-list{border-color:var(--line);border-radius:16px;padding:16px 12px;background:var(--paper)}
 .bd-chat-list .bd-msg{gap:8px;align-items:flex-end}
@@ -2896,7 +2898,7 @@ const curBrowse=()=>{const m=String(location.hash||"").match(/^#\/browse\/(manhw
 /* Effective origin filter: preset Browse pages use their own lang; the retired
    personal origin setting must not filter the multi-source Home New feed. */
 const effOrigin=()=>curBrowse()?filt.lang:"";
-const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status chapters countryOfOrigin format}}}`;
+const LATEST_MEDIA=`query($ids:[Int]){Page(page:1,perPage:50){media(type:MANGA,id_in:$ids){id isAdult genres tags{name isAdult category} title{romaji english}coverImage{extraLarge large medium}status chapters countryOfOrigin format description(asHtml:false)}}}`;
 const LATEST_SLICE=100,LATEST_MAX_OFFSET=1000,LATEST_PAGE_SIZE=24;
 const mdLatestCache=new Map();
 function mdLatestSlice(off){
@@ -2990,7 +2992,7 @@ async function latestUpdates(existing,state=browse){
     }
     if(cands.length){
       const ids=cands.map(c=>+c.id);
-      const d=await alCached("latestm:v2:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
+      const d=await alCached("latestm:v3:"+ids.slice().sort().join(","),5*60*1000,LATEST_MEDIA,{ids});
       const by={};((d&&d.Page&&d.Page.media)||[]).forEach(m=>{const id=safeAl(m&&m.id);if(id)by[id]=m});
       for(const c of cands){
         if(mdItems.length>=LATEST_PAGE_SIZE)break;
@@ -5683,7 +5685,7 @@ function showInstallNotice(){
   if(installNoticeOff||isStandalone()||$("#installNotice"))return;
   const el=document.createElement("div");el.id="installNotice";el.setAttribute("role","status");
   el.style.cssText="display:flex;align-items:center;gap:8px;margin:28px 0 0;padding:4px 6px 4px 12px;border:1px solid var(--line2);border-radius:10px;font-size:12px;background:var(--paper)";
-  el.innerHTML='<span style="flex:1;min-width:0">Install ItzMangaLoL app for offline reading.</span><button class="btn primary" type="button" style="padding:6px 10px;font-size:12px;border-radius:8px">Install</button><button class="btn ghost" type="button" aria-label="Dismiss" style="padding:6px 9px;font-size:12px;border-radius:8px">✕</button>';
+  el.innerHTML='<span style="flex:1;min-width:0">Install the ItzMangaLoL app.</span><button class="btn primary" type="button" style="padding:6px 10px;font-size:12px;border-radius:8px">Install</button><button class="btn ghost" type="button" aria-label="Dismiss" style="padding:6px 9px;font-size:12px;border-radius:8px">✕</button>';
   const[get,off]=el.querySelectorAll("button");
   get.onclick=startInstall;
   off.onclick=()=>{installNoticeOff=true;try{localStorage.setItem(INSTALL_NOTICE_KEY,"1")}catch(e){}el.remove()};
