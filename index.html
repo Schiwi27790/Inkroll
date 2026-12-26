@@ -525,9 +525,11 @@ dialog.panel.confirm-modal{width:min(100%,380px);text-align:center}
 .cc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
 .cc-head .section-title{margin:0}
 .pill-count[hidden]{display:none}
-.chapter-back{display:block;flex:none;width:calc(100% - 24px);max-width:420px;min-height:52px;margin:24px auto 0;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:16px;font-weight:800;cursor:pointer;transition:transform .15s,box-shadow .2s}
-.chapter-back:hover{box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
-.chapter-back:active{transform:scale(.95)}
+.chapter-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:calc(100% - 24px);max-width:600px;margin:24px auto 0}
+.chapter-back,.chapter-next{display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:52px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:clamp(13px,3.8vw,16px);font-weight:800;line-height:1.15;text-align:center;white-space:nowrap;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.chapter-back:hover,.chapter-next:hover:not(:disabled){box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 40%,transparent)}
+.chapter-back:active,.chapter-next:active:not(:disabled){transform:scale(.95)}
+.chapter-next:disabled{background:var(--mute2);opacity:.4;cursor:not-allowed}
 .chapter-comments{margin:24px auto 0;padding:16px;background:var(--paper2);border-radius:var(--radius);border:1px solid var(--line);text-align:left}
 .chapter-comments .section-title{font:800 18px/1 var(--display);color:var(--ink);margin:0 0 14px 0;text-transform:uppercase;letter-spacing:.04em}
 .reply-line{position:relative;height:24px;margin:4px 0;padding:0 12px;border-top:1px solid var(--line);border-radius:0}
@@ -621,7 +623,7 @@ dialog#rd::backdrop{background:#050504}
 #pg > img{display:block;margin:0 auto;max-width:100%;width:100%;height:auto;min-height:0}
 #pg:not(.paged) > img{max-width:800px}
 #pg.paged{display:block;overflow-y:auto;overflow-x:hidden;padding:0}
-#pg.paged > .chapter-back,#pg.paged > .chapter-comments{display:none}
+#pg.paged > .chapter-back,#pg.paged > .chapter-nav,#pg.paged > .chapter-comments{display:none}
 #pg.paged > .msg{width:100%;padding:24px;box-sizing:border-box;color:#a9a49a}
 #pg:not(.paged).fit > img{width:100%;max-width:100%}
 #pg.paged > img{display:block;width:100%;max-width:800px;height:auto;max-height:none;margin:0 auto;min-width:0;min-height:0}
@@ -4722,13 +4724,13 @@ async function communityReader(id,cid){
     const pages=(Array.isArray(j.pages)?j.pages:[]).map(p=>{const u=safeText(p&&p.url,500); if(!u||isPlaceholderUrl(u))return ""; const full=u.startsWith("http")?u:(SYNC_API+(u.startsWith("/")?"":"/")+u); return safeImg(full,"");}).filter(Boolean);
     if(!pages.length) throw new Error("No pages");
     const curNum = safeText(j.chapter && j.chapter.number,20) || String(cid);
-    const cIdx = Math.max(0, chapters.findIndex(c=>String(c.number)===String(curNum)));
-    rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx};
+    const cIdx = chapters.findIndex(c=>String(c.number)===String(curNum));
+    rdr={mid:id,md:null,src:"community",cid:String(curNum),feed:chapters.map(c=>({id:String(c.number),ch:String(c.number),t:c.title||"",pages:c.pageCount||0,versions:[{id:String(c.number)}]})),c:{id:String(curNum),ch:curNum,t:(j.chapter&&j.chapter.title)||""},versions:[{id:String(curNum),pages:pages.length,grp:"Community"}],vIdx:0,idx:cIdx,ins:cIdx>=0?cIdx:chapters.length};
     updateOriginalChapterLink(null,curNum);
     setReaderTitle(sub.title,curNum);
     const vr=$("#vr"); if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
-      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
+${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -4842,7 +4844,7 @@ async function reader(mid,cid,sourceHint=""){
       else{vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     }
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
-      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
+${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -4905,7 +4907,7 @@ async function czReader(slug,cid){
     setReaderTitle(title,label);
     const vr=$("#vr");if(vr){vr.hidden=true;vr.textContent="";vr.removeAttribute("title")}
     $("#pg").innerHTML=pages.map((u,k)=>`<img loading="${k<3?"eager":"lazy"}" alt="Page ${k+1}" referrerpolicy="no-referrer" src="${esc(u)}">`).join("")+`
-      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
+${chapterFooterHtml()}
       <div class="chapter-comments" id="chapterComments">
         <div class="cc-head"><h3 class="section-title">Chapter Comments</h3><span class="pill-count" id="chapterCommentsCount" hidden>0</span></div>
         <div class="comments-list" id="chapterCommentsList"><div class="comments-pending">Loading comments…</div></div>
@@ -4954,10 +4956,27 @@ function showP(){
   if(pc){pc.hidden=!im.length;pc.textContent=im.length?`${idx+1} / ${im.length}`:""}
   const f=scrollFrac();setProg(f);saveProg(f);
 }
+function chapterStep(d){
+  if(!rdr)return null;
+  const feed=Array.isArray(rdr.feed)?rdr.feed:[];
+  const i=rdr.idx>=0?rdr.idx+d:(d>0?rdr.ins+d-1:rdr.ins+d);
+  return feed[i]||null;
+}
+function chapterUrl(ch){
+  if(!rdr||!ch)return "";
+  const base="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(ch.id));
+  return rdr.src==="cz"?base+"/cz":rdr.src==="md"?base+"/md":base;
+}
+function chapterFooterHtml(){
+  const next=chapterStep(1);
+  return `<div class="chapter-nav">
+      <button class="chapter-back" type="button" onclick="event.stopPropagation();document.getElementById('x').click()">← Back to series</button>
+      <button class="chapter-next" type="button"${next?"":" disabled"} onclick="event.stopPropagation();chap(1)">Next chapter →</button>
+    </div>`;
+}
 function chap(d){
-  if(!rdr)return;
-  const n=rdr.idx>=0?rdr.feed[rdr.idx+d]:(d>0?rdr.feed[rdr.ins+d-1]:rdr.feed[rdr.ins+d]);
-  if(n)location.hash="#/r/"+encodeURIComponent(String(rdr.mid))+"/"+encodeURIComponent(String(n.id));
+  const n=chapterStep(d);
+  if(n)location.hash=chapterUrl(n);
 }
 function step(d){
   if(!rdr)return;
