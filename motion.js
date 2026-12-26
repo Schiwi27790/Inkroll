@@ -1,28 +1,27 @@
-/* Tap and page animations */
+/* Subtle press and page transitions (transform/opacity only) */
 (()=>{
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+  const ease="cubic-bezier(.22,1,.36,1)";
   const css=document.createElement("style");
   css.textContent=`
-  @keyframes popIn{from{opacity:0;translate:0 36px;scale:.92}to{opacity:1;translate:0 0;scale:1}}
-  dialog[open]:not(#rd){animation:popIn .42s cubic-bezier(.22,1.3,.36,1)}
-  .tapdot{position:fixed;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--acc,#888);pointer-events:none;z-index:99}`;
+  @keyframes riseIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:no-preference){
+    dialog[open]:not(#rd){animation:riseIn .24s ${ease}}
+    .spotlight-slide:not([hidden]) .spotlight-in{animation:riseIn .3s ${ease}}
+  }`;
   document.head.appendChild(css);
 
-  const TAP="button,a[href],.card,.chip,[role=button]";
   addEventListener("click",e=>{
-    const el=e.target.closest&&e.target.closest(TAP);
+    if(reduce.matches)return;
+    const el=e.target.closest&&e.target.closest("button,a[href],[role=button]");
     if(!el||el.disabled||!el.animate)return;
-    el.animate({scale:["1",".9","1.05","1"],offset:[0,.3,.7,1]},{duration:450,easing:"ease-out"});
-    if(!e.clientX&&!e.clientY)return; /* keyboard click */
-    const dot=document.createElement("span");
-    dot.className="tapdot";dot.setAttribute("aria-hidden","true");
-    dot.style.left=e.clientX+"px";dot.style.top=e.clientY+"px";
-    (el.closest("dialog")||document.body).appendChild(dot);
-    dot.animate({scale:["0.2","1.8"],opacity:[.35,0]},{duration:500,easing:"ease-out"}).onfinish=()=>dot.remove();
+    /* additive so existing CSS transforms (centred toasts, hover lifts) are kept */
+    el.animate({opacity:[.72,1]},{duration:200,easing:"ease-out"});
   },true);
 
   addEventListener("hashchange",()=>{
+    if(reduce.matches)return;
     const app=document.getElementById("app");
-    if(app&&app.animate)app.animate({opacity:[0,1],translate:["0 22px","0 0"]},{duration:380,easing:"cubic-bezier(.22,1,.36,1)"});
+    if(app&&app.animate)app.animate({opacity:[0,1],transform:["translateY(8px)","none"]},{duration:240,easing:ease});
   });
 })();
