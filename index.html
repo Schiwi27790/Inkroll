@@ -1948,12 +1948,12 @@ function posterCard({href,id,t,cover,badge,ch,left,right,external=false,idx=-1,s
   let cv=String(cover||"");
   if(cv&&cv.includes("coverImage")){
     // cover is an object from AniList GraphQL; pick highest available resolution
-    const extraL=cv.match(/extraLarge[":]([^,"]+)/);
     const large=cv.match(/large[":]([^,"]+)/);
     const med=cv.match(/medium[":]([^,"]+)/);
-    if(extraL)cv=extraL[1];
-    else if(large)cv=large[1];
+    const extraL=cv.match(/extraLarge[":]([^,"]+)/);
+    if(large)cv=large[1];
     else if(med)cv=med[1];
+    else if(extraL)cv=extraL[1];
   }
   cv=safeImg(cv,"");
   // Upgrade MangaDex cover from .256.jpg to .512.jpg
