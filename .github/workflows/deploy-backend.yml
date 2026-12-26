@@ -15,7 +15,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Resolve D1 database id (create if missing)
         id: d1
@@ -74,14 +74,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          RESP=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets"             -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"             -H "Content-Type: application/json"             --data '{"name":"itzmangalol-uploads"}')
-          printf '%s' "$RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); ok=d.get('success'); errs=d.get('errors') or []; msg=' '.join(str(e.get('message','')) for e in errs).lower(); 
-          # treat already-exists as success
-          import sys as _s
-          _s.exit(0 if ok or 'already' in msg or 'exist' in msg else (print('R2 create failed:', d) or 1))"
+          RESP=$(curl -sS -X POST "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/r2/buckets" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"name":"itzmangalol-uploads"}')
+          printf '%s' "$RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); ok=d.get('success'); errs=d.get('errors') or []; msg=' '.join(str(e.get('message','')) for e in errs).lower(); import sys as _s; _s.exit(0 if ok or 'already' in msg or 'exist' in msg else (print('R2 create failed:', d) or 1))"
 
       - name: Apply D1 schema
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -89,7 +89,7 @@ jobs:
           command: d1 execute itzmangalol-db --remote --file=./schema.sql
 
       - name: Deploy Worker
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
