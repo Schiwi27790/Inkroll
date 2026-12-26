@@ -232,7 +232,7 @@ dialog.req-panel{width:min(100%,460px);max-width:calc(100% - 32px);padding:22px}
 .req-lead{color:var(--mute);font-size:14px;line-height:1.6;margin:0 0 16px}
 .req-actions{margin-top:4px}
 .req-note{margin:14px 0 0}
-@media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:52px;height:52px}.reqfab svg{width:24px;height:24px}}
+@media(max-width:520px){dialog.req-panel{padding:18px 14px}.reqfab{right:12px;bottom:calc(80px + env(safe-area-inset-bottom));width:46px;height:46px}.reqfab svg{width:24px;height:24px}.empty{padding-bottom:64px}}
 
 /* ---------- Verified badge + Admin requests ---------- */
 .vbadge{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-left:5px;color:#2f9bff;flex-shrink:0}
@@ -359,9 +359,12 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
   scroll-snap-type:x proximity;
   scroll-behavior:auto;
   scrollbar-width:none;
+  scrollbar-color:transparent transparent;
+  -ms-overflow-style:none;
   cursor:grab;
 }
-[data-upd] .rail::-webkit-scrollbar{display:none}
+[data-upd] .rail::-webkit-scrollbar{display:none;width:0;height:0}
+[data-upd] .rail::-webkit-scrollbar-thumb{background:transparent}
 [data-upd] .rail:active{cursor:grabbing}
 [data-upd] .rail .card{flex:0 0 var(--card-w);scroll-snap-align:start;scroll-snap-stop:normal}
 .rail .card .poster,.rail-card .poster{aspect-ratio:2/3}
@@ -3217,6 +3220,13 @@ function buildHotItems(d){
   return out.slice(0,24);
 }
 
+function unwrapHotData(d){
+  const hasHotShape=v=>!!(v&&typeof v==="object"&&
+    ["hotJp","hotKr","hotCn","freshJp","freshKr","freshCn"].some(k=>Object.prototype.hasOwnProperty.call(v,k)));
+  if(hasHotShape(d))return d;
+  if(hasHotShape(d&&d.data))return d.data;
+  return null;
+}
 async function loadHot(){
   const g=GENRES.includes(filt.genre)?filt.genre:"";
   if(hot.genre!==g){
@@ -3227,18 +3237,45 @@ async function loadHot(){
   if(hot.items.length)return hot.items;
   hot.error=null;
   const key="hot:hybrid:v3"+(g?":g-"+safeText(g,40):"");
-  const cached=alCacheGet(key,10*60*1000);
+  const TTL=30*60*1000;
+  const cached=alCacheGet(key,TTL);
   if(cached&&cached.data){
-    hot.items=buildHotItems(cached.data);
-    return hot.items;
+    const unwrapped=unwrapHotData(cached.data);
+    const items=unwrapped?buildHotItems(unwrapped):[];
+    if(items.length){
+      hot.items=items;
+      return hot.items;
+    }
+    // Remove an unusable fresh entry so alCached() does not return it again
+    // without making a new AniList request.
+    const store=alCache();
+    delete store[key];
+    try{localStorage.setItem(alCacheMemKey||alCacheStorageKey(),JSON.stringify(store))}catch(e){}
   }
   try{
-    const d=await alCached(key,10*60*1000,hotQuery(),{});
-    hot.items=buildHotItems(d);
-    alCacheSet(key,{data:d});
+    const d=await alCached(key,TTL,hotQuery(),{});
+    const unwrapped=unwrapHotData(d);
+    hot.items=unwrapped?buildHotItems(unwrapped):[];
+    if(unwrapped&&d!==unwrapped)alCacheSet(key,unwrapped);
+    // alCached() can return stale data itself instead of throwing. Detect that
+    // fallback from the unchanged old cache timestamp and show the Hot-specific notice.
+    const saved=alCacheGet(key,30*864e5);
+    if(hot.items.length&&saved&&Date.now()-saved.at>TTL){
+      hot.error=null;
+      toast("AniList is busy — showing saved Hot titles");
+    }
   }catch(e){
-    hot.error=e;
-    console.warn("Hot feed load failed:",e);
+    const stale=alCacheGet(key,30*864e5);
+    const unwrapped=unwrapHotData(stale&&stale.data);
+    const recovered=unwrapped?buildHotItems(unwrapped):[];
+    if(recovered.length){
+      hot.items=recovered;
+      hot.error=null;
+      toast("AniList is busy — showing saved Hot titles");
+    }else{
+      hot.error=e;
+      console.warn("Hot feed load failed:",e);
+    }
   }
   return hot.items;
 }
@@ -3405,6 +3442,7 @@ function savedCards(){
       return {id,u,isNew:unread.has(id)};
     })
     .sort((a,b)=>isoMs(b.u&&b.u.at)-isoMs(a.u&&a.u.at))
+    .slice(0,30)
     .map(({id,u,isNew})=>{
       const f=(st.fav[id]&&typeof st.fav[id]==="object")?st.fav[id]:{};
       const t=safeText(f.t,160)||"Untitled",cover=safeImg(f.cover,"");
@@ -3920,7 +3958,7 @@ async function home(reset=true){
         <button class="latest-tab${active==="new"?" active":""}" type="button" data-feed-tab="new" aria-pressed="${active==="new"}">New</button>
       </div>`;
       const cards=browse.items.length?'<div class="grid">'+browse.items.map(m=>feedCard(m,{local:active!=="hot"})).join("")+'</div>':
-        (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>Could not load '+(active==="new"?"new":"hot")+' updates</h3><p>Check your connection and retry.</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
+        (latestErr?'<div class="empty"><div class="orb">'+IC.alert+'</div><h3>'+(latestErr.rateLimited?"AniList is busy right now":'Could not load '+(active==="new"?"new":"hot")+' updates')+'</h3><p>'+(latestErr.rateLimited?"Too many requests right now. Wait a few seconds and tap Retry.":"Check your connection and retry.")+'</p><button class="btn primary" id="exploreRetry" type="button">'+IC.refresh+'Retry</button></div>':
         '<div class="empty"><div class="orb">'+IC.searchBig+'</div><h3>No updates found</h3><p>'+(active==="new"?"No new chapters match your filters.":"Hot now, new popular releases, and upcoming manga, manhwa &amp; manhua will appear here.")+'</p></div>');
       homeBody=`${filt.genre?"":spotlightHTML(browse.items)}${sectionHtml.upd}<section class="section latest-page">
         <div class="latest-head"><div><h2 class="sec-title">Latest Update</h2><p class="sec-sub">${active==="hot"?"Hot now, new popular releases, and upcoming manga, manhwa &amp; manhua":"Latest chapter releases from MangaDex, and other sources"}</p></div>${tabs}</div>
