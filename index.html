@@ -3239,7 +3239,10 @@ function freshCount(e,id){
   // Recompute against reading history/dismissals so read chapters drop off.
   if(Array.isArray(e.rec)&&(safeNum(e.recAt)>0||e.rec.some(c=>c&&typeof c==="object"&&safeId(c.cid)))){
     const f=(id&&st.fav&&st.fav[id])||{};
-    const n=pickUnreadCh(e.rec,f,id&&st.hist&&st.hist[id],id&&st.lastSeen&&st.lastSeen[id],id&&st.dismissed&&st.dismissed[id],99).length;
+    // "New" means unread and released after the series was saved, so a freshly
+    // saved or imported series does not count its whole back catalog.
+    const since=savedAtMs(f.since);
+    const n=pickUnreadCh(e.rec,f,id&&st.hist&&st.hist[id],id&&st.lastSeen&&st.lastSeen[id],id&&st.dismissed&&st.dismissed[id],99).filter(c=>!since||isoMs(c.at)>since).length;
     return Math.min(n,99);
   }
   const x=e.add,seen=x&&Date.now()-x.t<FRESH_MS?safeNum(x.n):0;
