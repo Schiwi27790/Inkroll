@@ -344,9 +344,26 @@ main{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:18px 14p
 .rail::-webkit-scrollbar{height:5px}
 .rail::-webkit-scrollbar-thumb{background:var(--acc)}
 .rail .card,.rail-card{flex:0 0 var(--card-w);width:var(--card-w);max-width:var(--card-w);min-width:0;align-self:flex-start;scroll-snap-align:start;scroll-snap-stop:always}
-/* Keep the followed-updates rail stable during touch swipes and async refreshes. */
-[data-upd] .rail{scroll-snap-type:none;scroll-behavior:auto;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
-[data-upd] .rail .card{scroll-snap-align:none;scroll-snap-stop:normal}
+/* Make followed/saved chapter cards directly swipeable on touch screens.
+   Keep vertical page scrolling available when the gesture starts outside the rail. */
+[data-upd] .rail{
+  display:flex;
+  flex-wrap:nowrap;
+  width:100%;
+  max-width:100%;
+  overflow-x:scroll;
+  overflow-y:hidden;
+  overscroll-behavior-x:contain;
+  touch-action:pan-x;
+  -webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;
+  scroll-behavior:auto;
+  scrollbar-width:none;
+  cursor:grab;
+}
+[data-upd] .rail::-webkit-scrollbar{display:none}
+[data-upd] .rail:active{cursor:grabbing}
+[data-upd] .rail .card{flex:0 0 var(--card-w);scroll-snap-align:start;scroll-snap-stop:normal}
 .rail .card .poster,.rail-card .poster{aspect-ratio:2/3}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
 .grid .card{width:90%;justify-self:center}
