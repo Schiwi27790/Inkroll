@@ -3252,15 +3252,15 @@ async function loadHot(){
     delete store[key];
     try{localStorage.setItem(alCacheMemKey||alCacheStorageKey(),JSON.stringify(store))}catch(e){}
   }
+  const staleBefore=alCacheGet(key,30*864e5);
   try{
     const d=await alCached(key,TTL,hotQuery(),{});
     const unwrapped=unwrapHotData(d);
     hot.items=unwrapped?buildHotItems(unwrapped):[];
+    const servedStale=!!(staleBefore&&Date.now()-staleBefore.at>TTL&&d===staleBefore.data);
     if(unwrapped&&d!==unwrapped)alCacheSet(key,unwrapped);
-    // alCached() can return stale data itself instead of throwing. Detect that
-    // fallback from the unchanged old cache timestamp and show the Hot-specific notice.
-    const saved=alCacheGet(key,30*864e5);
-    if(hot.items.length&&saved&&Date.now()-saved.at>TTL){
+    // alCached() can return stale data itself instead of throwing.
+    if(hot.items.length&&servedStale){
       hot.error=null;
       toast("AniList is busy — showing saved Hot titles");
     }
